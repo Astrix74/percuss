@@ -135,8 +135,10 @@ def sites(
     rho: np.ndarray,
     aortic: np.ndarray,
     pulmonary: np.ndarray,
+    *,
+    right_angle: float = 0,
 ) -> np.ndarray:
-    """按第 4.5 节的顺序匹配部位，未命中者保留原来的心室侧别。"""
+    """按第 4.5 节匹配部位，只有第三阶段命名对照才偏转右侧角度。"""
     h, a, d, r = plane(nodes, aortic, pulmonary)
     left = np.select(
         [
@@ -152,6 +154,8 @@ def sites(
     )
     left[d >= r + 14] = 13
     h, a, d, r = plane(nodes, pulmonary, aortic)
+    if right_angle:
+        a = (a + right_angle + 180) % 360 - 180
     rv = np.select(
         [
             (h > -9) & (abs(a) > 120),

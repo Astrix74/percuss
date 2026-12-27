@@ -125,7 +125,7 @@ def physics(data: Path, runs: Path, jobs: int, timing: dict[str, float]) -> bool
 def main() -> int:
     """解析检查参数并为每次命令记录运行环境。"""
     parser = argparse.ArgumentParser()
-    parser.add_argument("stage", choices=["physics", "inference"])
+    parser.add_argument("stage", choices=["physics", "inference", "audit"])
     parser.add_argument("--data", type=Path, default=Path("data"))
     parser.add_argument("--runs", type=Path, default=Path("runs"))
     parser.add_argument("--jobs", type=int, choices=range(1, 6), default=5)
@@ -137,6 +137,11 @@ def main() -> int:
         seed=20261227,
         physics_version=simulation.PHYSICS_VERSION,
     ) as timing:
+        if args.stage == "audit":
+            from percuss.audit.mismatch import audit
+
+            audit(args.data, args.runs, args.jobs, timing)
+            return 0
         if args.stage == "inference":
             from inference import inference
 
