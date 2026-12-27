@@ -10,7 +10,7 @@ from percuss.infer.network import network, probabilities
 from percuss.infer.training import exam_inputs, training_directory
 from percuss.physics.simulation import PHYSICS_VERSION, collect
 
-PREVIOUS = "endocardium-v2"
+PREVIOUS = "layerspeed-v4"
 
 
 def simulation(
@@ -95,8 +95,8 @@ def compare_fold(
 
 
 def cross_exam(directory: Path, size: int) -> dict | None:
-    """本地有内膜传导版模型时自动互考，每格合并全部早搏后再取中位数。"""
-    prior_root = directory.parent.parent / f"library-{PREVIOUS}-base"
+    """本地有修订前的正式模型时自动互考，每格合并全部早搏后再取中位数。"""
+    prior_root = directory.parent.parent / f"library-{PREVIOUS}"
     previous = training_directory(prior_root, size, True)
     if size != 4500 or not previous.exists():
         return None
@@ -109,12 +109,12 @@ def cross_exam(directory: Path, size: int) -> dict | None:
 
 
 def print_cross_exam(results: dict | None) -> None:
-    """每格并列误差中位数和八成范围覆盖率，缺少内膜传导版模型时明确标出。"""
+    """每格并列误差中位数和八成范围覆盖率，缺少修订前的模型时明确标出。"""
     if results is None:
         print("本地没有配套的两版 4500 人模型，未做互考。")
         return
     print(
-        "两版模型互考，每格为误差中位数和八成范围覆盖率。朝向和速度同时改变，不能分开归因。"
+        "两版模型互考，每格为误差中位数和八成范围覆盖率。两版只差逆行进入的高度上限。"
     )
     print(f"| 模型 | {PREVIOUS} 试题 | {PHYSICS_VERSION} 试题 |")
     print("|---|---:|---:|")

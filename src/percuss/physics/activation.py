@@ -16,7 +16,8 @@ class Tissue:
     speed: float = 0.75
     ratio: float = 0.42
     purkinje: float = 1.5
-    entry: float = 0.5
+    # 早搏逆行进入浦肯野层的高度上限。正式模拟不设上限，只有第 9.2 节的对照会改它。
+    entry: float = np.inf
     delay: float = 20.0
     slope: float = 0.25
 
@@ -39,7 +40,7 @@ class Activation:
     """一个虚拟病人的所有起点共用同一张有向传播图。"""
 
     def __init__(self, heart: Heart, tissue: Tissue) -> None:
-        """心肌向浦肯野层的逆行受高度和延迟限制，反向处处耗时两毫秒。"""
+        """心肌向浦肯野层的逆行处处可以但有延迟，反向处处耗时两毫秒。"""
         self.heart = heart
         self.n = n = len(heart.nodes)
         self.layer = layer = heart.fast
