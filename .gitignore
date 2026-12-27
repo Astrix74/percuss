@@ -1,0 +1,11 @@
+# 下载的数据、运行结果和只留在本机的设计资料
+/data/
+/runs/
+docs/reference/
+docs/archive/
+.venv/
+__pycache__/
+*.egg-info/
+dist/
+node_modules/
+.DS_Store

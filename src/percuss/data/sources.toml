@@ -1,0 +1,151 @@
+# 数据源、远端文件名与发布者给出的校验值。
+
+[hearts."average.tar.gz"]
+record = 4593739
+file = "average.tar.gz"
+md5 = "992f31e20c1aa73c10c5d9a6b6ac903a"
+
+[hearts."mode1+2SD.tar.gz"]
+record = 4593739
+file = "mode1+2SD.tar.gz"
+md5 = "a5956442c48f124f272db79503d50edd"
+
+[hearts."mode1-2SD.tar.gz"]
+record = 4593739
+file = "mode1-2SD.tar.gz"
+md5 = "b37f771a566090c16bd3a5677c525d9f"
+
+[hearts."mode2+2SD.tar.gz"]
+record = 4593739
+file = "mode2+2SD.tar.gz"
+md5 = "41e49922a06e225bb0669edd7f4bceff"
+
+[hearts."mode2-2SD.tar.gz"]
+record = 4593739
+file = "mode2-2SD.tar.gz"
+md5 = "edde5399825d250d1017afcfeba60ea2"
+
+[hearts."mode3+2SD.tar.gz"]
+record = 4593739
+file = "mode3+2SD.tar.gz"
+md5 = "1d3f54cc0c429177292a26dada36022e"
+
+[hearts."mode3-2SD.tar.gz"]
+record = 4593739
+file = "mode3-2SD.tar.gz"
+md5 = "23ef8798e6180d0b66ff11cb92d98bb6"
+
+[hearts."ct01.tar.gz"]
+record = 4590294
+file = "01.tar.gz"
+md5 = "12df3f7f99fa8d2784d87f32ea98de71"
+
+[hearts."ct02.tar.gz"]
+record = 4590294
+file = "02.tar.gz"
+md5 = "50772706775d3e2a1ea90a984e799ac2"
+
+[hearts."ct03.tar.gz"]
+record = 4590294
+file = "03.tar.gz"
+md5 = "068522705fbd325c82b8694de02c3c74"
+
+[hearts."ct04.tar.gz"]
+record = 4590294
+file = "04.tar.gz"
+md5 = "02e3f9b60f99d85f3372ce903efc2ab0"
+
+[hearts."ct05.tar.gz"]
+record = 4590294
+file = "05.tar.gz"
+md5 = "1457ccc773e26b42ef2dafe399e6c2e1"
+
+[hearts."ct06.tar.gz"]
+record = 4590294
+file = "06.tar.gz"
+md5 = "a81424b8955b418e70b2909fcdf5a7bd"
+
+[hearts."ct07.tar.gz"]
+record = 4590294
+file = "07.tar.gz"
+md5 = "4853411c3ebea9271ac35b8385137575"
+
+[hearts."ct08.tar.gz"]
+record = 4590294
+file = "08.tar.gz"
+md5 = "4b8f883766e3387b1e8e65ef975e35d0"
+
+[hearts."ct09.tar.gz"]
+record = 4590294
+file = "09.tar.gz"
+md5 = "630c6322918571b9e930aa43430fe017"
+
+[hearts."ct10.tar.gz"]
+record = 4590294
+file = "10.tar.gz"
+md5 = "27651d985f2967042b2cebf993345264"
+
+[hearts."ct11.tar.gz"]
+record = 4590294
+file = "11.tar.gz"
+md5 = "22ac3f1246e7d13af9becb4e8eff0bd3"
+
+[hearts."ct12.tar.gz"]
+record = 4590294
+file = "12.tar.gz"
+md5 = "696769149674e27f9d33fc0979b75aca"
+
+[hearts."ct13.tar.gz"]
+record = 4590294
+file = "13.tar.gz"
+md5 = "8c0ea2f240e8c738960c04e994bb8923"
+
+[hearts."ct14.tar.gz"]
+record = 4590294
+file = "14.tar.gz"
+md5 = "6dcffc6e10e7f015d0ef1fe41561f8fd"
+
+[hearts."ct15.tar.gz"]
+record = 4590294
+file = "15.tar.gz"
+md5 = "d734e23870e0e4cc85285467f6357877"
+
+[hearts."ct16.tar.gz"]
+record = 4590294
+file = "16.tar.gz"
+md5 = "7ac94827d4e0ffa4bd60b2a1b270b2ca"
+
+[hearts."ct17.tar.gz"]
+record = 4590294
+file = "17.tar.gz"
+md5 = "f5eeefca986d8b4849ab263f365ff01e"
+
+[hearts."ct18.tar.gz"]
+record = 4590294
+file = "18.tar.gz"
+md5 = "004856c5ebb3f150a87147370b348d6c"
+
+[hearts."ct19.tar.gz"]
+record = 4590294
+file = "19.tar.gz"
+md5 = "73ebd0b20ac2c53fa5a4430e180693b5"
+
+[hearts."ct20.tar.gz"]
+record = 4590294
+file = "20.tar.gz"
+md5 = "6dbfa0c7ec88d045fd0f38c997fb1667"
+
+[torsos."torsoModels.zip"]
+record = 20086105
+file = "torsoModels.zip"
+md5 = "528b7c89d1a8ab86168a9d59a87a4ed1"
+
+[otva."PVCVTRawECGData.zip"]
+record = 9249308
+file = "16838357"
+md5 = "27cb0edcb064929a448c13f6bb57a28f"
+
+[otva."Diagnosis.xlsx"]
+record = 9248786
+file = "17675474"
+md5 = "6c0e80cea5fcee687e437f3bff35d1c0"

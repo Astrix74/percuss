@@ -1,0 +1,71 @@
+"""逐项比较原始数值，表格只在展示时舍入。"""
+
+import math
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Literal
+
+from percuss.run import write_json
+
+
+@dataclass(frozen=True)
+class Check:
+    """保存一个检查项和它的原始阈值，供终端和 JSON 使用。"""
+
+    name: str
+    actual: float
+    op: Literal["≥", "≤", "<", "="]
+    limit: float
+    unit: str = ""
+    group: Literal["required", "pvc", "sinus"] = "required"
+
+    @property
+    def passed(self) -> bool:
+        """严格使用设计中的比较符号处理未舍入的数值。"""
+        return (
+            math.isfinite(self.actual)
+            and {
+                "≥": self.actual >= self.limit,
+                "≤": self.actual <= self.limit,
+                "<": self.actual < self.limit,
+                "=": self.actual == self.limit,
+            }[self.op]
+        )
+
+    def line(self) -> str:
+        """输出可直接放进报告的表格行。"""
+
+        def render(x: float) -> str:
+            """百分数展示两位小数，极小的非零误差使用科学计数法。"""
+            if self.unit == "%":
+                return (
+                    f"{x * 100:.2f}"
+                    if abs(x) >= 0.00005 or x == 0
+                    else f"{x * 100:.3g}"
+                ) + "%"
+            return f"{x:.6g}{self.unit}"
+
+        return f"| {self.name} | {self.op} {render(self.limit)} | {render(self.actual)} | {'通过' if self.passed else '未通过'} |"
+
+
+def report(stage: str, runs: Path, rows: list[Check], **details: object) -> bool:
+    """同时写出机器可读的逐项结果和终端检查表。"""
+    lines = [
+        "| 检查项 | 标准 | 实际 | 结果 |",
+        "|---|---:|---:|---|",
+        *(row.line() for row in rows),
+    ]
+    table = "\n".join(lines)
+    print(table, flush=True)
+    passed = all(row.passed for row in rows)
+    write_json(
+        runs / "check" / f"{stage}.json",
+        dict(
+            stage=stage,
+            passed=passed,
+            checks=[dict(**asdict(row), passed=row.passed) for row in rows],
+            table=table,
+            **details,
+        ),
+    )
+    return passed

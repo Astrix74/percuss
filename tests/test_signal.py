@@ -1,0 +1,50 @@
+"""合成提前的宽心跳，检查噪声、单次出现和长间歇对分拍的影响。"""
+
+import numpy as np
+import pytest
+
+from percuss.signal.beats import choose, split
+from percuss.signal.prepare import duration, prepare
+
+
+def sequence(count: int, pause: bool, noise: float) -> np.ndarray:
+    """窄心跳间隔八百毫秒，早搏提前三百毫秒且形态反向。"""
+    t = np.arange(24000) / 2000
+    y = np.zeros_like(t)
+    for index, time in enumerate(np.arange(0.6, 11.5, 0.8)):
+        if index in (3, 8)[:count]:
+            z = (t - time + 0.3) / 0.042
+            y -= 1.4 * z * np.exp(-0.5 * z * z)
+        elif not (pause and index == 4):
+            z = (t - time) / 0.014
+            y += z * np.exp(-0.5 * z * z)
+    return np.linspace(0.6, 1.5, 12)[:, None] * y + noise * np.sin(2 * np.pi * 50 * t)
+
+
+@pytest.mark.parametrize(
+    "count,pause,noise",
+    [(2, False, 0.0), (1, False, 0.0), (1, True, 0.04), (2, True, 0.08)],
+)
+def test_early(count: int, pause: bool, noise: float) -> None:
+    """不能把长间歇后的正常心跳选为早搏。"""
+    pvc, normal = choose(split(sequence(count, pause, noise)))
+    assert pvc is not None and normal is not None
+    assert pvc.count == count and pvc.previous < 0.8
+    assert pvc.width > normal.width + 15
+    assert pvc.beat("ectopic").signal.shape == (8, 40)
+
+
+def test_no_ectopic() -> None:
+    """只有窄心跳或没有活动时应明确给出没有早搏。"""
+    assert choose(split(sequence(0, False, 0))) == (None, None)
+    assert choose(split(np.zeros((12, 12000)))) == (None, None)
+
+
+def test_center() -> None:
+    """整体移动和改变幅度后，八导联归一波形和宽度保持不变。"""
+    raw = sequence(0, False, 0)[:, 800:1800:2]
+    a = prepare(raw).signal
+    b = prepare(np.roll(raw * 3, 31, axis=1)).signal
+    np.testing.assert_allclose(a, b, atol=1e-5)
+    assert duration(a) == duration(b)
+    assert np.mean(a * a) == pytest.approx(1.0)

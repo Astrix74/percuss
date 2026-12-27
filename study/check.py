@@ -1,0 +1,152 @@
+"""执行第十三节的阶段检查，任一项目未通过时返回非零退出码。"""
+
+import os
+
+for key in (
+    "OMP_NUM_THREADS",
+    "VECLIB_MAXIMUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+    "MKL_NUM_THREADS",
+):
+    os.environ[key] = "1"
+
+import argparse
+from pathlib import Path
+from time import perf_counter
+
+import numpy as np
+from comparison import GROUPS, SINUS_LEADS, cohort, tune
+from physics import physical
+from plots import sheets
+from report import Check, report
+
+from percuss.data.fetch import HEARTS
+from percuss.data.pilot import read_pilot
+from percuss.physics import simulation
+from percuss.physics.simulation import prepare_models
+from percuss.run import record
+
+
+def requirements(values: dict[str, float]) -> list[Check]:
+    """原样执行第 5.7 节和第 13.1 节的硬性条件。"""
+    rows = [
+        Check("球体对解析解", values["sphere"], "≤", 0.01, "%"),
+        Check("边界元对体积法（最大）", values["volume"], "≤", 0.10, "%"),
+        Check("刚体旋转后心电图变化", values["rotation"], "≤", 0.01, "%"),
+    ]
+    for name, _, sign in SINUS_LEADS:
+        direction = "向上" if sign > 0 else "向下"
+        rows.append(
+            Check(
+                f"正常心跳 {name} {direction}",
+                values["sinus_" + name],
+                "≥",
+                0.75,
+                "%",
+                "sinus",
+            )
+        )
+    for label, key in (
+        ("右室流出道 V1 向下", "rv_down"),
+        ("右室流出道 II、III、aVF 向上", "rv_up"),
+        ("左冠窦 V1 的 R 波占比更高", "lcc"),
+        ("心尖 II、III、aVF 向下", "apex"),
+        ("左束支阻滞方向及增宽 ≥ 30 ms", "left"),
+        ("右束支阻滞末段及增宽 ≥ 30 ms", "right"),
+    ):
+        rows.append(Check(label, values[key], "≥", 0.9, "%"))
+    for name, key, limit in zip(
+        ("右侧早搏", "左侧早搏", "正常心跳"), GROUPS, (0.85, 0.90, 0.70)
+    ):
+        group = "sinus" if key == "sinus" else "pvc"
+        rows.extend(
+            (
+                Check(name + "相关", values[key + "_corr"], "≥", limit, group=group),
+                Check(name + "宽度差", values[key + "_width"], "≤", 12, " ms", group),
+            )
+        )
+    return rows
+
+
+def physics(data: Path, runs: Path, jobs: int, timing: dict[str, float]) -> bool:
+    """先检查起始范围，必要时只按第 5.6 节微调一轮再复测。"""
+    start = perf_counter()
+    prepare_models(data, runs, list(HEARTS), jobs)
+    timing["anatomy"] = perf_counter() - start
+    start = perf_counter()
+    pilot = read_pilot(data, runs)
+    excluded = {"708534", "793530", "852429", "907714"}
+    split_ok = bool(set(pilot.excluded) == excluded and len(pilot.ids) == 80)
+    sheets(runs)
+    timing["pilot"] = perf_counter() - start
+    start = perf_counter()
+    base = physical(data, runs)
+    timing["physical"] = perf_counter() - start
+    start = perf_counter()
+    base.update(cohort(data, runs, jobs, pilot))
+    timing["cohort"] = perf_counter() - start
+    rows = requirements(base)
+    shift = None
+    failed = {row.group for row in rows if not row.passed}
+    if split_ok and failed == {"pvc"}:
+        report("physics-initial", runs, rows)
+        print("起始值未通过，按第 5.6 节执行唯一一轮微调。", flush=True)
+        start = perf_counter()
+        shift = tune(data, runs, jobs, pilot)
+        rows = requirements(
+            {**physical(data, runs, shift), **cohort(data, runs, jobs, pilot, shift)}
+        )
+        timing["tuning"] = perf_counter() - start
+    rows.insert(
+        0,
+        Check(
+            "试验分拍与原结果一致",
+            84 - len(set(pilot.excluded) ^ excluded),
+            "=",
+            84,
+            " 人",
+        ),
+    )
+    eligible = split_ok and all(row.passed for row in rows if row.group != "sinus")
+    sinus = all(row.passed for row in rows if row.group == "sinus")
+    if eligible and not sinus:
+        print("仅正常心跳未达标，第二阶段主模型只看早搏。", flush=True)
+    return report(
+        "physics",
+        runs,
+        rows,
+        physics_version=simulation.PHYSICS_VERSION,
+        eligible=eligible,
+        use_sinus=sinus,
+        shift=shift.tolist() if isinstance(shift, np.ndarray) else None,
+        hearts=len(HEARTS),
+        patients=520,
+        torsos=26,
+        seed=20261227,
+    )
+
+
+def main() -> int:
+    """解析检查参数并为每次命令记录运行环境。"""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("stage", choices=["physics", "inference"])
+    parser.add_argument("--data", type=Path, default=Path("data"))
+    parser.add_argument("--runs", type=Path, default=Path("runs"))
+    parser.add_argument("--jobs", type=int, choices=range(1, 6), default=5)
+    args = parser.parse_args()
+    with record(
+        args.runs,
+        args.stage,
+        jobs=args.jobs,
+        seed=20261227,
+        physics_version=simulation.PHYSICS_VERSION,
+    ) as timing:
+        if args.stage == "inference":
+            from inference import inference
+
+            return 0 if inference(args.data, args.runs, timing) else 1
+        return 0 if physics(args.data, args.runs, args.jobs, timing) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

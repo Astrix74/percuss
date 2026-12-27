@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "percuss"
+version = "0.1.0"
+description = "用心室激动和躯干导联场模拟早搏，研究起点的概率分布。"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+  "numpy>=2.1", "scipy>=1.15", "torch>=2.6", "scikit-learn>=1.6",
+  "safetensors>=0.5", "typer>=0.16", "jinja2>=3.1",
+]
+
+[project.scripts]
+percuss = "percuss.cli:app"
+
+[tool.hatch.build.targets.wheel.force-include]
+"study/pilot_patients.json" = "percuss/data/pilot_patients.json"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff", "pyright", "playwright", "pyvista", "matplotlib"]
+
+[tool.ruff]
+extend-exclude = ["docs/reference", "docs/archive", "data/*", "runs"]
+cache-dir = "runs/cache/ruff"
+
+[tool.ruff.format]
+# 设计稿中的接口示意保留手工对齐的中文注释。
+exclude = ["docs/design.md"]
+
+[tool.pyright]
+typeCheckingMode = "standard"
+pythonVersion = "3.12"
+include = ["src","tests","study"]
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-m 'not realdata'"
+markers = ["realdata: 使用本地下载并校验过的模型和试验组"]
+cache_dir = "runs/cache/pytest"
