@@ -120,6 +120,7 @@ class PilotScores:
 
     metrics: dict[str, float]
     confusion: np.ndarray
+    raw_left: np.ndarray
     left: np.ndarray
     side_losses: np.ndarray
     site_losses: np.ndarray
@@ -141,6 +142,7 @@ def evaluate(probability: np.ndarray, pilot: Pilot) -> PilotScores:
         baseline[i] = left.mean()
         counts = (sites[:, None] == DETAILED).sum(axis=0) + 1
         prior[i] = counts / counts.sum()
+    raw = left_score(probability)
     scores = left_score(calibrated)
     known = np.isin(pilot.site, DETAILED)
     labels = np.searchsorted(DETAILED, pilot.site[known])
@@ -155,9 +157,7 @@ def evaluate(probability: np.ndarray, pilot: Pilot) -> PilotScores:
     np.add.at(confusion, (labels, prediction.argmax(axis=1)), 1)
     metrics = {
         "auc": np.asarray(roc_auc_score(pilot.left, scores)).item(),
-        "raw_auc": np.asarray(
-            roc_auc_score(pilot.left, left_score(probability))
-        ).item(),
+        "raw_auc": np.asarray(roc_auc_score(pilot.left, raw)).item(),
         "side_loss": float(side_losses.mean()),
         "side_prior": binary_loss(baseline, pilot.left),
         "site_loss": float(model_losses.mean()),
@@ -171,26 +171,39 @@ def evaluate(probability: np.ndarray, pilot: Pilot) -> PilotScores:
         "patients": len(pilot.ids),
         "detailed": int(known.sum()),
     }
-    return PilotScores(metrics, confusion, scores, side_losses, model_losses)
+    return PilotScores(metrics, confusion, raw, scores, side_losses, model_losses)
+
+
+def paired_samples(labels: np.ndarray, count: int) -> np.ndarray:
+    """按病人重抽两组预测共用的行号，只抽到一侧时重新抽取以便计算 AUC。"""
+    if len(np.unique(labels)) != 2:
+        raise ValueError("比较 AUC 需要同时有左右两侧病人")
+    rng = np.random.default_rng(RESAMPLE_SEED)
+    samples = []
+    while len(samples) < count:
+        index = rng.integers(0, len(labels), len(labels))
+        y = labels[index]
+        if y.any() and not y.all():
+            samples.append(index)
+    return np.stack(samples)
 
 
 def paired_auc_interval(
-    labels: np.ndarray, main: np.ndarray, control: np.ndarray
+    labels: np.ndarray, main: np.ndarray, control: np.ndarray, samples: np.ndarray
 ) -> tuple[float, float]:
-    """每次两模型抽取完全相同的病人，重算两次 AUC 后求差，单侧样本重新抽。"""
-    rng = np.random.default_rng(RESAMPLE_SEED)
-    differences = []
-    if len(np.unique(labels)) != 2:
-        raise ValueError("比较 AUC 需要同时有左右两侧病人")
-    while len(differences) < RESAMPLES:
-        index = rng.integers(0, len(labels), len(labels))
-        y = labels[index]
-        if not y.any() or y.all():
-            continue
-        differences.append(
-            np.asarray(roc_auc_score(y, main[index])).item()
-            - np.asarray(roc_auc_score(y, control[index])).item()
-        )
+    """每次重抽都比较所有左右病人对的排序，平分并列者，得到两组 AUC 的差。"""
+
+    def concordance(values: np.ndarray) -> np.ndarray:
+        """左侧病人的预测分高于右侧时记一分，并列时记半分。"""
+        diff = values[labels, None] - values[~labels]
+        return (diff > 0) + 0.5 * (diff == 0)
+
+    delta = concordance(main) - concordance(control)
+    counts = np.stack([np.bincount(i, minlength=len(labels)) for i in samples])
+    left, right = counts[:, labels], counts[:, ~labels]
+    # 重抽多次的病人在所有左右配对中按出现次数加权。
+    totals = ((left @ delta) * right).sum(axis=1)
+    differences = totals / (left.sum(axis=1) * right.sum(axis=1))
     low, high = np.quantile(differences, [0.025, 0.975])
     return float(low), float(high)
 
@@ -198,7 +211,9 @@ def paired_auc_interval(
 def compare_sinus(main: PilotScores, control: PilotScores, pilot: Pilot) -> dict:
     """以加正常心跳的主模型减去只看早搏的对照，按病人重抽三项指标的差值。"""
     intervals = {
-        "auc": paired_auc_interval(pilot.left, main.left, control.left),
+        "auc": paired_auc_interval(
+            pilot.left, main.left, control.left, paired_samples(pilot.left, RESAMPLES)
+        ),
         "side_loss": paired_interval(main.side_losses - control.side_losses),
         "site_loss": paired_interval(main.site_losses - control.site_losses),
     }

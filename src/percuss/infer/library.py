@@ -45,27 +45,29 @@ def split_cases(
     return train, test
 
 
+class PhysicsFailed(ValueError):
+    """物理硬性条件未通过时阻止建库和训练，验收命令据此列出未运行项。"""
+
+
 def plan(runs: Path) -> dict:
-    """读取本次物理检查选择的参数，允许单独在新目录生成起始范围。"""
+    """核对物理版本和停止条件，记录倒推时是否使用正常心跳。"""
     path = runs / "check/physics.json"
     result = json.loads(path.read_text()) if path.exists() else {}
     if result and result.get("physics_version") != simulation.PHYSICS_VERSION:
         raise ValueError("物理检查来自其他版本，请重新运行物理检查")
     if result and not result["eligible"]:
-        raise ValueError("物理检查未通过，不能进入第二阶段")
+        raise PhysicsFailed("物理检查未通过，不能进入第二阶段")
     return {
         "physics_version": simulation.PHYSICS_VERSION,
         "seed": SEED,
-        "shift": result.get("shift"),
         "use_sinus": result.get("use_sinus", True),
     }
 
 
 def library_directory(runs: Path, settings: dict, single: bool = False) -> Path:
-    """按物理版本和实际参数隔离案例库，输入是否含正常心跳只影响训练。"""
+    """按物理版本隔离案例库，输入是否含正常心跳只影响训练。"""
     kind = "single" if single else "library"
-    suffix = simulation.range_name(settings["shift"])
-    return runs / f"{kind}-{settings['physics_version']}-{suffix}"
+    return runs / f"{kind}-{settings['physics_version']}"
 
 
 def read_manifest(root: Path) -> dict:
@@ -81,7 +83,7 @@ def current_library(runs: Path, single: bool = False) -> tuple[Path, dict]:
     settings = plan(runs)
     root = library_directory(runs, settings, single)
     config = read_manifest(root)
-    if any(config[key] != settings[key] for key in ("shift", "seed")):
+    if config["seed"] != settings["seed"]:
         raise ValueError("案例库的参数与物理检查不符")
     config["use_sinus"] = settings["use_sinus"]
     return root, config
@@ -116,16 +118,13 @@ def build(data: Path, runs: Path, size: int, jobs: int, single: bool = False) ->
             pending.extend(cases[start:end])
     if pending:
         if not single and (runs / "check/physics.json").exists():
-            source = simulation.physics_root(runs) / simulation.range_name(
-                settings["shift"]
-            )
+            source = simulation.physics_root(runs) / "cohort"
             for case in pending:
                 path = folder / f"{case.index}.npz"
                 original = source / path.name
                 if case.index < 520 and original.exists() and not path.exists():
                     shutil.copyfile(original, path.with_suffix(".part"))
                     path.with_suffix(".part").replace(path)
-        shift = None if settings["shift"] is None else np.array(settings["shift"])
 
         def flush() -> None:
             """只合并已经收齐全部患者的块，不依赖进程的完成顺序。"""
@@ -139,7 +138,7 @@ def build(data: Path, runs: Path, size: int, jobs: int, single: bool = False) ->
                 print(f"已写入案例 {start + 1}–{end}，每人四十次早搏", flush=True)
 
         flush()
-        generate(data, runs, folder, pending, SEED, jobs, shift, on_complete=flush)
+        generate(data, runs, folder, pending, SEED, jobs, on_complete=flush)
         if not all(path.exists() for _, _, path in blocks):
             raise ValueError("未能收齐所有案例块")
     write_json(root / "manifest.json", {"patients": size, "single": single, **settings})

@@ -14,8 +14,7 @@ import argparse
 from pathlib import Path
 from time import perf_counter
 
-import numpy as np
-from comparison import GROUPS, SINUS_LEADS, cohort, tune
+from comparison import GROUPS, SINUS_LEADS, cohort
 from physics import physical
 from plots import sheets
 from report import Check, report
@@ -54,7 +53,11 @@ def requirements(values: dict[str, float]) -> list[Check]:
         ("左束支阻滞方向及增宽 ≥ 30 ms", "left"),
         ("右束支阻滞末段及增宽 ≥ 30 ms", "right"),
     ):
-        rows.append(Check(label, values[key], "≥", 0.9, "%"))
+        rows.append(
+            Check(
+                label, values[key], "≥", 0.9, "%", old_window=values.get(key + "_old")
+            )
+        )
     for name, key, limit in zip(
         ("右侧早搏", "左侧早搏", "正常心跳"), GROUPS, (0.85, 0.90, 0.70)
     ):
@@ -69,7 +72,7 @@ def requirements(values: dict[str, float]) -> list[Check]:
 
 
 def physics(data: Path, runs: Path, jobs: int, timing: dict[str, float]) -> bool:
-    """先检查起始范围，必要时只按第 5.6 节微调一轮再复测。"""
+    """按预定范围只检查一次，只有正常心跳未通过时可改为只看早搏。"""
     start = perf_counter()
     prepare_models(data, runs, list(HEARTS), jobs)
     timing["anatomy"] = perf_counter() - start
@@ -86,17 +89,6 @@ def physics(data: Path, runs: Path, jobs: int, timing: dict[str, float]) -> bool
     base.update(cohort(data, runs, jobs, pilot))
     timing["cohort"] = perf_counter() - start
     rows = requirements(base)
-    shift = None
-    failed = {row.group for row in rows if not row.passed}
-    if split_ok and failed == {"pvc"}:
-        report("physics-initial", runs, rows)
-        print("起始值未通过，按第 5.6 节执行唯一一轮微调。", flush=True)
-        start = perf_counter()
-        shift = tune(data, runs, jobs, pilot)
-        rows = requirements(
-            {**physical(data, runs, shift), **cohort(data, runs, jobs, pilot, shift)}
-        )
-        timing["tuning"] = perf_counter() - start
     rows.insert(
         0,
         Check(
@@ -118,7 +110,6 @@ def physics(data: Path, runs: Path, jobs: int, timing: dict[str, float]) -> bool
         physics_version=simulation.PHYSICS_VERSION,
         eligible=eligible,
         use_sinus=sinus,
-        shift=shift.tolist() if isinstance(shift, np.ndarray) else None,
         hearts=len(HEARTS),
         patients=520,
         torsos=26,

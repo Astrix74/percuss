@@ -75,6 +75,16 @@ def fit_seed(
     return probabilities(model, real)
 
 
+def exam_inputs(beats: np.ndarray, fold: int, use_sinus: bool) -> np.ndarray:
+    """让本轮考试和两版互考共用同一份逐折噪声，禁用正常心跳时将后八路清零。"""
+    rows = beats.reshape(-1, 16, 40)
+    noise = np.random.default_rng([1, fold]).normal(0, 0.12, rows.shape)
+    inputs = rows + noise.astype(np.float32)
+    if not use_sinus:
+        inputs[:, 8:] = 0
+    return inputs
+
+
 def fit_fold(
     root: Path, output: Path, strength: int, fold: int, use_sinus: bool
 ) -> str:
@@ -106,14 +116,8 @@ def fit_fold(
         use_sinus,
         directory / f"fold-{fold}.safetensors",
     )
-    rows = x[exam].reshape(-1, 16, 40)
-    # 沿用设计试验的模拟考试噪声。禁用正常心跳时保持后八路为零。
-    noise = (
-        np.random.default_rng([1, fold]).normal(0, 0.12, rows.shape).astype(np.float32)
-    )
-    if not use_sinus:
-        noise[:, 8:] = 0
-    probability = probabilities(model, rows + noise)
+    rows = exam_inputs(x[exam], fold, use_sinus)
+    probability = probabilities(model, rows)
     save(
         result,
         probability=probability,

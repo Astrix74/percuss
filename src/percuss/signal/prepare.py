@@ -41,6 +41,11 @@ def prepare(
     return Beat((pooled / np.sqrt(np.mean(pooled**2))).astype(np.float32), kind)
 
 
+def qrs_area(signal: np.ndarray) -> np.ndarray:
+    """给逐拍和批量的八导联信号取同一净面积窗，供真人、起搏及正常心跳判方向。"""
+    return signal[..., 2:26].sum(axis=-1)
+
+
 def duration(signal: np.ndarray) -> int:
     """按第 5.5 节在一毫秒插值后取斜率平方累积量的 2% 至 98% 区间。"""
     points = np.arange(40) * 5

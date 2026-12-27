@@ -25,27 +25,27 @@ class Patient:
     traits: dict[str, float]
 
 
+# 顺序与 Pose、Tissue 一致。保留十二项的一次抽样，方便按病例与旧版配对。
+LOWER = np.array([-26, -19, -9, -15, -20, 18, 0.6, 0.36, 1.5, 0.4, 12, 0])
+UPPER = np.array([-5, 6, 16, 15, 15, 52, 0.85, 0.48, 2.6, 0.6, 28, 0.35])
+TYPICAL_ANGLES = ((LOWER[:3] + UPPER[:3]) / 2).tolist()
+
+
 @dataclass(frozen=True)
 class Pose:
     """记录固定轴旋转角度、左右上下平移和目标皮肤距离。"""
 
-    x: float = 0.0
-    y: float = -15.0
-    z: float = 5.0
+    x: float = TYPICAL_ANGLES[0]
+    y: float = TYPICAL_ANGLES[1]
+    z: float = TYPICAL_ANGLES[2]
     left: float = 0.0
     up: float = 0.0
     gap: float = 35.0
 
 
-def draw(
-    rng: np.random.Generator, shift: np.ndarray | None = None
-) -> tuple[Pose, Tissue]:
-    """在第 4.3 节范围内均匀取值，微调时只移动参数中心。"""
-    lo = np.array([-20, -32, -15, -15, -20, 18, 0.6, 0.36, 1.5, 0.4, 12, 0])
-    hi = np.array([20, 2, 25, 15, 15, 52, 0.85, 0.48, 2.6, 0.6, 28, 0.35])
-    values = rng.uniform(lo, hi)
-    if shift is not None:
-        values += shift
+def draw(rng: np.random.Generator) -> tuple[Pose, Tissue]:
+    """以 CT 范围抽取三个角度，其他九项沿用原范围和顺序。"""
+    values = rng.uniform(LOWER, UPPER)
     return Pose(*values[:6]), Tissue(*values[6:])
 
 
@@ -137,16 +137,9 @@ def patient(
     grid: Grid,
     align: np.ndarray,
     rng: np.random.Generator | None = None,
-    shift: np.ndarray | None = None,
 ) -> Patient:
     """求一次心肌权重，保留实际姿势和每个电极的位置。"""
-    if rng is None:
-        centers = np.array([*asdict(Pose()).values(), *asdict(Tissue()).values()])
-        if shift is not None:
-            centers += shift
-        pose, tissue = Pose(*centers[:6]), Tissue(*centers[6:])
-    else:
-        pose, tissue = draw(rng, shift)
+    pose, tissue = (Pose(), Tissue()) if rng is None else draw(rng)
     rotation, offset, gap = position(heart, torso, align, pose)
     electrodes = torso.electrodes if rng is None else torso.jitter(rng)
     field = grid.potential(electrodes, heart.fine @ rotation.T + offset)

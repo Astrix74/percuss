@@ -1,10 +1,9 @@
 """批量生成物理检查和训练共用的心跳，按躯干复用导联场。"""
 
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass
-from hashlib import sha256
 from pathlib import Path
 from time import monotonic
 
@@ -19,20 +18,12 @@ from percuss.physics.leadfield import Grid, cached_boundary
 from percuss.run import save
 from percuss.signal.prepare import prepare
 
-PHYSICS_VERSION = "endocardium-v2"
+PHYSICS_VERSION = "ctpose-v3"
 
 
 def physics_root(runs: Path) -> Path:
     """传播规则变更时切换版本，旧的体积对照、起搏和虚拟波形都留在原地。"""
     return runs / "physics" / PHYSICS_VERSION
-
-
-def range_name(shift: np.ndarray | None) -> str:
-    """按实际参数偏移区分起始与微调结果，方向检查的通过与否不影响波形。"""
-    if shift is None:
-        return "base"
-    digest = sha256(np.asarray(shift, dtype="<f8").tobytes()).hexdigest()
-    return "adjusted-" + digest[:16]
 
 
 @dataclass(frozen=True)
@@ -109,8 +100,6 @@ def work(
     folder: Path,
     cases: list[Case],
     seed: int,
-    shift: np.ndarray | None = None,
-    labels: np.ndarray | None = None,
 ) -> None:
     """在一个躯干上顺序运行，保存单人检查点，中断后只补缺失的人。"""
     remaining = [case for case in cases if not (folder / f"{case.index}.npz").exists()]
@@ -128,17 +117,8 @@ def work(
             else load_heart(runs / "hearts" / f"{case.heart}.npz")
         )
         rng = np.random.default_rng([seed, case.index])
-        center = shift[case.index] if shift is not None and shift.ndim == 2 else shift
-        person = patient(heart, torso, grid, alignment(heart, mean), rng, center)
-        if labels is None:
-            sources = origins(heart, rng)
-        else:
-            sources = np.array(
-                [
-                    rng.choice(np.flatnonzero(heart.site == label))
-                    for label in labels[case.index]
-                ]
-            )
+        person = patient(heart, torso, grid, alignment(heart, mean), rng)
+        sources = origins(heart, rng)
         result = simulate(person, rng, sources)
         save(
             folder / f"{case.index}.npz",
@@ -158,8 +138,6 @@ def generate(
     cases: list[Case],
     seed: int,
     jobs: int,
-    shift: np.ndarray | None = None,
-    labels: np.ndarray | None = None,
     on_complete: Callable[[], None] | None = None,
 ) -> None:
     """把相同躯干的病例送给同一进程，进程上限为五。"""
@@ -169,7 +147,7 @@ def generate(
     prepare_models(data, runs, [case.heart for case in cases], jobs)
     with ProcessPoolExecutor(max_workers=min(jobs, len(groups))) as pool:
         tasks = {
-            pool.submit(work, data, runs, folder, batch, seed, shift, labels): idx
+            pool.submit(work, data, runs, folder, batch, seed): idx
             for idx, batch in groups.items()
         }
         for count, future in enumerate(as_completed(tasks), 1):
@@ -179,7 +157,7 @@ def generate(
             print(f"躯干 {tasks[future]} 完成，共 {count}/{len(groups)} 个", flush=True)
 
 
-def collect(folder: Path, indices: range) -> dict[str, np.ndarray]:
+def collect(folder: Path, indices: Iterable[int]) -> dict[str, np.ndarray]:
     """按固定编号重组成批数据，禁止载入 Python 对象。"""
     columns: dict[str, list[np.ndarray]] = {}
     for index in indices:

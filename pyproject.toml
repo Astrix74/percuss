@@ -9,7 +9,7 @@ description = "用心室激动和躯干导联场模拟早搏，研究起点的�
 requires-python = ">=3.12"
 license = "MIT"
 dependencies = [
-  "numpy>=2.1", "scipy>=1.15", "torch>=2.6", "scikit-learn>=1.6",
+  "numpy>=2.1", "scipy>=1.15", "torch>=2.6", "scikit-learn>=1.10",
   "safetensors>=0.5", "typer>=0.16", "jinja2>=3.1",
 ]
 

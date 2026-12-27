@@ -34,25 +34,24 @@ def test_directions() -> None:
 
 
 @pytest.mark.parametrize(
-    ("failure", "tunes", "eligible", "use_sinus"),
+    ("failure", "eligible", "use_sinus"),
     [
-        ("rv_up", 0, False, True),
-        ("sinus_V1", 0, True, False),
-        ("sinus_width", 0, True, False),
-        ("sinus_corr", 0, True, False),
-        ("right_pvc_corr", 1, False, True),
-        ("left_pvc_width", 1, False, True),
+        ("rv_up", False, True),
+        ("sinus_V1", True, False),
+        ("sinus_width", True, False),
+        ("sinus_corr", True, False),
+        ("right_pvc_corr", False, True),
+        ("left_pvc_width", False, True),
     ],
 )
 def test_gate(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     failure: str,
-    tunes: int,
     eligible: bool,
     use_sinus: bool,
 ) -> None:
-    """模拟单项始终未通过，核对微调次数和是否允许继续训练。"""
+    """模拟单项未通过，核对是否允许继续训练以及主模型输入。"""
     import json
 
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "study"))
@@ -78,22 +77,13 @@ def test_gate(
     splits = SimpleNamespace(
         ids=np.arange(80), excluded={"708534", "793530", "852429", "907714"}
     )
-    calls = []
-
-    def tune_once(*args) -> np.ndarray:
-        """仅记录是否调用微调，保持模拟的失败项不变。"""
-        calls.append(1)
-        return np.zeros(12)
-
     monkeypatch.setattr(check, "prepare_models", lambda *a: None)
     monkeypatch.setattr(check, "read_pilot", lambda *a: splits)
     monkeypatch.setattr(check, "sheets", lambda *a: None)
     monkeypatch.setattr(check, "physical", lambda *a: fixed.copy())
     monkeypatch.setattr(check, "cohort", lambda *a: values.copy())
-    monkeypatch.setattr(check, "tune", tune_once)
     assert not check.physics(tmp_path, tmp_path, 1, {})
     record = json.loads((tmp_path / "check/physics.json").read_text())
-    assert len(calls) == tunes
     assert record["eligible"] is eligible and record["use_sinus"] is use_sinus
 
 
@@ -101,7 +91,7 @@ def test_versioned_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
     """切换输入时复用完整波形，改变物理版本时拒绝旧检查和案例库。"""
     calls = []
 
-    def generate(data, runs, folder, cases, seed, jobs, shift, on_complete) -> None:
+    def generate(data, runs, folder, cases, seed, jobs, on_complete) -> None:
         """生成一个可辨认的合成小块，用调用次数检查缓存。"""
         calls.append(simulation.PHYSICS_VERSION)
         for case in cases:
@@ -125,14 +115,14 @@ def test_versioned_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Non
 
     monkeypatch.setattr(library, "generate", generate)
     first = build(True)
-    morphology = simulation.physics_root(tmp_path) / "morphology/base"
+    morphology = simulation.physics_root(tmp_path) / "morphology"
     paired = training_directory(first, 1, True)
     save(paired / "fold-0/exam.npz", version=np.array(1))
     assert first == build(False) and len(calls) == 1
     pvc = training_directory(first, 1, False)
     assert pvc != paired and not (pvc / "fold-0/exam.npz").exists()
     monkeypatch.setattr(simulation, "PHYSICS_VERSION", "test-new")
-    assert simulation.physics_root(tmp_path) / "morphology/base" != morphology
+    assert simulation.physics_root(tmp_path) / "morphology" != morphology
     with pytest.raises(ValueError, match="版本"):
         library.plan(tmp_path)
     with pytest.raises(ValueError, match="版本"):
@@ -170,6 +160,7 @@ def test_paired_metrics() -> None:
                 "detailed": 10,
             },
             np.empty(0),
+            (left if perfect else ~left).astype(float),
             (left if perfect else ~left).astype(float),
             side,
             site,

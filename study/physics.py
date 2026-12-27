@@ -15,10 +15,10 @@ from percuss.data.fetch import HEARTS
 from percuss.physics.activation import Activation, Tissue, earliest
 from percuss.physics.ecg import ecg
 from percuss.physics.leadfield import BoundaryField, Grid, cached_boundary
-from percuss.physics.simulation import physics_root, range_name
+from percuss.physics.simulation import physics_root
 from percuss.physics.volume import volume_field
 from percuss.run import save, write_json
-from percuss.signal.prepare import duration, prepare
+from percuss.signal.prepare import INDEPENDENT, duration, prepare, qrs_area
 
 
 def sphere(radius: float = 150.0, steps: int = 3) -> Torso:
@@ -129,6 +129,17 @@ def compare_volume(person: Patient, torso: Torso, path: Path) -> list[float]:
     ]
 
 
+def pacing_directions(area: np.ndarray) -> dict[str, int | bool]:
+    """用两个肢体导联还原 III 和 aVF，按起搏顺序统计流出道和心尖方向。"""
+    first, second = area[:, 0], area[:, 1]
+    inferior = np.column_stack((second, second - first, second - first / 2))
+    return {
+        "rv_down": int((area[:24, 2] < 0).sum()),
+        "rv_up": int((inferior[:24] > 0).all(axis=1).sum()),
+        "apex": bool((inferior[28:] < 0).all()),
+    }
+
+
 def morphology(person: Patient) -> dict[str, int | float | bool]:
     """在同一姿势下做起搏和左右束支阻滞，按第 5.7 节的净面积判定方向。"""
     heart = person.heart
@@ -145,8 +156,8 @@ def morphology(person: Patient) -> dict[str, int | float | bool]:
         return ecg(person.weights, times, person.tissue.slope)
 
     records = [waveform(t) for t in graph.pace(origins)]
-    area = np.stack([record[:, 30:170].sum(axis=1) for record in records])
-    inferior = area[:, [1, 2, 5]]
+    area = np.stack([qrs_area(prepare(record).signal) for record in records])
+    old = np.stack([record[INDEPENDENT, 30:170].sum(axis=1) for record in records])
     fraction = []
     for record in records:
         peak = max(0.0, float(record[6].max()))
@@ -154,28 +165,28 @@ def morphology(person: Patient) -> dict[str, int | float | bool]:
     branches = graph.branches()
     normal, left, right = [earliest(b) for b in (branches, branches[3:], branches[:3])]
     ecgs = [waveform(t) for t in (normal, left, right)]
-    base, lb, rb = [duration(prepare(e, "sinus").signal) for e in ecgs]
-    net = ecgs[1][:, 30:170].sum(axis=1)
+    prepared = [prepare(e, "sinus").signal for e in ecgs]
+    base, lb, rb = [duration(wave) for wave in prepared]
+    net = qrs_area(prepared[1])
+    old_net = ecgs[1][INDEPENDENT, 30:170].sum(axis=1)
     end = int(np.quantile(right, 0.98))
     tail = ecgs[2][6, 30 + int(end * 0.6) : 30 + end].sum()
     return {
-        "rv_down": int((area[:24, 6] < 0).sum()),
-        "rv_up": int((inferior[:24] > 0).all(axis=1).sum()),
+        **pacing_directions(area),
+        **{key + "_old": value for key, value in pacing_directions(old).items()},
         "rv_ratio": float(np.median(fraction[:24])),
         "lcc_ratio": float(np.median(fraction[24:28])),
         "lcc": bool(np.median(fraction[24:28]) > np.median(fraction[:24])),
-        "apex": bool((inferior[28:] < 0).all()),
         "normal": base,
         "left_width": lb,
         "right_width": rb,
-        "left": bool(net[6] < 0 and net[11] > 0 and lb - base >= 30),
+        "left": bool(net[2] < 0 and net[7] > 0 and lb - base >= 30),
+        "left_old": bool(old_net[2] < 0 and old_net[7] > 0 and lb - base >= 30),
         "right": bool(tail > 0 and rb - base >= 30),
     }
 
 
-def physical(
-    data: Path, runs: Path, shift: np.ndarray | None = None
-) -> dict[str, float]:
+def physical(data: Path, runs: Path) -> dict[str, float]:
     """逐心脏保存检查原始量，汇总时必须包含全部二十七颗。"""
     directory = physics_root(runs)
     torso = load_torso(data, 0)
@@ -205,19 +216,28 @@ def physical(
     ref = json.loads(path.read_text())
     scores = []
     for name in HEARTS:
-        path = directory / "morphology" / range_name(shift) / f"{name}.json"
+        path = directory / "morphology" / f"{name}.json"
         if not path.exists():
             heart = load_heart(runs / "hearts" / f"{name}.npz")
-            result = morphology(
-                patient(heart, torso, grid, alignment(heart, mean), shift=shift)
-            )
+            result = morphology(patient(heart, torso, grid, alignment(heart, mean)))
             write_json(path, result)
             print(f"{name} 起搏和束支阻滞检查完成", flush=True)
         scores.append(json.loads(path.read_text()))
     values = {
         key: float(np.mean([s[key] for s in scores]))
         / (24 if key.startswith("rv_") else 1)
-        for key in ("rv_down", "rv_up", "lcc", "apex", "left", "right")
+        for key in (
+            "rv_down",
+            "rv_up",
+            "lcc",
+            "apex",
+            "left",
+            "right",
+            "rv_down_old",
+            "rv_up_old",
+            "apex_old",
+            "left_old",
+        )
     }
     return dict(
         sphere=ref["sphere"],
