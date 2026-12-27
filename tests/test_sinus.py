@@ -34,24 +34,29 @@ def test_directions() -> None:
 
 
 @pytest.mark.parametrize(
-    ("failure", "eligible", "use_sinus"),
+    ("failures", "eligible", "use_sinus"),
     [
-        ("rv_up", False, True),
-        ("sinus_V1", True, False),
-        ("sinus_width", True, False),
-        ("sinus_corr", True, False),
-        ("right_pvc_corr", False, True),
-        ("left_pvc_width", False, True),
+        ((), True, True),
+        (("rv_up",), False, True),
+        (("volume",), False, True),
+        (("sinus_V1",), True, False),
+        (("sinus_width",), True, False),
+        (("sinus_corr",), True, False),
+        (("right_pvc_corr",), False, True),
+        (("left_pvc_width",), True, True),
+        (("right_pvc_width", "sinus_width"), True, False),
+        (("right_pvc_width", "left_pvc_width", "sinus_V1"), True, False),
+        (("left_pvc_corr", "right_pvc_width", "sinus_corr"), False, False),
     ],
 )
 def test_gate(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    failure: str,
+    failures: tuple[str, ...],
     eligible: bool,
     use_sinus: bool,
 ) -> None:
-    """模拟单项未通过，核对是否允许继续训练以及主模型输入。"""
+    """分别核对全项通过、允许继续和主模型输入，宽度超限必须如实记为未通过。"""
     import json
 
     monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "study"))
@@ -71,9 +76,11 @@ def test_gate(
     for key in check.GROUPS:
         values[key + "_corr"] = 1.0
         values[key + "_width"] = 0.0
-    (fixed if failure in fixed else values)[failure] = (
-        13 if failure.endswith("width") else 0
-    )
+    for failure in failures:
+        if failure in fixed:
+            fixed[failure] = 1 if failure == "volume" else 0
+        else:
+            values[failure] = 13 if failure.endswith("width") else 0
     splits = SimpleNamespace(
         ids=np.arange(80), excluded={"708534", "793530", "852429", "907714"}
     )
@@ -82,8 +89,13 @@ def test_gate(
     monkeypatch.setattr(check, "sheets", lambda *a: None)
     monkeypatch.setattr(check, "physical", lambda *a: fixed.copy())
     monkeypatch.setattr(check, "cohort", lambda *a: values.copy())
-    assert not check.physics(tmp_path, tmp_path, 1, {})
+    assert check.physics(tmp_path, tmp_path, 1, {}) is (not failures)
     record = json.loads((tmp_path / "check/physics.json").read_text())
+    assert record["passed"] is (not failures)
+    assert sum(not row["passed"] for row in record["checks"]) == len(failures)
+    for row in record["checks"]:
+        if row["name"].endswith("宽度差"):
+            assert row["limit"] == 12
     assert record["eligible"] is eligible and record["use_sinus"] is use_sinus
 
 

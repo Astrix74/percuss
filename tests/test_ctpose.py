@@ -6,25 +6,23 @@ from pathlib import Path
 import numpy as np
 
 from percuss.anatomy.patient import Pose, draw
+from percuss.physics.activation import Tissue
 
 
 def test_typical_angles_and_draw_order() -> None:
-    """取整后的角度范围决定典型姿势，其余九项和后续随机序列均须保持原样。"""
-    lower = np.array([-20, -32, -15, -15, -20, 18, 0.6, 0.36, 1.5, 0.4, 12, 0])
-    upper = np.array([20, 2, 25, 15, 15, 52, 0.85, 0.48, 2.6, 0.6, 28, 0.35])
-    lo, hi = np.array([-26, -19, -9]), np.array([-5, 6, 16])
-    np.testing.assert_array_equal(astuple(Pose())[:3], (lo + hi) / 2)
-    old, new, reference = (np.random.default_rng(20261227) for _ in range(3))
+    """与 CT 朝向版同种子对照，只有第九项速度改用文献范围，后续电极抽样不变。"""
+    lower = np.array([-26, -19, -9, -15, -20, 18, 0.6, 0.36, 1.5, 0.4, 12, 0])
+    upper = np.array([-5, 6, 16, 15, 15, 52, 0.85, 0.48, 2.6, 0.6, 28, 0.35])
+    np.testing.assert_array_equal(astuple(Pose())[:3], (lower[:3] + upper[:3]) / 2)
+    assert Tissue().purkinje == 1.5
+    old, new = (np.random.default_rng(20261227) for _ in range(2))
     for _ in range(20):
         previous = old.uniform(lower, upper)
         pose, tissue = draw(new)
         values = np.array(astuple(pose) + astuple(tissue))
-        np.testing.assert_array_equal(values[3:], previous[3:])
-        np.testing.assert_array_equal(
-            values, reference.uniform(np.r_[lo, lower[3:]], np.r_[hi, upper[3:]])
-        )
+        np.testing.assert_array_equal(np.delete(values, 8), np.delete(previous, 8))
+        np.testing.assert_allclose(values[8], 1 + (previous[8] - 1.5) / 1.1, rtol=1e-14)
         np.testing.assert_array_equal(old.normal(size=(9, 3)), new.normal(size=(9, 3)))
-        reference.normal(size=(9, 3))
 
 
 def test_late_v1_negative() -> None:

@@ -15,7 +15,7 @@ class Tissue:
 
     speed: float = 0.75
     ratio: float = 0.42
-    purkinje: float = 2.0
+    purkinje: float = 1.5
     entry: float = 0.5
     delay: float = 20.0
     slope: float = 0.25

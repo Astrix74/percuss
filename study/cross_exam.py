@@ -95,7 +95,7 @@ def compare_fold(
 
 
 def cross_exam(directory: Path, size: int) -> dict | None:
-    """本地有上轮正式模型时自动互考，每格合并全部早搏后再取中位数。"""
+    """本地有内膜传导版模型时自动互考，每格合并全部早搏后再取中位数。"""
     prior_root = directory.parent.parent / f"library-{PREVIOUS}-base"
     previous = training_directory(prior_root, size, True)
     if size != 4500 or not previous.exists():
@@ -109,14 +109,16 @@ def cross_exam(directory: Path, size: int) -> dict | None:
 
 
 def print_cross_exam(results: dict | None) -> None:
-    """每格并列误差中位数和八成范围覆盖率，缺少上轮模型时明确标出。"""
+    """每格并列误差中位数和八成范围覆盖率，缺少内膜传导版模型时明确标出。"""
     if results is None:
         print("本地没有配套的两版 4500 人模型，未做互考。")
         return
-    print("两版模型互考，每格为误差中位数和八成范围覆盖率，只报告。")
-    print("| 模型 | 原朝向试题 | CT 朝向试题 |")
+    print(
+        "两版模型互考，每格为误差中位数和八成范围覆盖率。朝向和速度同时改变，不能分开归因。"
+    )
+    print(f"| 模型 | {PREVIOUS} 试题 | {PHYSICS_VERSION} 试题 |")
     print("|---|---:|---:|")
-    for key, name in (("old", "原朝向"), ("new", "CT 朝向")):
+    for key, name in (("old", PREVIOUS), ("new", PHYSICS_VERSION)):
         cells = []
         for column in ("old", "new"):
             item = results[f"{key}_on_{column}"]

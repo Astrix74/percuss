@@ -26,8 +26,8 @@ class Patient:
 
 
 # 顺序与 Pose、Tissue 一致。保留十二项的一次抽样，方便按病例与旧版配对。
-LOWER = np.array([-26, -19, -9, -15, -20, 18, 0.6, 0.36, 1.5, 0.4, 12, 0])
-UPPER = np.array([-5, 6, 16, 15, 15, 52, 0.85, 0.48, 2.6, 0.6, 28, 0.35])
+LOWER = np.array([-26, -19, -9, -15, -20, 18, 0.6, 0.36, 1.0, 0.4, 12, 0])
+UPPER = np.array([-5, 6, 16, 15, 15, 52, 0.85, 0.48, 2.0, 0.6, 28, 0.35])
 TYPICAL_ANGLES = ((LOWER[:3] + UPPER[:3]) / 2).tolist()
 
 
@@ -44,7 +44,7 @@ class Pose:
 
 
 def draw(rng: np.random.Generator) -> tuple[Pose, Tissue]:
-    """以 CT 范围抽取三个角度，其他九项沿用原范围和顺序。"""
+    """按第 4.3 节一次抽取十二项，第九项为整层内膜的等效速度。"""
     values = rng.uniform(LOWER, UPPER)
     return Pose(*values[:6]), Tissue(*values[6:])
 

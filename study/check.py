@@ -61,18 +61,21 @@ def requirements(values: dict[str, float]) -> list[Check]:
     for name, key, limit in zip(
         ("右侧早搏", "左侧早搏", "正常心跳"), GROUPS, (0.85, 0.90, 0.70)
     ):
-        group = "sinus" if key == "sinus" else "pvc"
+        correlation = "sinus" if key == "sinus" else "required"
+        width = "sinus" if key == "sinus" else "pvc_width"
         rows.extend(
             (
-                Check(name + "相关", values[key + "_corr"], "≥", limit, group=group),
-                Check(name + "宽度差", values[key + "_width"], "≤", 12, " ms", group),
+                Check(
+                    name + "相关", values[key + "_corr"], "≥", limit, group=correlation
+                ),
+                Check(name + "宽度差", values[key + "_width"], "≤", 12, " ms", width),
             )
         )
     return rows
 
 
 def physics(data: Path, runs: Path, jobs: int, timing: dict[str, float]) -> bool:
-    """按预定范围只检查一次，只有正常心跳未通过时可改为只看早搏。"""
+    """物理检查保留每项原始判定，另按第 13.1 节决定能否继续和主模型输入。"""
     start = perf_counter()
     prepare_models(data, runs, list(HEARTS), jobs)
     timing["anatomy"] = perf_counter() - start
@@ -99,10 +102,12 @@ def physics(data: Path, runs: Path, jobs: int, timing: dict[str, float]) -> bool
             " 人",
         ),
     )
-    eligible = split_ok and all(row.passed for row in rows if row.group != "sinus")
+    eligible = split_ok and all(row.passed for row in rows if row.group == "required")
     sinus = all(row.passed for row in rows if row.group == "sinus")
+    if eligible and any(not row.passed for row in rows if row.group == "pvc_width"):
+        print("早搏宽度差超过 12 ms，记为未通过，按协议继续第二阶段。", flush=True)
     if eligible and not sinus:
-        print("仅正常心跳未达标，第二阶段主模型只看早搏。", flush=True)
+        print("正常心跳未达标，第二阶段主模型只看早搏。", flush=True)
     return report(
         "physics",
         runs,

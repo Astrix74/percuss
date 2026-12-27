@@ -17,7 +17,7 @@ class Check:
     op: Literal["≥", "≤", "<", "="]
     limit: float | None
     unit: str = ""
-    group: Literal["required", "pvc", "sinus"] = "required"
+    group: Literal["required", "pvc_width", "sinus"] = "required"
     old_window: float | None = None
 
     @property
