@@ -18,7 +18,7 @@ from percuss.physics.leadfield import Grid, cached_boundary
 from percuss.run import save
 from percuss.signal.prepare import prepare
 
-PHYSICS_VERSION = "openentry-v5"
+PHYSICS_VERSION = "layerspeed-v4"
 
 
 def physics_root(runs: Path) -> Path:

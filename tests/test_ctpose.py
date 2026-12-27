@@ -10,9 +10,9 @@ from percuss.physics.activation import Tissue
 
 
 def test_typical_angles_and_draw_order() -> None:
-    """与 layerspeed-v4 同种子对照，逆行高度抽了但不用，其余十一项和后续电极抽样不变。"""
-    lower = np.array([-26, -19, -9, -15, -20, 18, 0.6, 0.36, 1.0, 0.4, 12, 0])
-    upper = np.array([-5, 6, 16, 15, 15, 52, 0.85, 0.48, 2.0, 0.6, 28, 0.35])
+    """与 CT 朝向版同种子对照，只有第九项速度改用文献范围，后续电极抽样不变。"""
+    lower = np.array([-26, -19, -9, -15, -20, 18, 0.6, 0.36, 1.5, 0.4, 12, 0])
+    upper = np.array([-5, 6, 16, 15, 15, 52, 0.85, 0.48, 2.6, 0.6, 28, 0.35])
     np.testing.assert_array_equal(astuple(Pose())[:3], (lower[:3] + upper[:3]) / 2)
     assert Tissue().purkinje == 1.5
     old, new = (np.random.default_rng(20261227) for _ in range(2))
@@ -20,8 +20,8 @@ def test_typical_angles_and_draw_order() -> None:
         previous = old.uniform(lower, upper)
         pose, tissue = draw(new)
         values = np.array(astuple(pose) + astuple(tissue))
-        np.testing.assert_array_equal(np.delete(values, 9), np.delete(previous, 9))
-        assert tissue.entry == Tissue().entry == np.inf
+        np.testing.assert_array_equal(np.delete(values, 8), np.delete(previous, 8))
+        np.testing.assert_allclose(values[8], 1 + (previous[8] - 1.5) / 1.1, rtol=1e-14)
         np.testing.assert_array_equal(old.normal(size=(9, 3)), new.normal(size=(9, 3)))
 
 

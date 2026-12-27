@@ -111,7 +111,7 @@ def test_surface_layers() -> None:
     assert np.any(h.right[i] != h.right[j])
     up = activation.graph[:n, n:].diagonal()
     down = activation.graph[n:, :n].diagonal()
-    assert np.array_equal(up > 0, h.fast)
+    assert np.array_equal(up > 0, h.fast & (h.coords.z < 0.5))
     np.testing.assert_allclose(up[up > 0], 20)
     np.testing.assert_allclose(down[h.fast], 2)
 
@@ -155,22 +155,6 @@ def test_no_shortcut() -> None:
     nodes = np.vstack((surface, surface + [4, 0, 0]))
     a, b = neighbours(nodes, nodes).T
     assert len(a) and np.all(nodes[a, 0] == nodes[b, 0])
-
-
-def test_entry_anywhere() -> None:
-    """最高处内膜的早搏等一次延迟就能进入快速层，加上高度上限以后要绕到下方才行。"""
-    h = miniature()
-    top = np.flatnonzero((h.cavity_distance == 0) & (h.coords.z == 1))[:1]
-    free = Activation(h, Tissue())
-    capped = Activation(h, Tissue(entry=0.5))
-    # 每个快速层节点都有一条从心肌进入的边，设上限时只留下方的。
-    layer = np.flatnonzero(free.layer)
-    inward = np.asarray(free.graph[layer, layer + free.n]).ravel()
-    np.testing.assert_array_equal(inward, Tissue().delay)
-    lower = layer[h.coords.z[layer] < 0.5]
-    limited = np.asarray(capped.graph[layer, layer + capped.n]).ravel()
-    assert np.count_nonzero(limited) == len(lower) < len(layer)
-    assert (free.pace(top) <= capped.pace(top)).all()
 
 
 def test_activation() -> None:
