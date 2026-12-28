@@ -48,10 +48,10 @@ pnpm --dir viewer install --frozen-lockfile --ignore-scripts
 pnpm --dir viewer build
 pnpm --dir viewer check
 uv run playwright install chromium --only-shell
-uv run pytest -m browser tests/test_viewer_browser.py tests/test_explore_browser.py
+uv run pytest -m browser tests/test_viewer_browser.py tests/test_explore_browser.py tests/test_pairs_browser.py
 ```
 
-提交前端源码和生成的 `src/percuss/viewer/report.html`、`src/percuss/viewer/explore.html`。持续集成只运行检查，不覆盖已提交文件。`check` 先检查类型，再将两份内存构建结果与已提交文件逐字节比较。浏览器测试只用模拟数据。可设置 `PERCUSS_BROWSER=chrome` 选用本机 Chrome，用 `PERCUSS_SCREENSHOTS` 和 `PERCUSS_EXPLORE_SCREENSHOTS` 分别指定报告和互动页面的截图目录。
+提交前端源码和生成的 `src/percuss/viewer/report.html`、`src/percuss/viewer/explore.html`。持续集成只运行检查，不覆盖已提交文件。`check` 先检查类型，再将两份内存构建结果与已提交文件逐字节比较。浏览器测试只用模拟数据。默认用 Playwright 配套的 Chromium Headless Shell。三组测试共用一个浏览器进程，每项单独创建并关闭上下文。可设置 `PERCUSS_BROWSER=chrome` 对照本机 Chrome，macOS 上完整版 Chrome 即使没有打开页面也可能在退出时等待。用 `PERCUSS_SCREENSHOTS`、`PERCUSS_EXPLORE_SCREENSHOTS` 和 `PERCUSS_PAIRS_SCREENSHOTS` 分别指定报告、互动页面和部位比较的截图目录。
 
 只有参考心脏或模拟数据变动时才需要重新生成 `viewer/reference.json`。先准备本地平均心脏原始压缩包、心室缓存和平均躯干，再运行 `uv run python checks/reference.py`。重新构建模板后，用 `uv run pytest -m realdata tests/test_reference_realdata.py` 与重新计算的结果比较。
 

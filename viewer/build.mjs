@@ -4,6 +4,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { build } from "vite";
 
 const reference = read("reference.json");
+const comparisons = JSON.stringify(JSON.parse(read("../src/percuss/viewer/pairs.json"))).replaceAll(
+  "<",
+  "\\u003c",
+);
+const pairs = read("pairs.html").replace("@@comparisons@@", comparisons);
 
 // 按 UTF-8 读取源码，换行与浏览器解析 HTML 后一致。
 function read(file) {
@@ -30,8 +35,9 @@ async function page(name, entry, template) {
   });
   if (bundle.output.length !== 1) throw Error("报告不能引用额外文件。");
   const script = bundle.output[0].code.replace(/<\/script/gi, "<\\/script");
-  const style = read("style.css") + (explore ? read("explore.css") : "");
+  const style = read("style.css") + read("pairs.css") + (explore ? read("explore.css") : "");
   const fields = {
+    pairs,
     script,
     style,
     codeHash: digest(script),

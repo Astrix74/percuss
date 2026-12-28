@@ -104,11 +104,14 @@ def test_explore_pair(page: Page) -> None:
 def test_explore_conditions(page: Page, exploration: dict) -> None:
     """保持起点，换条件后逐点核对实线和典型虚线，包括补出的四条肢体导联。"""
     page.goto(PAGE)
+    page.locator("#pin").click()
     page.locator("#origin").select_option("55")
+    assert page.locator("#pin").inner_text() == "解除固定"
     chart = page.locator("#timeline")
     for i in [1, 2, 3, 4]:
         page.locator("#worlds button").nth(i).press("Enter")
         assert page.locator("#origin").input_value() == "55"
+        assert page.locator("#pin").inner_text() == "固定为对照"
         assert "典型条件" in page.locator("#secondary").inner_text()
         waves = []
         for k in [i, 0]:
@@ -212,6 +215,7 @@ def test_explore_guides(page: Page, exploration: dict) -> None:
             ]:
                 assert phrase in lesson
             assert lesson.count("名单包含真实部位") == lesson.count("不下结论") == 2
+            assert page.locator("#pin").inner_text() == "固定为对照"
             assert "典型条件" in page.locator("#secondary").inner_text()
         screenshot(page, f"example-{i + 1}")
 

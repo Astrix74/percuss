@@ -1,0 +1,271 @@
+{
+  "people": {
+    "LCC": 26,
+    "RCC": 5,
+    "LCC-RCC": 3,
+    "AMC": 14,
+    "Summit": 3,
+    "AC": 20,
+    "LC": 52,
+    "RC": 18,
+    "AnteriorSeptal": 20,
+    "PosteriorSeptal": 24,
+    "FreeWall": 17
+  },
+  "sites": [
+    "LCC",
+    "AMC",
+    "AC",
+    "LC",
+    "RC",
+    "AnteriorSeptal",
+    "PosteriorSeptal",
+    "FreeWall"
+  ],
+  "pairs": [
+    {
+      "a": "LCC",
+      "b": "AMC",
+      "real": 0.7857,
+      "low": 0.6154,
+      "high": 0.9313,
+      "simulated": 0.892
+    },
+    {
+      "a": "LCC",
+      "b": "AC",
+      "real": 0.9596,
+      "low": 0.9,
+      "high": 0.9962,
+      "simulated": 0.9997
+    },
+    {
+      "a": "LCC",
+      "b": "LC",
+      "real": 0.949,
+      "low": 0.892,
+      "high": 0.9889,
+      "simulated": 0.9548
+    },
+    {
+      "a": "LCC",
+      "b": "RC",
+      "real": 0.9679,
+      "low": 0.9103,
+      "high": 1.0,
+      "simulated": 0.9944
+    },
+    {
+      "a": "LCC",
+      "b": "AnteriorSeptal",
+      "real": 0.9769,
+      "low": 0.9326,
+      "high": 1.0,
+      "simulated": 0.9853
+    },
+    {
+      "a": "LCC",
+      "b": "PosteriorSeptal",
+      "real": 0.9487,
+      "low": 0.8798,
+      "high": 0.9952,
+      "simulated": 0.9949
+    },
+    {
+      "a": "LCC",
+      "b": "FreeWall",
+      "real": 0.9932,
+      "low": 0.9729,
+      "high": 1.0,
+      "simulated": 0.9998
+    },
+    {
+      "a": "AMC",
+      "b": "AC",
+      "real": 0.9964,
+      "low": 0.9786,
+      "high": 1.0,
+      "simulated": 1.0
+    },
+    {
+      "a": "AMC",
+      "b": "LC",
+      "real": 1.0,
+      "low": 1.0,
+      "high": 1.0,
+      "simulated": 0.9915
+    },
+    {
+      "a": "AMC",
+      "b": "RC",
+      "real": 1.0,
+      "low": 1.0,
+      "high": 1.0,
+      "simulated": 0.9989
+    },
+    {
+      "a": "AMC",
+      "b": "AnteriorSeptal",
+      "real": 1.0,
+      "low": 1.0,
+      "high": 1.0,
+      "simulated": 0.9981
+    },
+    {
+      "a": "AMC",
+      "b": "PosteriorSeptal",
+      "real": 0.9911,
+      "low": 0.9643,
+      "high": 1.0,
+      "simulated": 0.9989
+    },
+    {
+      "a": "AMC",
+      "b": "FreeWall",
+      "real": 1.0,
+      "low": 1.0,
+      "high": 1.0,
+      "simulated": 1.0
+    },
+    {
+      "a": "AC",
+      "b": "LC",
+      "real": 0.5606,
+      "low": 0.3836,
+      "high": 0.724,
+      "simulated": 0.9705
+    },
+    {
+      "a": "AC",
+      "b": "RC",
+      "real": 0.4028,
+      "low": 0.2249,
+      "high": 0.5861,
+      "simulated": 0.9622
+    },
+    {
+      "a": "AC",
+      "b": "AnteriorSeptal",
+      "real": 0.5425,
+      "low": 0.3525,
+      "high": 0.735,
+      "simulated": 0.9943
+    },
+    {
+      "a": "AC",
+      "b": "PosteriorSeptal",
+      "real": 0.5833,
+      "low": 0.3979,
+      "high": 0.7542,
+      "simulated": 0.995
+    },
+    {
+      "a": "AC",
+      "b": "FreeWall",
+      "real": 0.7824,
+      "low": 0.6235,
+      "high": 0.9207,
+      "simulated": 0.8547
+    },
+    {
+      "a": "LC",
+      "b": "RC",
+      "real": 0.6806,
+      "low": 0.5224,
+      "high": 0.8163,
+      "simulated": 0.9678
+    },
+    {
+      "a": "LC",
+      "b": "AnteriorSeptal",
+      "real": 0.4442,
+      "low": 0.2779,
+      "high": 0.6048,
+      "simulated": 0.9345
+    },
+    {
+      "a": "LC",
+      "b": "PosteriorSeptal",
+      "real": 0.5609,
+      "low": 0.4158,
+      "high": 0.702,
+      "simulated": 0.9779
+    },
+    {
+      "a": "LC",
+      "b": "FreeWall",
+      "real": 0.888,
+      "low": 0.776,
+      "high": 0.9785,
+      "simulated": 0.9805
+    },
+    {
+      "a": "RC",
+      "b": "AnteriorSeptal",
+      "real": 0.7111,
+      "low": 0.5278,
+      "high": 0.8639,
+      "simulated": 0.993
+    },
+    {
+      "a": "RC",
+      "b": "PosteriorSeptal",
+      "real": 0.7315,
+      "low": 0.5625,
+      "high": 0.8704,
+      "simulated": 0.7806
+    },
+    {
+      "a": "RC",
+      "b": "FreeWall",
+      "real": 0.5621,
+      "low": 0.3725,
+      "high": 0.7582,
+      "simulated": 0.965
+    },
+    {
+      "a": "AnteriorSeptal",
+      "b": "PosteriorSeptal",
+      "real": 0.6792,
+      "low": 0.5104,
+      "high": 0.8313,
+      "simulated": 0.9529
+    },
+    {
+      "a": "AnteriorSeptal",
+      "b": "FreeWall",
+      "real": 0.8824,
+      "low": 0.7441,
+      "high": 0.9824,
+      "simulated": 0.9804
+    },
+    {
+      "a": "PosteriorSeptal",
+      "b": "FreeWall",
+      "real": 0.7868,
+      "low": 0.6299,
+      "high": 0.9118,
+      "simulated": 0.9852
+    }
+  ],
+  "groups": [
+    {
+      "name": "一左一右",
+      "count": 12,
+      "simulated": 0.9985,
+      "real": 0.9921
+    },
+    {
+      "name": "同在左侧",
+      "count": 1,
+      "simulated": 0.892,
+      "real": 0.7857
+    },
+    {
+      "name": "同在右侧",
+      "count": 15,
+      "simulated": 0.9705,
+      "real": 0.6792
+    }
+  ]
+}

@@ -18,7 +18,7 @@
 | EXP-01 | 点心脏表面时选中离点击处最近的起点，拖动只改变视角，不改变选择。所有起点也能用键盘从列表选择。 | `test_explore_sources`、`test_explore_pick` |
 | EXP-02 | 心脏着色、心电图时间线和滑块使用同一个毫秒数，节点变色与它的电位升到一半是同一时刻。 | `test_explore_clock`、`test_activation_midpoint` |
 | EXP-03 | 可以固定一个起点作对照，叠放两份心电图，同时显示两点的直线距离和八导联波形相关系数。 | `test_explore_pair` |
-| EXP-04 | 更换条件时起点不变，叠放典型条件下的心电图，让读者看到变化。 | `test_explore_conditions`、`test_explore_pose` |
+| EXP-04 | 更换条件时起点不变，解除已固定的对照，叠放典型条件下的心电图，让读者看到变化。 | `test_explore_conditions`、`test_explore_pose` |
 | EXP-05 | 模型答案与真实起点并排显示，包括左侧概率、候选名单、是否包含真实部位和不下结论的原因。模型有八成把握却判错左右时明确写出。 | `test_explore_answer` |
 | EXP-06 | 模型答案由随包模型按单人报告的同一流程算出，每种条件都使用该条件下的正常心跳。 | `test_explore_physics` |
 | EXP-07 | 每种条件给出全部起点的汇总：左右判对多少个，有八成把握却判错多少个，名单包含真实部位多少个。引导示例写明选取办法和同类情况的个数。 | `test_explore_summary`、`test_explore_guides` |

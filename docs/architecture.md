@@ -45,6 +45,8 @@
 
 `checks/reference.py` 计算平均心脏网格、激动时间和报告演示波形，写入 `viewer/reference.json`。`checks/explore.py` 复用表面节点和波形截取函数，用错误分析模块的条件和随包模型计算 192 个起点的结果，写入 `viewer/explore.bin`。浏览器只读取数据、组合肢体导联和比较波形，无需运行物理或模型。
 
+`checks/pairs.py` 生成[逐对部位比较](specs/pairs.md)，只把各部位人数、排序正确率、区间和分组汇总写进 `src/percuss/viewer/pairs.json`。两页都由 `viewer/pairs.ts` 读取这份内嵌数据。
+
 `viewer/build.mjs` 用 Vite 打包 TypeScript 和 three.js，内嵌样式、脚本、参考数据和内容安全策略，生成 `src/percuss/viewer/report.html` 与 `src/percuss/viewer/explore.html`。两者随 wheel 安装，运行时不需要 Node。`percuss explore` 直接复制完整页面。修改前端后须[重建并核对两份文件](../CONTRIBUTING.md)。
 
 ```mermaid

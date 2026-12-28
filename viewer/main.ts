@@ -1,5 +1,6 @@
 // 把单人推断结果与离线参考数据连接到页面。用户输入只通过文本节点显示。
 import { byId, names, percent, player, text } from "./shared";
+import { pairs } from "./pairs";
 import { chart } from "./ecg";
 import { heart, type Reference } from "./heart";
 
@@ -218,4 +219,5 @@ function locations() {
 summary();
 beats();
 locations();
+pairs(report.sites.filter((s) => s.candidate).map((s) => s.name));
 comparisons();

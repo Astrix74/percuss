@@ -109,12 +109,12 @@ def report(record: Recording, beat: int | None) -> dict:
     v2 = float(expit(params["intercept"] + params["slope"] * ratio))
     rows, outside = sites(answer)
     warnings = [
-        CALIBRATION_WARNING,
         "仅供研究和教学，不能用于诊断。",
+        CALIBRATION_WARNING,
         "候选名单假定起点属于终考评分的 11 个部位。其余四类的合计概率未经检验。",
     ]
     if record.simulated:
-        warnings.insert(0, "这是模拟数据。")
+        warnings.insert(1, "这是模拟数据。")
     if record.duration_warning:
         warnings.append(record.duration_warning)
     if beat is not None:
