@@ -114,7 +114,7 @@ def inference(data: Path, runs: Path, timing: dict[str, float]) -> bool:
     try:
         root, config = current_library(runs)
     except PhysicsFailed as reason:
-        print(f"{reason}。未读取模型或执行第二阶段评分。")
+        print(f"{reason}。未读取模型或执行推断评分。")
         return report(
             "inference",
             runs,

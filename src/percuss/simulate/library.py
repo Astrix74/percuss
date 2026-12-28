@@ -43,7 +43,7 @@ def plan(runs: Path) -> dict:
     if result and result.get("physics_version") != batch.PHYSICS_VERSION:
         raise ValueError("物理检查来自其他版本，请重新运行物理检查")
     if result and not result["eligible"]:
-        raise PhysicsFailed("物理检查未通过，不能进入第二阶段")
+        raise PhysicsFailed("物理检查未通过，不能建库或训练")
     return {
         "physics_version": batch.PHYSICS_VERSION,
         "seed": SEED,

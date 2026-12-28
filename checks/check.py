@@ -105,9 +105,9 @@ def physics(data: Path, runs: Path, jobs: int, timing: dict[str, float]) -> bool
     eligible = split_ok and all(row.passed for row in rows if row.group == "required")
     sinus = all(row.passed for row in rows if row.group == "sinus")
     if eligible and any(not row.passed for row in rows if row.group == "pvc_width"):
-        print("早搏宽度差超过 12 ms，记为未通过，按协议继续第二阶段。", flush=True)
+        print("早搏宽度差超过 12 ms，记为未通过，按协议仍可建库和训练。", flush=True)
     if eligible and not sinus:
-        print("正常心跳未达标，第二阶段主模型只看早搏。", flush=True)
+        print("正常心跳未达标，主模型只看早搏。", flush=True)
     return report(
         "physics",
         runs,
