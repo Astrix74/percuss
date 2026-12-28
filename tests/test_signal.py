@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from percuss.signal.beats import choose, split
+from percuss.signal.beats import Cluster, choose, split
 from percuss.signal.prepare import duration, prepare
 
 
@@ -59,3 +59,22 @@ def test_late_v1_negative() -> None:
     ecg[6, 170:200] = -1
     assert ecg[6, 30:170].sum() > 0
     assert qrs_area(prepare(ecg).signal)[2] < 0
+
+
+def test_reject_unreliable_winner() -> None:
+    """候选即使得分最高也须检查边界和宽度，两个宽度门槛都允许恰好取等。"""
+    wave = np.zeros((12, 460))
+
+    def pair(base: int, width: int, valid: bool = True) -> tuple[Cluster, Cluster]:
+        """早搏候选提前出现，另一组提供基准宽度。"""
+        return Cluster(2, 100, 100 + width, valid, 0.4, wave), Cluster(
+            4, 100, 100 + base, True, 1.4, wave
+        )
+
+    # 无效候选扣八分后仍高于基准组，不能退回选基准组。
+    for groups in (pair(80, 200, False), pair(95, 109)):
+        pvc, sinus = choose(list(groups))
+        assert pvc is None and sinus is None
+    for groups in (pair(94, 109), pair(96, 110)):
+        pvc, sinus = choose(list(groups))
+        assert pvc is groups[0] and sinus is groups[1]

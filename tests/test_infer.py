@@ -1,7 +1,11 @@
 """检查校准、输入对照和候选波形检索。"""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
+import torch
+from safetensors.torch import save_file
 
 from percuss.anatomy.sites import (
     DETAILED,
@@ -9,9 +13,12 @@ from percuss.anatomy.sites import (
     PATCH_SITE,
 )
 from percuss.data.pilot import Pilot
+from percuss.infer import network
 from percuss.infer.calibrate import PilotScores, compare_sinus, evaluate, fit
-from percuss.infer.locate import region, representatives, similarity
+from percuss.infer.locate import locate, region, representatives, similarity
 from percuss.metrics.classification import detailed, left_score
+from percuss.run import save
+from percuss.signal.prepare import Beat
 
 
 def test_calibration() -> None:
@@ -130,3 +137,44 @@ def test_paired_metrics() -> None:
         assert paired[key]["difference"] == delta
         assert paired[key]["ci95"] == [delta, delta]
         assert paired[key]["patients"] == (10 if key == "site_loss" else 12)
+
+
+def test_abstention_keeps_predictions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """独立改变波形距离和左右把握，拒绝判断时仍返回概率、部位和五个候选。"""
+    wave = np.zeros((8, 40), dtype=np.float32)
+    wave[0, :2] = [1, -1]
+    # 用常量网络固定分块概率，校准的截距控制左侧总概率。
+    monkeypatch.setattr(network, "network", torch.nn.Identity)
+    raw = np.zeros((1, 48))
+    raw[0, [0, 7]] = 0.5
+    monkeypatch.setattr(network, "probabilities", lambda *_: raw)
+    for seed in range(5):
+        save_file({}, str(tmp_path / f"model-{seed}.safetensors"))
+    examples = np.tile(wave, (48, 64, 1, 1))
+    for left, distance_limit, reason in (
+        (0.8, 1.0, None),
+        (0.9, 0.99, "与最接近的模拟心跳差别过大"),
+        (0.79, 1.0, "左右两侧的概率都低于八成"),
+        (0.1, 1.0, None),
+    ):
+        save(
+            tmp_path / "calibration.npz",
+            intercept=np.array(np.log(left / (1 - left))),
+            slope=np.array(0.0),
+            temperature=np.array(1.0),
+            weights=np.ones(13),
+            threshold=np.array(distance_limit),
+            examples=examples,
+            use_sinus=np.array(True),
+        )
+        # 两个非零点移到另一个导联，相关为零，距离恰为 1。
+        result = locate(tmp_path, Beat(np.roll(wave, 1, axis=0), "ectopic"))
+        assert result.abstain == reason
+        assert result.left == pytest.approx(left)
+        assert result.patches.shape == (48,)
+        np.testing.assert_allclose(result.patches[[0, 7]], [left, 1 - left])
+        assert result.region and len(result.matches) == 5
+        assert result.matches[0].patch == (0 if left > 0.5 else 7)
+        np.testing.assert_array_equal(result.matches[0].wave, wave)

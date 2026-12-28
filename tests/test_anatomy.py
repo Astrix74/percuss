@@ -4,6 +4,7 @@ import numpy as np
 
 from percuss.anatomy.sites import (
     COUNTS,
+    NAMES,
     PATCH_SITE,
     fit_centers,
     patches,
@@ -38,3 +39,44 @@ def test_names_only_right() -> None:
     turned = sites(*args, right_angle=60)
     assert np.any(turned[right] != orig[right])
     np.testing.assert_array_equal(turned[~right], orig[~right])
+
+
+def test_site_priority() -> None:
+    """同一节点落在多块区域内时，按瓣膜表中的先后顺序命名。"""
+    ring = np.array([[1.0, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]])
+    # 主动脉瓣朝正 y，肺动脉瓣朝负 y，两侧正角度均指向正 x。
+    nodes = np.array(
+        [
+            [6, -1, -2],  # 左室顶部和左冠窦
+            [6, -2, -2],  # 左室顶部和两瓣连接处
+            [6, -2, -2],  # 同一坐标在内层，不满足顶部条件
+            [0, 1, -2],
+            [1, 1, -2],
+            [-1, 1, -2],
+            [0, -1, -2],
+            [1, 11, -3],
+            [1, 9, -3],
+            [-1, 9, -3],
+            [1, 9, -15],
+            [-1, 9, -15],
+            [0, 11, -15],
+        ]
+    )
+    rho = np.zeros(len(nodes))
+    rho[:2] = 0.8
+    result = sites(nodes, np.arange(len(nodes)) >= 7, rho, ring, ring + [0, 10, 0])
+    assert [NAMES[i] for i in result] == [
+        "Summit",
+        "Summit",
+        "AMC",
+        "LCC-RCC",
+        "LCC",
+        "RCC",
+        "NCC",
+        "AC",
+        "LC",
+        "RC",
+        "AnteriorSeptal",
+        "PosteriorSeptal",
+        "FreeWall",
+    ]
