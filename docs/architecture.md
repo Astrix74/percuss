@@ -39,7 +39,11 @@
 
 ## 对一张心电图给出答案
 
-`percuss locate` 调用 `viewer/record.py` 校验 CSV，再由 `percuss.viewer.report` 选拍、核对随包模型，调用 `percuss.infer.locate.locate` 并生成 [JSON](specs/viewer.md)。
+`percuss locate` 调用 `viewer/record.py` 校验 CSV，再由 `percuss.viewer.report` 选拍、核对随包模型，调用 `percuss.infer.locate.locate` 并生成 [JSON](specs/viewer.md)。`percuss.viewer.html` 转义同一份 JSON 后写入模板，生成不依赖其他文件的网页。
+
+仓库根目录的 `viewer/` 保存前端源码。`heart.ts` 绘制参考心脏，`ecg.ts` 绘制波形，`main.ts` 负责报告内容和播放控制。`checks/reference.py` 预先计算网格、激动时间和模拟波形，写入 `viewer/reference.json`。浏览器只查表和绘图。
+
+`viewer/build.mjs` 用 Vite 打包 TypeScript 和 three.js，内嵌样式、脚本、参考数据和内容安全策略，生成 `src/percuss/viewer/report.html`。模板随 wheel 安装，运行时不需要 Node。修改前端后须[重建并核对模板](../CONTRIBUTING.md)。
 
 ```mermaid
 flowchart TD

@@ -2,11 +2,11 @@
 
 ## 负责什么
 
-把一份十二导联记录变成单人报告。命令先提供 JSON，离线网页和点选起点的教学页面仍在计划中。这里不训练模型，不改变预测方法，也不提供诊断。
+把一份十二导联记录变成离线报告和 JSON。点选起点的教学页面仍在计划中。这里不训练模型，不改变预测方法，也不提供诊断。
 
 ## 输入和输出
 
-`percuss locate RECORD.csv --fs 2000 [--beat 编号] [--out report.html]` 写出与输出路径同名的 JSON，默认在当前目录生成 `report.json`。网页完成前不写 HTML。选拍沿用[信号处理](signal.md)，预测沿用[单人推断](infer.md)的 `percuss.infer.locate.locate`。计划用 Python 预先计算参考心脏和传播时间，随包发布。
+`percuss locate RECORD.csv --fs 2000 [--beat 编号] [--out report.html]` 在当前目录生成 `report.html` 和 `report.json`。用 `--out` 更换网页路径时，JSON 仍与网页同目录、同名。选拍沿用[信号处理](signal.md)，预测沿用[单人推断](infer.md)的 `percuss.infer.locate.locate`。参考心脏和传播时间由 Python 预先计算，随包发布。
 
 互动页面是一个独立的 HTML 文件，包含平均心脏、若干起点各自的传播时间和十二导联波形。它不接收用户的心电图，也不启动本地服务。
 
@@ -14,19 +14,19 @@
 
 | 编号 | 规则 | 验证 |
 |---|---|---|
-| VIE-01 | 输入须含全部十二导联，列顺序和大小写不限，缺列、非数字、缺值或超出规定范围时退出码为 2，并指出哪一列哪一行。 | `test_record_errors`、`test_duration`、`test_duration_warning`、`test_simulated_record` |
+| VIE-01 | 输入须含全部十二导联，列顺序和大小写不限，缺列、非数字、缺值或超出规定范围时退出码为 2，并指出哪一列哪一行。 | `test_record_errors`、`test_duration`、`test_inferred_duration_limit`、`test_duration_warning`、`test_simulated_record` |
 | VIE-02 | 未检出可信早搏时不给出位置，退出码为 3，成功生成报告时退出码为 0，包括无法判断左右的情形。 | `test_no_pvc`、`test_manual_group`、`test_no_sinus` |
-| VIE-03 | 报告须显示选中的早搏和正常心跳，允许用 `--beat` 改选，并在不给位置结论时显示原因。 | JSON 由 `test_manual_group`、`test_no_sinus` 检查。网页未覆盖。 |
-| VIE-04 | 报告离线可用，无外部资源请求，文件名和内嵌数据中的特殊字符不得形成可执行脚本。 | 未覆盖 |
-| VIE-05 | 选择部位时，文字列表与心脏配色同步显示名称和概率。心脏按有名称的部位上色，不显示 48 个分块的概率。 | 未覆盖 |
-| VIE-06 | 播放激动过程时，心电图时间线同步移动，系统要求减少动画时不得自动播放。 | 未覆盖 |
-| VIE-07 | 浅色、深色及手机宽度下都能阅读，主要交互可以用键盘完成。 | 未覆盖 |
+| VIE-03 | 报告须显示选中的早搏和正常心跳，允许用 `--beat` 改选，并在不给位置结论时显示原因。 | `test_manual_group`、`test_no_sinus`、`test_report_layout`、`test_report_variants` |
+| VIE-04 | 报告离线可用，无外部资源请求，文件名和内嵌数据中的特殊字符不得形成可执行脚本。 | `test_offline_pair`、`test_script_escape`、`test_report_variants`、`pnpm --dir viewer check` |
+| VIE-05 | 选择部位时，文字列表与心脏配色同步显示名称和概率。心脏按有名称的部位上色，不显示 48 个分块的概率。 | `test_site_keyboard`、`test_report_layout`、`test_reference_heart` |
+| VIE-06 | 播放激动过程时，心电图时间线同步移动，系统要求减少动画时不得自动播放。 | `test_activation_clock`、`test_reference_heart` |
+| VIE-07 | 浅色、深色及手机宽度下都能阅读，主要交互可以用键盘完成。 | `test_report_layout`、`test_site_keyboard`、`test_activation_clock` |
 | VIE-08 | 互动页面只使用预先算好的结果，不启动本地服务，不发出网络请求，每个起点的波形与 Python 计算一致。 | 未覆盖 |
 | VIE-09 | 随包模型就是终考评分的五组权重和校准参数，SHA-256 与[冻结记录](../../study/frozen.json)一致，不一致时拒绝运行。 | `test_frozen_package` |
 | VIE-10 | 试验组记录导出为 CSV 后，经 `percuss locate` 得到的选拍、分块概率和左侧概率与原流程一致，概率相差不超过 1e-6。 | `test_pilot_csv` |
 | VIE-11 | 以原流程检出两类心跳的 80 人为分母。将原始记录用多相滤波降到 500 Hz，须仍检出两类心跳，早搏和正常心跳各自处理后的八导联拼接波形与原来的 Pearson 相关系数均至少为 0.8，左侧概率变化不超过 0.05。三项都满足者须至少 95%（76 人）。未达到时，把允许的最低采样率提高到达标为止。另报候选名单变化人数，不设门槛。 | `test_pilot_500_hz` |
-| VIE-12 | 报告先给左右判断和 V2 规则的结果，再给候选部位，并写明终考中的覆盖率、平均候选个数和适用范围。 | 名单由 `test_exam_candidates` 检查。网页未覆盖。 |
-| VIE-13 | 随包示例使用模拟心电图，在文件和报告里都标明是模拟数据。 | `test_simulated_record`。网页未覆盖。 |
+| VIE-12 | 报告先给左右判断和 V2 规则的结果，再给候选部位，并写明终考中的覆盖率、平均候选个数和适用范围。 | `test_exam_candidates`、`test_v2_control`、`test_report_layout`、`test_report_variants` |
+| VIE-13 | 随包示例使用模拟心电图，在文件和报告里都标明是模拟数据。 | `test_simulated_record`、`test_report_layout` |
 
 ## 关键参数和来源
 
@@ -48,9 +48,11 @@
 - 没找到正常心跳时仍可给出结果，同时说明终考的主要评分不包含这种情况。
 - 靠外壁还是靠间隔没有通过终考，不显示。
 
-### 页面和数据〔设定，计划中〕
+### 页面和数据〔设定〕
 
 用 TypeScript、three.js、Vite 和 pnpm 构建，产物是一个不依赖外部资源的 HTML 模板。Python 只负责把 JSON 安全地写进模板。写入前转义 `<`、`>`、`&`、U+2028 和 U+2029。模型、示例和两个页面合计不超过 20 MB。
+
+参考心脏用平均心室表面简化到约 5000 个三角形。保留四个瓣膜环，主动脉和肺动脉各画一小段作参照。每个部位取距该部位节点均值最近的同部位节点为起点。用正式传导计算和平均躯干的典型姿势，预先保存表面顶点最近节点的激动时间及对应八导联。播放从起搏时刻开始，心电图扣除模拟器前置的 30 ms 基线。两图共用一个毫秒时间值。默认暂停，不支持 WebGL 时保留名单、波形和说明。
 
 | JSON 字段 | 含义 |
 |---|---|
@@ -70,4 +72,4 @@
 
 ## 已知局限
 
-试验组的 80 人中，500 Hz 下有 79 人达到 VIE-11，另外 1 人未检出可信早搏。这个检查比较同一记录降采样前后的结果，无法说明换设备后是否仍然适用。离线网页和互动页面尚未验收。部位易混情况要等[分不清地图](../roadmap.md)完成后再加入报告。
+试验组的 80 人中，500 Hz 下有 79 人达到 VIE-11，另外 1 人未检出可信早搏。这个检查比较同一记录降采样前后的结果，无法说明换设备后是否仍然适用。参考心脏是平均模型，不能还原个人的心脏形状和激动过程。独立的互动页面尚未实现。部位易混情况要等[分不清地图](../roadmap.md)完成后再加入报告。

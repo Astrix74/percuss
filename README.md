@@ -42,7 +42,9 @@ uv sync --locked --python 3.12
 uv run percuss locate src/percuss/viewer/simulated-outflow.csv --fs 2000
 ```
 
-命令在当前目录生成 `report.json`。换用自己的十二导联 CSV 时，按实际采样率设置 `--fs`。未检出可信早搏时不生成报告。若 `abstain` 有文字，模型保留概率并说明为什么不下结论。详见[记录格式和改选心跳的方法](docs/specs/viewer.md)。报告含心电波形，请妥善保管。
+双击当前目录里的 `report.html` 即可离线查看。先看左右判断和选中的心跳，再选一个部位，播放平均心脏的模拟过程。同名 `report.json` 保存数值，打开网页不需要它。两份文件都含心电波形，请妥善保管。
+
+换用自己的十二导联 CSV 时，按实际采样率设置 `--fs`。未检出可信早搏时不生成报告。若报告写着“不下结论”，请先看原因。详见[记录格式和改选心跳的方法](docs/specs/viewer.md)。
 
 ## 小规模试跑模拟和训练
 

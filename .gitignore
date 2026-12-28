@@ -2,6 +2,7 @@
 /data/
 /runs/
 /report.json
+/report.html
 docs/reference/
 docs/archive/
 .venv/

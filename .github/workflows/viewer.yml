@@ -1,0 +1,24 @@
+# 单独复核离线模板和浏览器交互，默认 Python 测试无需安装前端工具。
+name: 离线报告
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  viewer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.18.0
+      - uses: astral-sh/setup-uv@v6
+      - run: pnpm --dir viewer install --frozen-lockfile --ignore-scripts
+      - run: pnpm --dir viewer check
+      - run: uv sync --locked --python 3.12
+      - run: uv run playwright install --with-deps chromium --only-shell
+      - run: uv run pytest -m browser tests/test_viewer_browser.py
+        env:
+          OMP_NUM_THREADS: "1"

@@ -31,6 +31,13 @@ class NoEctopic(Exception):
     """自动分拍没有找到可信早搏时，停止定位并保留各组摘要。"""
 
 
+def html(payload: str) -> str:
+    """只在数据节点嵌入 JSON，避免输入中的结束标签提前闭合脚本。"""
+    escapes = {ord(c): f"\\u{ord(c):04x}" for c in "<>&\u2028\u2029"}
+    template = Path(__file__).with_name("report.html").read_text(encoding="utf-8")
+    return template.replace("__PERCUSS_REPORT__", payload.translate(escapes))
+
+
 def verify() -> dict:
     """每份报告都核对全部文件，再从已核对的模型包读取 V2 系数。"""
     for name, expected in SHA256.items():
