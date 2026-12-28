@@ -85,9 +85,9 @@ class Calibration:
         return result
 
 
-def fit(probability: np.ndarray, left: np.ndarray, site: np.ndarray) -> Calibration:
-    """只在传入的拟合子集上选择温度和回归系数，不查看留出者。"""
-    feature = logit(left_score(probability))
+def fit_logit(score: np.ndarray, left: np.ndarray) -> tuple[float, float]:
+    """左右、外壁和不同样本量的校准共用同一个二分类目标。"""
+    feature = logit(score.clip(1e-6, 1 - 1e-6))
 
     def objective(ab: np.ndarray) -> tuple[float, np.ndarray]:
         """按设计试验的弱正则逻辑回归拟合，截距不惩罚，斜率惩罚系数为千分之一。"""
@@ -100,7 +100,12 @@ def fit(probability: np.ndarray, left: np.ndarray, site: np.ndarray) -> Calibrat
     result = minimize(objective, np.array([0.0, 1.0]), jac=True, method="L-BFGS-B")
     if not result.success:
         raise ArithmeticError(f"左右校准未收敛，{result.message}")
-    a, b = map(float, result.x)
+    return float(result.x[0]), float(result.x[1])
+
+
+def fit(probability: np.ndarray, left: np.ndarray, site: np.ndarray) -> Calibration:
+    """只在传入的拟合子集上选择温度和回归系数，不查看留出者。"""
+    a, b = fit_logit(left_score(probability), left)
     count = np.bincount(site[(site >= 0) & (site < 13)], minlength=13) + 1
     weights = count / count.mean()
     known = np.isin(site, DETAILED)

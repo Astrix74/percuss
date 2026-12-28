@@ -59,6 +59,31 @@ uv run python study/check.py audit
 
 完整计算耗时较长。默认最多使用五个计算进程，可用 `--jobs` 降低并行数。中断后重跑同一命令，按人续算波形、按轮续训。波形、权重和重抽结果分别存于 `runs/audit/layerspeed-v4/` 下的各世界和对照训练目录。逐项结果见 `runs/check/audit-tables.md`，完整配对差、导联净面积和部位概率见 `runs/check/audit.json`。本检查没有成绩门槛，不涉及报警、调温或三维体积法世界。
 
+## 报警和调温
+
+第一批完成后运行 `uv run python study/check.py alarm`。默认五个计算进程，`--jobs` 可调低。先复核零改动，再为每折训练四个额外种子。额外种子只计算分歧。主模型不变，分别留出考试病人和同一来源的改动。试验组只作描述。
+
+每轮训练可续跑，六个信号按折和世界保存。逐项检查表在 `runs/check/alarm-tables.md`，完整结果在 `runs/check/alarm.json`，调温系数在 `runs/audit/layerspeed-v4/alarm/coefficients.json`。所有差值都用同一批病人配对重抽 2000 次。
+
+## 真人终考
+
+先按[评分细则](study/protocol.md)用试验组演练。在 `runs/rehearsal/clone` 准备一份已提交、干净的本地副本，保留原工作区的模型和试验数据。以下从原工作区根目录运行，演练目录除副本外应为空。
+
+```sh
+root="$PWD"
+(cd runs/rehearsal/clone && uv run python study/rehearsal.py --data "$root/data" --runs "$root/runs")
+uv run python study/check.py study
+```
+
+演练自动生成假压缩包和假诊断表，验证两步打开、文件改动、错误重试和拒绝重开。独立复算只读 `runs/rehearsal/inputs/`，成绩和校准参数在 `runs/rehearsal/results/`。检查命令只核对演练记录。
+
+正式终考由负责人取得同意后执行。先在干净的源码仓库根目录运行 `uv run percuss study --freeze`。冻结记录写到 `study/frozen.json`。正式文件由负责人放在仓库外的 `~/.local/share/percuss-locked/`，原始文件只读、目录可写。
+
+1. `uv run percuss study --extract` 只校验并读取 `PVCVTRawECGData.zip`，核对去掉试验组后有 250 人，提取心跳。
+2. `uv run percuss study --score` 才校验并读取 `Diagnosis.xlsx`，先核对侧别和部位，再写下评分标记。此后即使程序中断也不能重开。逐人文件和校验值留在锁定目录下的 `study/`，仓库内的 `study/results.json` 只含汇总结果。
+
+三条命令的 `--data`、`--runs` 分别指定试验数据和训练产物，不改变正式锁定目录。只有取心跳或核对诊断表明确失败时，修好后才能在原命令加 `--retry-note "改动说明"` 重试。须公开说明原因、改动和重试次数，勿在说明里写病人信息。
+
 ## 验证
 
 ```sh
