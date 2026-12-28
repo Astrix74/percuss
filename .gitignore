@@ -3,6 +3,7 @@
 /runs/
 /report.json
 /report.html
+/explore.html
 docs/reference/
 docs/archive/
 .venv/

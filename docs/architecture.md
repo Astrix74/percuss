@@ -41,9 +41,11 @@
 
 `percuss locate` 调用 `viewer/record.py` 校验 CSV，再由 `percuss.viewer.report` 选拍、核对随包模型，调用 `percuss.infer.locate.locate` 并生成 [JSON](specs/viewer.md)。`percuss.viewer.html` 转义同一份 JSON 后写入模板，生成不依赖其他文件的网页。
 
-仓库根目录的 `viewer/` 保存前端源码。`heart.ts` 绘制参考心脏，`ecg.ts` 绘制波形，`main.ts` 负责报告内容和播放控制。`checks/reference.py` 预先计算网格、激动时间和模拟波形，写入 `viewer/reference.json`。浏览器只查表和绘图。
+仓库根目录的 `viewer/` 保存前端源码。`main.ts` 负责报告，`explore.ts` 负责[互动页面](specs/explore.md)。两页共用 `heart.ts` 的心脏、`ecg.ts` 的波形、`shared.ts` 的播放器和部位名称，以及 `style.css` 的样式。
 
-`viewer/build.mjs` 用 Vite 打包 TypeScript 和 three.js，内嵌样式、脚本、参考数据和内容安全策略，生成 `src/percuss/viewer/report.html`。模板随 wheel 安装，运行时不需要 Node。修改前端后须[重建并核对模板](../CONTRIBUTING.md)。
+`checks/reference.py` 计算平均心脏网格、激动时间和报告演示波形，写入 `viewer/reference.json`。`checks/explore.py` 复用表面节点和波形截取函数，用错误分析模块的条件和随包模型计算 192 个起点的结果，写入 `viewer/explore.bin`。浏览器只读取数据、组合肢体导联和比较波形，无需运行物理或模型。
+
+`viewer/build.mjs` 用 Vite 打包 TypeScript 和 three.js，内嵌样式、脚本、参考数据和内容安全策略，生成 `src/percuss/viewer/report.html` 与 `src/percuss/viewer/explore.html`。两者随 wheel 安装，运行时不需要 Node。`percuss explore` 直接复制完整页面。修改前端后须[重建并核对两份文件](../CONTRIBUTING.md)。
 
 ```mermaid
 flowchart TD

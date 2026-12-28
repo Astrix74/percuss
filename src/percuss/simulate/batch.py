@@ -35,12 +35,18 @@ class Case:
     torso: int
 
 
-def origins(heart: Heart, rng: np.random.Generator) -> np.ndarray:
-    """每个流出道部位抽两个起点，另外十四个来自其他部位的内外表面。"""
+def origin_groups(heart: Heart) -> list[np.ndarray]:
+    """列出模拟和教学共用的可选节点，流出道以外只取靠近内外表面的节点。"""
     groups = [np.flatnonzero(heart.site == label) for label in range(13)]
     other = np.flatnonzero(
         (heart.site >= 13) & ((heart.cavity_distance < 4) | (heart.coords.rho > 0.75))
     )
+    return [*groups, other]
+
+
+def origins(heart: Heart, rng: np.random.Generator) -> np.ndarray:
+    """每个流出道部位抽两个起点，另外十四个来自其他部位的内外表面。"""
+    *groups, other = origin_groups(heart)
     return np.concatenate(
         [rng.choice(group, 2) for group in groups] + [rng.choice(other, 14)]
     )

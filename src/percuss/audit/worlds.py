@@ -114,10 +114,10 @@ def arrival(
     heart: Heart,
     tissue: Tissue,
     source: np.ndarray,
-    rng: np.random.Generator,
+    rng: np.random.Generator | None,
     flags: frozenset[str],
 ) -> np.ndarray:
-    """按指定图规则求四十次早搏及一次正常激动，所有图从同一出发点状态抽样。"""
+    """按指定图规则求早搏和正常激动。不提供随机数时用典型的正常激动起点。"""
     if "cut" in flags:
         heart = replace(
             heart,

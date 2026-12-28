@@ -1,0 +1,130 @@
+/* 互动页沿用报告的明暗配色，窄屏上先显示起点，再显示十二导联。 */
+#experiment {
+  scroll-margin-top: 8px;
+}
+.stage {
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 22px;
+}
+.stage label {
+  display: block;
+  font-weight: 650;
+}
+#origin {
+  margin: 8px 0;
+  width: 100%;
+}
+#layer,
+#worlds,
+#guides {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 12px;
+}
+#worlds,
+#guides {
+  margin: 16px 0 8px;
+}
+#worlds {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+#layer button,
+#worlds button {
+  justify-content: center;
+}
+#pin,
+#guides button {
+  color: var(--accent);
+  font-weight: 600;
+  border-color: currentColor;
+}
+#guides {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+#guides article {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+#guides p {
+  margin: 0 0 auto;
+}
+#lesson,
+#judgment article {
+  background: var(--wash);
+}
+#lesson {
+  padding: 12px 16px;
+  border-left: 3px solid var(--accent);
+  color: var(--ink);
+}
+#judgment article strong {
+  display: block;
+  font-size: 1.2rem;
+  color: var(--accent);
+  margin-top: 8px;
+}
+#judgment .pair {
+  align-items: stretch;
+}
+#totals td,
+#totals th {
+  text-align: right;
+}
+#totals :is(td, th):first-child {
+  text-align: left;
+}
+#totals tr[aria-current="true"] {
+  background: var(--selected);
+}
+#totals strong {
+  color: var(--ink);
+}
+#hint,
+.stage .legend {
+  font-size: 0.92rem;
+  margin: 12px 0 0;
+}
+.stage .legend {
+  margin-bottom: 8px;
+}
+.legend span[hidden] {
+  display: none;
+}
+.stage canvas {
+  cursor: crosshair;
+}
+#layer[hidden],
+#heart.unavailable + p {
+  display: none;
+}
+@media (max-width: 780px) {
+  .stage {
+    padding: 14px;
+    gap: 22px;
+  }
+  #worlds {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #worlds button:first-child {
+    grid-column: span 2;
+  }
+  #guides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #totals table {
+    font-size: 0.86rem;
+    table-layout: fixed;
+  }
+  #totals :is(td, th) {
+    padding-inline: 3px;
+    font-size: inherit;
+  }
+  #totals th:first-child {
+    width: 28%;
+  }
+}

@@ -1,0 +1,104 @@
+<!doctype html>
+<!-- 互动教学页只展示文件内的模拟数据，不上传或读取个人记录。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '@@codeHash@@'; style-src '@@styleHash@@'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>从早搏起点到心电图 · Percuss</title>
+<style>@@style@@</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="mast"><strong>Percuss</strong><span>192 个起点　·　5 种条件</span></div>
+  <div class="headline"><h1>从早搏起点到心电图</h1><b id="simulated">模拟数据</b></div>
+  <p>点选一个起点，观察电信号怎样传遍心室，再看模型为什么会判错。这是平均心脏的模拟，不是某个病人的心脏，不能用于诊断。</p>
+</header>
+<section id="experiment">
+  <h2>选择早搏起点</h2>
+  <p id="lesson" hidden></p>
+  <div class="pair stage">
+    <div>
+      <label for="origin">按部位选择起点</label>
+      <select id="origin"></select>
+      <div id="layer" role="group" aria-label="点击心脏时从哪一层选点">
+        <button>从外面选</button><button>从里面选</button>
+      </div>
+      <div id="heart" class="heart"></div>
+      <p id="hint">点击心室表面，选取靠近外膜或内膜的最近起点。拖动可旋转心脏。黄点是当前起点，橙色表示已经激动的心肌。</p>
+    </div>
+    <div>
+      <h3>十二导联心电图</h3>
+      <div class="legend"><span class="pvc" id="primary"></span><span class="sinus" id="secondary"></span></div>
+      <div id="timeline"></div>
+    </div>
+  </div>
+  <div class="controls transport">
+    <button id="play">播放</button>
+    <input id="time" type="range" aria-label="起搏后经过的毫秒数" min="0" value="0" step="1">
+    <output id="clock" for="time"></output>
+  </div>
+  <p>从起搏时刻开始慢放 20 倍。拖动滑块或按左右方向键可逐毫秒查看。</p>
+</section>
+<section>
+  <h2>比较两个起点</h2>
+  <div class="controls">
+    <button id="pin">固定为对照</button>
+    <p id="comparison" aria-live="polite"></p>
+  </div>
+  <p>固定一个起点，再选另一个。两条曲线分别表示同一条件下的两次早搏。相关系数用八条独立导联计算，越接近 1，波形越相似。</p>
+</section>
+<section>
+  <h2>更换条件</h2>
+  <p>起点保持不变。换条件后解除固定，虚线改为同一起点在典型条件下的波形。</p>
+  <div id="worlds" role="group" aria-label="模拟条件"></div>
+  <p id="change"></p>
+</section>
+<section id="judgment">
+  <h2>模型怎样判断</h2>
+  <div class="pair" aria-live="polite">
+    <article>
+      <h3>真实起点</h3>
+      <strong id="truth"></strong>
+      <p id="actual"></p>
+      <p id="baseline"></p>
+    </article>
+    <article>
+      <h3>模型答案</h3>
+      <strong id="probability"></strong>
+      <p id="verdict"></p>
+      <p id="candidates"></p>
+      <p id="coverage"></p>
+    </article>
+  </div>
+  <p>模型同时看这次早搏和同一条件下的正常心跳。把握取左右两侧概率中较大的一个。名单假定起点属于真人终考评分的 11 个部位。</p>
+</section>
+<section>
+  <h2>试一试这三个例子</h2>
+  <p>每个例子都从全部起点中按同一套规则选出。点击后回到上方查看波形。</p>
+  <div id="guides"></div>
+</section>
+<section id="totals">
+  <h2>五种条件下的结果</h2>
+  <p><strong>这些成绩可能偏高。</strong>训练用的 4500 位虚拟病人里，平均心脏出现了 168 次，平均躯干也参加过训练。</p>
+  <table>
+    <caption>每种条件都用相同的 192 个起点。</caption>
+    <thead><tr><th>条件</th><th>左右判对</th><th>把握至少八成却判错</th><th>名单包含真实部位</th></tr></thead>
+    <tbody id="summary"></tbody>
+  </table>
+  <p>左侧概率达到 50% 就按左侧计，低于 50% 按右侧计。即使模型不下结论，也按概率方向统计。名单只核对属于上述 11 个部位的 <span id="denominator"></span> 个起点。</p>
+</section>
+<footer>
+  <h2>适用范围</h2>
+  <p>这里仅用一颗平均心脏和一个平均躯干，模拟的右侧早搏之间差别比真人大。模拟成绩不能代表真人表现。</p>
+  <p>真人终考来自一家医院的流出道早搏。模型分对了 234 人中的 215 人，与只看 V2 的规则相同。其中有明确部位记录的 202 人中，名单有 86% 包含真实部位，平均每人列出 5.0 个部位。</p>
+  <p>参考心脏来自 Cristobal Rodero 等人的四腔心形状模型（doi:10.5281/zenodo.4593739），经心室提取、网格简化和瓣膜拟合。模拟采用 Jule Bender 等人的平均躯干和电极（doi:10.5281/zenodo.20086105）。两份数据均按 CC BY 4.0 授权（creativecommons.org/licenses/by/4.0/）。</p>
+</footer>
+</main>
+<!-- @@license@@ -->
+<script type="application/json" id="reference">@@reference@@</script>
+<script type="application/octet-stream" id="data">@@data@@</script>
+<script>@@script@@</script>
+</body>
+</html>

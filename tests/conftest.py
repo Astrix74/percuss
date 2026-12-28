@@ -1,0 +1,75 @@
+"""两个离线页面共用隔离的浏览器，记录脚本错误和额外请求。"""
+
+import json
+import os
+import struct
+from collections.abc import Iterator
+from pathlib import Path
+
+import numpy as np
+import pytest
+from playwright.sync_api import Browser, Page, sync_playwright
+
+
+@pytest.fixture(scope="module")
+def browser() -> Iterator[Browser]:
+    """在无外网的页面使用软件 WebGL，不需要工作站配备显卡。"""
+    with sync_playwright() as engine:
+        instance = engine.chromium.launch(
+            channel=os.getenv("PERCUSS_BROWSER"),
+            args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+        )
+        yield instance
+        instance.close()
+
+
+@pytest.fixture
+def page(browser: Browser) -> Iterator[Page]:
+    """两种页面只允许加载本地文档，网络尝试、脚本异常和控制台错误都使测试失败。"""
+    current = browser.new_page(
+        offline=True, has_touch=True, viewport={"width": 1280, "height": 844}
+    )
+    errors = []
+    current.on("pageerror", lambda error: errors.append(str(error)))
+    current.on(
+        "console",
+        lambda message: (
+            errors.append(message.text) if message.type == "error" else None
+        ),
+    )
+    current.on(
+        "request",
+        lambda request: (
+            errors.append(request.url)
+            if request.resource_type != "document"
+            or not request.url.startswith("file:")
+            else None
+        ),
+    )
+    yield current
+    current.close()
+    assert not errors
+
+
+@pytest.fixture(scope="session")
+def exploration() -> dict:
+    """按发布格式独立解读互动数据，完整读取后不应剩下字节。"""
+    raw = Path("viewer/explore.bin").read_bytes()
+    magic, size = struct.unpack_from("<4sI", raw)
+    assert magic == b"EXP1" and size % 4 == 0
+    offset = size + 8
+    data = json.loads(raw[8:offset])
+    times = np.frombuffer(raw, dtype="<u2", offset=offset, count=2 * 192 * 2500)
+    offset += times.nbytes
+    data["times"] = times.reshape(2, 192, 2500)
+    for world in data["worlds"]:
+        rows = []
+        for answer in world["answers"]:
+            wave = np.frombuffer(
+                raw, dtype="<f4", offset=offset, count=answer["samples"] * 8
+            )
+            offset += wave.nbytes
+            rows.append(wave.reshape(8, -1))
+        world["waves"] = rows
+    assert offset == len(raw)
+    return data
