@@ -7,10 +7,12 @@ from typing import Annotated
 
 import typer
 
+from percuss.quiz import quiz
 from percuss.run import record
 from percuss.sources import SOURCES, fetch_group
 
 app = typer.Typer(no_args_is_help=True, help="从心肌激动模拟心电图，用于研究和教学。")
+app.add_typer(quiz, name="quiz")
 
 
 @app.command()
