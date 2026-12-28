@@ -10,7 +10,8 @@ from percuss.audit.alarm import seed_files
 from percuss.audit.mismatch import test_inputs
 from percuss.audit.worlds import ANGLES, WORLDS, Fold, audit_root, inputs, predict
 from percuss.bench import Locator, validate
-from percuss.bench.models import ROUNDS, trainable
+from percuss.bench.frozen import store_model
+from percuss.bench.models import ROUNDS, Network, Trees, trainable
 from percuss.data.pilot import Pilot, pilot_ids, read_pilot
 from percuss.infer.calibrate import nll
 from percuss.infer.library import assignments, current_library, load_library
@@ -33,8 +34,13 @@ class Saved:
         """权重已固定。"""
 
     def predict(self, x: np.ndarray) -> np.ndarray:
-        preds = [predict(path, x) for path in self.paths]
-        return preds[0] if len(preds) == 1 else np.mean(preds, axis=0)
+        return cnn_probabilities(self.paths, x)
+
+
+def cnn_probabilities(paths: list[Path], x: np.ndarray) -> np.ndarray:
+    """单模型保留原始概率，多种子按分块等权平均。"""
+    preds = [predict(path, x) for path in paths]
+    return preds[0] if len(preds) == 1 else np.mean(preds, axis=0)
 
 
 def pilot_data(data: Path, runs: Path) -> Pilot:
@@ -126,6 +132,8 @@ def examine(data: Path, runs: Path, part: Fold, model: Locator) -> None:
         start = perf_counter()
         model.fit(x, patch, fold)
         write_json(dest / "fit.json", {"seconds": perf_counter() - start})
+        if isinstance(model, (Network, Trees)):
+            store_model(dest, model)
         del x, patch
     for world in remaining:
         if world in ANGLES:

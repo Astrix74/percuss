@@ -98,8 +98,8 @@ def test_pilot_average() -> None:
     pilot = Pilot(np.arange(80), np.array([]), side(sites), sites, x, x, np.ones(80))
     yes = np.eye(48)[np.where(pilot.left, 0, 7)]
     no = np.eye(48)[np.where(pilot.left, 7, 0)]
-    result = scoring.pilot_scores(
-        pilot, [yes, no], np.bincount(sites, minlength=15) / 80
+    result = scoring.human_scores(
+        sites, pilot.left, [yes, no], scoring.site_order(sites)
     )
     for key in ("site_cover", "site_top", "side_top", "side_wrong", "side_auc"):
         np.testing.assert_allclose(result[key], 0.5)

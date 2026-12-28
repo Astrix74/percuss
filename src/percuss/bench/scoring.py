@@ -16,7 +16,6 @@ from percuss.audit.mismatch import (
 )
 from percuss.audit.worlds import ANGLES, WORLDS, Fold, audit_root
 from percuss.bench.exam import EXAMS, pilot_data
-from percuss.data.pilot import Pilot
 from percuss.run import save
 
 METRICS = {
@@ -57,17 +56,53 @@ def average(scores: list[Scores]) -> Scores:
     return {key: np.mean([s[key] for s in scores], axis=0) for key in METRICS}
 
 
-def pilot_scores(
-    pilot: Pilot, probabilities: list[np.ndarray], target: np.ndarray
+def site_order(site: np.ndarray) -> np.ndarray:
+    """只用试验组定次序。稳定排序使人数相同的部位按编号排列。"""
+    counts = np.bincount(site[np.isin(site, DETAILED)], minlength=15)
+    return DETAILED[np.argsort(-counts[DETAILED], kind="stable")]
+
+
+def same_size(
+    sample: Sample, site: np.ndarray, order: np.ndarray, folds: list[Scores]
+) -> np.ndarray:
+    """每折每次重抽都有自己的范围大小，用它在同一次重抽的常见部位覆盖率间插值。"""
+    rank = (site[:, None] == order).argmax(axis=1) + 1
+    points = sample.means({str(k): rank <= k for k in range(len(order) + 1)})
+    curve = np.column_stack(list(points.values()))
+    row = np.arange(len(curve))
+    controls = []
+    for fold in folds:
+        size = fold["site_size"]
+        low = np.nan_to_num(size).astype(int)
+        high = np.minimum(low + 1, len(order))
+        controls.append(
+            curve[row, low] + (size - low) * (curve[row, high] - curve[row, low])
+        )
+    return np.stack(controls)
+
+
+def human_scores(
+    site: np.ndarray,
+    left: np.ndarray,
+    probabilities: list[np.ndarray],
+    order: np.ndarray,
+    *,
+    compare_size: bool = False,
 ) -> Scores:
-    sample = Sample(weights(len(pilot.ids)), np.arange(len(pilot.ids)))
-    values = average(
-        [metrics(sample, p, pilot.site, pilot.left, target) for p in probabilities]
-    )
-    common = np.argsort(-target, kind="stable")[:4]
-    keep = np.isin(pilot.site, DETAILED)
-    values["common_four"] = sample.subset(keep).mean(np.isin(pilot.site[keep], common))
+    """每折单独打分，再平均各次重抽的指标。常见部位次序固定来自试验组。"""
+    sample = Sample(weights(len(site)), np.arange(len(site)))
+    keep = np.isin(site, DETAILED)
+    target = np.bincount(site[keep], minlength=15) / keep.sum()
+    folds = [metrics(sample, p, site, left, target) for p in probabilities]
+    values = average(folds)
+    values["common_four"] = sample.subset(keep).mean(np.isin(site[keep], order[:4]))
     values["uniform"] = np.full(len(sample.counts), np.log(11))
+    if compare_size:
+        control = same_size(sample.subset(keep), site[keep], order, folds)
+        values["same_size"] = control.mean(axis=0)
+        values["cover_minus_same_size"] = np.mean(
+            [f["site_cover"] - c for f, c in zip(folds, control, strict=True)], axis=0
+        )
     return values
 
 
@@ -124,7 +159,9 @@ def score(data: Path, runs: Path, parts: list[Fold], folder: Path) -> dict:
             with np.load(path, allow_pickle=False) as z:
                 predictions.append(z["probability"])
         if world == "pilot":
-            rows[world] = pilot_scores(pilot, predictions, target)
+            rows[world] = human_scores(
+                pilot.site, pilot.left, predictions, site_order(pilot.site)
+            )
             continue
         # 操作、身体和传导改动保留起点。只有四次重新命名会改真值。
         if world in ANGLES:
