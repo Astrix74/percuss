@@ -93,6 +93,10 @@ def test_pairs_grid(page: Page) -> None:
         elif modes.last.get_attribute("aria-pressed") == "true":
             modes.first.click()
         assert buttons.all_text_contents() == [rate(r[key]) for r in ordered]
+        source = "真人终考" if key == "real" else "模拟"
+        assert buttons.evaluate_all(
+            "bs=>bs.map(b=>b.getAttribute('aria-label').split('，')[1])"
+        ) == [f"{source} {rate(r[key])}" for r in ordered]
     for i, r in enumerate(ordered):
         buttons.nth(i).focus()
         text = page.locator("#pair-detail").inner_text()
