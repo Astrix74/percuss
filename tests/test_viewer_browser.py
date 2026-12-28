@@ -55,6 +55,8 @@ def test_report_layout(
         < body.index("候选部位")
         < body.index("激动过程")
     )
+    warning = "左侧概率按左侧约占两成的病人校准，左侧更常见的人群可能不准。"
+    assert warning in page.locator("footer").inner_text() and body.count(warning) == 1
     for value in (
         "不能用于诊断",
         "234 人中的 215 人",

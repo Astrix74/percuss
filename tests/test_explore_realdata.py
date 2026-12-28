@@ -86,8 +86,12 @@ def test_explore_physics(exploration: dict) -> None:
         sinus = prepare(ecg(weights, at[-1], tissue.slope), "sinus")
         for i, activation in enumerate(at[:-1]):
             raw = ecg(weights, activation, tissue.slope)
-            np.testing.assert_array_equal(
-                world["waves"][i], raw[INDEPENDENT, 38::2].astype(np.float32)
+            original_wave = raw[INDEPENDENT, 38::2].astype(float)
+            peak = np.abs(original_wave).max()
+            step = peak / 32767
+            assert world["answers"][i]["step"] == pytest.approx(step, rel=1e-6, abs=0)
+            np.testing.assert_allclose(
+                world["waves"][i], original_wave, atol=step / 2 + 1e-6 * peak, rtol=0
             )
             if i in selected:
                 answer = locate(MODEL, prepare(raw), sinus)

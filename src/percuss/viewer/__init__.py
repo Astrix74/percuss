@@ -14,6 +14,7 @@ from percuss.signal import beats
 from percuss.signal.prepare import INDEPENDENT, LEADS, fraction
 from percuss.viewer.record import Recording
 
+CALIBRATION_WARNING = "左侧概率按左侧约占两成的病人校准，左侧更常见的人群可能不准。"
 MODEL = Path(__file__).with_name("layerspeed-v4")
 # 前六项逐一对应 study/frozen.json 的 run_sha256。V2 系数另由试验组重算。
 SHA256 = {
@@ -108,6 +109,7 @@ def report(record: Recording, beat: int | None) -> dict:
     v2 = float(expit(params["intercept"] + params["slope"] * ratio))
     rows, outside = sites(answer)
     warnings = [
+        CALIBRATION_WARNING,
         "仅供研究和教学，不能用于诊断。",
         "候选名单假定起点属于终考评分的 11 个部位。其余四类的合计概率未经检验。",
     ]

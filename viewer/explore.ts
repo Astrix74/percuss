@@ -18,6 +18,8 @@ interface Answer {
   list: string[];
   reason: string | null;
   samples: number;
+  step: number;
+  rawLeft: number;
 }
 
 // 每种条件共用姿势、激动表编号和全体起点的汇总。
@@ -26,7 +28,14 @@ interface World {
   answers: Answer[];
   timing: number;
   pose: number[];
-  summary: { correct: number; errors: number; covered: number; total: number };
+  summary: {
+    correct: number;
+    errors: number;
+    covered: number;
+    total: number;
+    first: number;
+    mean: number;
+  };
 }
 
 // 对照示例记录两个起点，改变条件的示例只记录一个。
@@ -35,7 +44,12 @@ interface Guide {
   other: number | null;
   world: number;
   count: number;
-  fallback?: boolean;
+}
+
+// 用两个方向的错误数说明校准前后的变化。
+interface Errors {
+  missed: number;
+  false: number;
 }
 
 const descriptions: Record<string, [string, string]> = {
@@ -46,25 +60,33 @@ const descriptions: Record<string, [string, string]> = {
   slow: ["心肌传导更慢", "心肌传导速度降到典型值的 70%，沿纤维与横跨纤维的速度比例不变。"],
 };
 
-// EXP1 的表头后依次是两组逐顶点毫秒数、五组逐起点的八导联。
+// EXP2 的表头后依次是两组逐顶点毫秒数、五组逐起点的八导联。
 function unpack(vertices: number) {
   const raw = Uint8Array.from(atob(byId("data").textContent!), (c) => c.charCodeAt(0));
   const header = new DataView(raw.buffer);
+  if (new TextDecoder().decode(raw.subarray(0, 4)) !== "EXP2") throw Error("互动数据版本不匹配。");
   const offset = 8 + header.getUint32(4, true);
-  const meta: { origins: Origin[]; worlds: World[]; guides: Guide[] } = JSON.parse(
-    new TextDecoder().decode(raw.subarray(8, offset)),
-  );
+  const meta: {
+    origins: Origin[];
+    worlds: World[];
+    guides: Guide[];
+    threshold: number;
+    before: Errors;
+    after: Errors;
+    opposite: { correct: number; wrong: number };
+    switched: number;
+  } = JSON.parse(new TextDecoder().decode(raw.subarray(8, offset)));
   const group = vertices * meta.origins.length;
   const times = new Uint16Array(raw.buffer, offset, 2 * group);
   let position = offset + times.byteLength;
   const simulations = meta.worlds.map((world) =>
-    world.answers.map(({ samples }, i) => {
+    world.answers.map(({ samples, step }, i) => {
       const start = world.timing * group + i * vertices;
       const origin = meta.origins[i];
       const wave = Array.from({ length: 8 }, () => {
-        const lead = new Float32Array(raw.buffer, position, samples);
+        const lead = new Int16Array(raw.buffer, position, samples);
         position += lead.byteLength;
-        return Array.from(lead);
+        return Array.from(lead, (v) => v * step);
       });
       return {
         name: origin.site,
@@ -108,7 +130,8 @@ function distance(a: number[], b: number[]) {
 }
 
 const mesh: Surface = JSON.parse(byId("reference").textContent!);
-const { origins, worlds, guides, simulations } = unpack(mesh.positions.length);
+const { origins, worlds, guides, simulations, threshold, before, after, opposite, switched } =
+  unpack(mesh.positions.length);
 const leads = ["I", "II", "III", "aVR", "aVL", "aVF", "V1", "V2", "V3", "V4", "V5", "V6"];
 const selector = byId<HTMLSelectElement>("origin");
 const layers = Array.from(byId("layer").querySelectorAll("button"));
@@ -174,15 +197,20 @@ function update() {
   const other = fixed !== null ? simulations[world][fixed] : world ? simulations[0][source] : null;
   selector.value = String(source);
   byId("lesson").hidden = true;
+  byId("guides")
+    .querySelectorAll("button")
+    .forEach((b) => b.setAttribute("aria-pressed", "false"));
   byId("primary").textContent = `${source + 1} 号 · ${descriptions[worlds[world].name][0]}`;
   byId("secondary").hidden = !other;
   byId("secondary").textContent = fixed !== null ? `${fixed + 1} 号对照` : "典型条件";
   byId("pin").textContent = fixed === null ? "固定为对照" : "解除固定";
   byId("comparison").textContent =
     fixed === null || !other
-      ? "尚未固定对照起点。"
+      ? other
+        ? `虚线是同一起点的典型波形，八导联相关系数为 ${correlation(current, other).toFixed(3)}。固定后可与其他起点比较。`
+        : "固定当前起点再选另一点，对比两次早搏。八导联相关系数越接近 1，波形越相似。"
       : fixed === source
-        ? `已固定 ${source + 1} 号，请选择另一个起点。`
+        ? `已固定 ${source + 1} 号，请选择另一个起点。换条件会解除固定。`
         : `${model ? "紫点是" : "已固定"} ${fixed + 1} 号对照。两点直线距离为 ${distance(current.origin, other.origin).toFixed(1)} 毫米，八导联相关系数为 ${correlation(current, other).toFixed(3)}。`;
   model?.pose(worlds[world].pose, fixed !== null && fixed !== source ? other?.origin : undefined);
   const waves = (other ? [current, other] : [current]).map((s) => twelve(s.wave));
@@ -237,8 +265,13 @@ byId("pin").onclick = () => {
   update();
 };
 
+// 计数同时显示分母和百分比，模拟名单长度多留一位便于比较。
+function rate(k: number, total: number) {
+  return `${k}/${total}（${Math.round((100 * k) / total)}%）`;
+}
+
 // 同一条记录生成条件按钮和汇总行，避免顺序不一致。
-const choices = worlds.map(({ name, summary }, i) => {
+const choices = worlds.map(({ name, summary: s }, i) => {
   const label = descriptions[name][0];
   const button = text("button", label);
   button.onclick = () => {
@@ -250,52 +283,96 @@ const choices = worlds.map(({ name, summary }, i) => {
   const row = document.createElement("tr");
   for (const value of [
     label,
-    `${summary.correct}/${origins.length}`,
-    String(summary.errors),
-    `${summary.covered}/${summary.total}`,
+    rate(s.correct, origins.length),
+    rate(s.errors, origins.length),
+    rate(s.first, s.total),
+    rate(s.covered, s.total),
+    s.mean.toFixed(2),
   ])
     row.append(text("td", value));
   byId("summary").append(row);
   return button;
 });
-byId("denominator").textContent = String(worlds[0].summary.total);
+// 窄屏时逐行展示，沿用表头作标签。
+const headers = document.querySelectorAll("#totals th");
+document
+  .querySelectorAll<HTMLTableRowElement>("#totals tbody tr, #totals tfoot tr")
+  .forEach((row) => {
+    Array.from(row.cells).forEach((cell, i) => (cell.dataset.label = headers[i].textContent!));
+  });
+const typical = worlds[0].summary;
+byId("denominator").textContent = String(typical.total);
+byId("switched").textContent =
+  `典型条件下左右判对，换条件后有八成把握却判错的有 ${switched} 个起点。`;
+byId("opposite").textContent =
+  `在典型条件下，给每个起点找出波形最像的另一个起点。判错的 ${origins.length - typical.correct} 个中，有 ${opposite.wrong} 个与对侧起点最相似。判对的 ${typical.correct} 个中也有 ${opposite.correct} 个如此。波形相似只能解释部分错误。`;
 
-// 示例的起点和计数来自生成脚本，页面只说明选取规则和当前例子的结果。
+// 这里按五成划分方向，包括模型把握不足而不下结论的起点。
+function errors({ missed, false: extra }: Errors) {
+  return `判错 ${missed + extra} 个，左判右 ${missed} 个，右判左 ${extra} 个`;
+}
+byId("calibration").textContent =
+  `校准用的 80 位病人中只有 17 位来自左侧。校准前的左侧概率要超过 ${Math.round(threshold * 100)}%，校准后才会偏向左侧。典型条件下，校准前${errors(before)}。校准后${errors(after)}。`;
+
+// 逐一交代两次的第一名、名单和左右判断。
+function ranking(w: World) {
+  const a = w.answers[source];
+  const covered = a.list.includes(origins[source].site);
+  const decision = a.reason ? "不下结论" : a.left >= 0.5 ? "判左" : "判右";
+  return `在“${descriptions[w.name][0]}”条件下，第一名是${names[a.list[0]]}，名单${covered ? "包含" : "未包含"}真实部位，左侧概率为 ${Math.round(100 * a.left)}%，模型${decision}。`;
+}
+
+// 示例的起点和计数来自生成脚本，距离和相关按正在显示的两条曲线计算。
+function explanation(i: number, n: number) {
+  if (i < 2) {
+    const rule =
+      i === 0
+        ? `一左一右且相关系数不大于 0 的有 ${n} 对，选相关最低的一对。`
+        : `同侧不同部位、相距至少 20 毫米且相关系数至少 0.95 的有 ${n} 对，选相关最高的一对。`;
+    return rule + byId("comparison").textContent;
+  }
+  const current = simulations[world][source];
+  const other = fixed === null ? simulations[0][source] : simulations[world][fixed];
+  const r = correlation(current, other).toFixed(3);
+  if (fixed !== null) {
+    const a = worlds[world].answers[source];
+    const misses = worlds.filter(
+      (w) => origins[source].left !== w.answers[source].left >= 0.5,
+    ).length;
+    return (
+      `典型条件下有 ${n} 个起点把握至少八成却判错左右。选把握最高的 ${source + 1} 号，与波形最像的对侧起点 ${fixed + 1} 号比较。` +
+      `${source + 1} 号在主动脉瓣的${names[origins[source].site]}，属于左侧。${fixed + 1} 号在${names[origins[fixed].site]}，属于右侧。两点只相距 ${distance(current.origin, other.origin).toFixed(1)} 毫米，相关系数为 ${r}，模型分不清。` +
+      `${source + 1} 号的左侧概率从校准前的 ${Math.round(a.rawLeft * 100)}% 降到校准后的 ${percent(a.left)}，模型才有八成以上把握判右。${worlds.length} 种条件中有 ${misses} 种判错。`
+    );
+  }
+  return (
+    `在 11 类中，典型条件下第一名答对、换条件后至少一次答错的有 ${n} 个起点。选前后波形最像的 ${source + 1} 号，相关系数为 ${r}，并列时按编号选。` +
+    ranking(worlds[0]) +
+    ranking(worlds[world])
+  );
+}
+
 guides.forEach((guide, i) => {
-  const card = document.createElement("article");
   const title = [
     "一左一右，波形不同",
     "部位不同，波形相似",
-    guide.fallback ? "左右都对，名单漏选" : "换个条件，左右判错",
+    "有八成把握，却判错左右",
+    "起点没变，部位答案变了",
   ][i];
-  const n = guide.count;
-  const note = [
-    `一左一右且相关系数不大于 0 的有 ${n} 对。这里选相关系数最低的一对。`,
-    `同侧不同部位、相距至少 20 毫米且相关系数至少 0.95 的有 ${n} 对。这里选相关系数最高的一对。`,
-    guide.fallback
-      ? `${origins.length} 个起点中，从左右判对变成有八成把握却判错的有 0 个。两次左右都对、换条件后名单却漏掉真实部位的有 ${n} 个，优先展示原本在名单内的例子。`
-      : `${origins.length} 个起点中，换条件后从左右判对变为至少八成把握却判错的有 ${n} 个。这里选判错时把握最高的一例。`,
-  ][i];
-  const button = text("button", "查看示例 " + (i + 1));
+  const button = text("button", `${i + 1}　${title}`);
   button.onclick = () => {
     source = guide.source;
     world = guide.world;
     fixed = guide.other;
     layer(origins[source].inner);
     update();
-    const explanation =
-      i < 2
-        ? byId("comparison").textContent
-        : byId("baseline").textContent! +
-          byId("verdict").textContent +
-          byId("coverage").textContent;
-    byId("lesson").textContent = title + "。" + explanation;
+    byId("lesson").textContent = explanation(i, guide.count);
     byId("lesson").hidden = false;
+    button.setAttribute("aria-pressed", "true");
     selector.focus({ preventScroll: true });
     byId("experiment").scrollIntoView();
   };
-  card.append(text("h3", title), text("p", note), button);
-  byId("guides").append(card);
+  byId("guides").append(button);
 });
 
 layer(origins[source].inner);

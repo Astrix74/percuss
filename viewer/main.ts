@@ -44,7 +44,11 @@ function summary() {
   byId("metadata").textContent = `${record.fs} Hz　·　${seconds} 秒　·　十二导联`;
   byId("simulated").hidden = !record.simulated;
   for (const warning of record.warnings) {
-    if (warning !== "这是模拟数据。" && warning !== "仅供研究和教学，不能用于诊断。") {
+    if (
+      warning !== byId("calibration").textContent &&
+      warning !== "这是模拟数据。" &&
+      warning !== "仅供研究和教学，不能用于诊断。"
+    ) {
       byId("warnings").append(text("p", warning));
     }
   }

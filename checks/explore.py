@@ -5,6 +5,7 @@ import struct
 from pathlib import Path
 
 import numpy as np
+from scipy.special import expit, logit
 
 from checks.reference import TARGET, waveform
 from percuss.anatomy.heart import Heart, alignment, load_heart
@@ -63,8 +64,8 @@ def answer(raw: np.ndarray, sinus: np.ndarray) -> dict:
 
 
 def summarize(origins: list[dict], answers: list[dict]) -> dict:
-    """左右按五成划分，另统计有八成把握却判错的起点和十一类名单覆盖数。"""
-    correct = errors = covered = total = 0
+    """左右按五成划分。名单长度、第一名和覆盖率共用十一类起点作分母。"""
+    correct = errors = covered = first = length = total = 0
     for origin, prediction in zip(origins, answers, strict=True):
         p = prediction["left"]
         if (p >= 0.5) == origin["left"]:
@@ -72,26 +73,54 @@ def summarize(origins: list[dict], answers: list[dict]) -> dict:
         elif max(p, 1 - p) >= 0.8:
             errors += 1
         if origin["scored"]:
+            names = prediction["list"]
             total += 1
-            covered += origin["site"] in prediction["list"]
-    return {"correct": correct, "errors": errors, "covered": covered, "total": total}
+            first += origin["site"] == names[0]
+            length += len(names)
+            covered += origin["site"] in names
+    return {
+        "correct": correct,
+        "errors": errors,
+        "covered": covered,
+        "total": total,
+        "first": first,
+        "mean": length / total,
+    }
 
 
-def guides(
-    origins: list[dict], waves: list[np.ndarray], worlds: list[dict]
-) -> list[dict]:
-    """按事先写入规格的标准统计全部符合条件的点对和起点，再取极端例子。"""
+def correlation(x: np.ndarray, y: np.ndarray) -> float:
+    """取八条导联共有的时间段，再首尾相连计算相关系数。"""
+    n = min(x.shape[1], y.shape[1])
+    return float(np.corrcoef(x[:, :n].ravel(), y[:, :n].ravel())[0, 1])
+
+
+def mistakes(origins: list[dict], answers: list[dict], key: str) -> dict:
+    """分别计算两侧被判到对侧的起点数。"""
+    missed = false = 0
+    for origin, prediction in zip(origins, answers, strict=True):
+        if origin["left"]:
+            missed += prediction[key] < 0.5
+        else:
+            false += prediction[key] >= 0.5
+    return {"missed": missed, "false": false}
+
+
+def explain(origins: list[dict], waves: list[np.ndarray], worlds: list[dict]) -> dict:
+    """用页面还原的波形选出四个示例，并统计典型条件下判错的原因。"""
+    n = len(origins)
+    base = worlds[0]["answers"]
     different = []
     similar = []
     wrong = []
-    missed = []
+    changed = []
+    switched = 0
+    nearest = np.full((n, n), -np.inf)
     for i, a in enumerate(origins):
-        for j in range(i + 1, len(origins)):
+        for j in range(i + 1, n):
             b = origins[j]
             distance = np.linalg.norm(np.subtract(a["origin"], b["origin"]))
-            n = min(waves[i].shape[1], waves[j].shape[1])
-            x, y = (waves[k][:, :n].ravel() for k in (i, j))
-            r = float(np.corrcoef(x, y)[0, 1])
+            r = correlation(waves[i], waves[j])
+            nearest[i, j] = nearest[j, i] = r
             if a["left"] != b["left"] and r <= 0:
                 different.append((r, i, j))
             if (
@@ -101,43 +130,57 @@ def guides(
                 and r >= 0.95
             ):
                 similar.append((-r, i, j))
-        if (worlds[0]["answers"][i]["left"] >= 0.5) != a["left"]:
-            continue
+        p = base[i]["left"]
+        correct = (p >= 0.5) == a["left"]
+        if not correct and max(p, 1 - p) >= 0.8:
+            wrong.append((-max(p, 1 - p), i))
+        flipped = False
         for w, world in enumerate(worlds[1:], start=1):
             result = world["answers"][i]
             p = result["left"]
-            confidence = max(p, 1 - p)
-            if (p >= 0.5) != a["left"]:
-                if confidence >= 0.8:
-                    wrong.append((-confidence, i, w))
-            elif a["scored"] and a["site"] not in result["list"]:
-                included = a["site"] in worlds[0]["answers"][i]["list"]
-                missed.append((not included, -confidence, i, w))
+            if correct and (p >= 0.5) != a["left"] and max(p, 1 - p) >= 0.8:
+                flipped = True
+            if a["scored"] and base[i]["list"][0] == a["site"] != result["list"][0]:
+                changed.append((-correlation(waves[i], waves[w * n + i]), i, w))
+        switched += flipped
+
     examples = []
     for cases in (different, similar):
         _, i, j = min(cases)
         examples.append({"source": i, "other": j, "world": 0, "count": len(cases)})
-    if wrong:
-        _, i, w = min(wrong)
-        count = len({k for _, k, _ in wrong})
-    else:
-        _, _, i, w = min(missed)
-        count = len({k for _, _, k, _ in missed})
+    _, i = min(wrong)
+    sides = np.array([o["left"] for o in origins])
+    j = int(np.where(sides != sides[i], nearest[i], -np.inf).argmax())
+    examples.append({"source": i, "other": j, "world": 0, "count": len(wrong)})
+    _, i, w = min(changed)
     examples.append(
         {
             "source": i,
             "other": None,
             "world": w,
-            "count": count,
-            "fallback": not wrong,
+            "count": len({k for _, k, _ in changed}),
         }
     )
-    return examples
+
+    opposite = sides[nearest.argmax(axis=1)] != sides
+    right = np.array([a["left"] >= 0.5 for a in base]) == sides
+    return {
+        "guides": examples,
+        "switched": switched,
+        "opposite": {
+            "correct": int(sum(opposite & right)),
+            "wrong": int(sum(opposite & ~right)),
+        },
+        "before": mistakes(origins, base, "rawLeft"),
+        "after": mistakes(origins, base, "left"),
+    }
 
 
 def generate() -> bytes:
     """在同一平均心脏上只求两遍激动，逐条件重算权重、正常心跳和早搏。"""
     verify()
+    with np.load(MODEL / "calibration.npz") as params:
+        intercept, slope = float(params["intercept"]), float(params["slope"])
     heart = load_heart(Path("runs/hearts/average.npz"))
     torso = load_torso(Path("data"), 0)
     grid = Grid(cached_boundary(torso, Path("runs/fields/0.npz")))
@@ -164,6 +207,7 @@ def generate() -> bytes:
     times = []
     worlds = []
     waves = []
+    encoded = []
     at = None
     for name in WORLDS:
         flags = changes(name, 0)
@@ -179,10 +223,21 @@ def generate() -> bytes:
         normal = ecg(weights, at[-1], tissue.slope)
         answers = []
         for activation in at[:-1]:
-            wave = waveform(weights, activation, tissue.slope)[:, ::2].astype("<f4")
+            wave = waveform(weights, activation, tissue.slope)[:, ::2].astype(float)
+            step = float(np.max(np.abs(wave))) / 32767
+            codes = np.rint(wave / step).astype("<i2")
+            encoded.append(codes)
+            waves.append(codes * step)
             prediction = answer(ecg(weights, activation, tissue.slope), normal)
-            answers.append({**prediction, "samples": wave.shape[1]})
-            waves.append(wave)
+            raw_left = float(expit((logit(prediction["left"]) - intercept) / slope))
+            answers.append(
+                {
+                    **prediction,
+                    "rawLeft": raw_left,
+                    "samples": wave.shape[1],
+                    "step": step,
+                }
+            )
         transform = rot @ rotation.T
         pose = np.column_stack((transform, shift - transform @ offset))
         worlds.append(
@@ -198,16 +253,17 @@ def generate() -> bytes:
     meta = {
         "origins": origins,
         "worlds": worlds,
-        "guides": guides(origins, waves, worlds),
+        "threshold": float(expit(-intercept / slope)),
+        **explain(origins, waves, worlds),
     }
     header = json.dumps(
         meta, ensure_ascii=False, separators=(",", ":"), allow_nan=False
     ).encode()
     header += b" " * (-len(header) % 4)
     return (
-        struct.pack("<4sI", b"EXP1", len(header))
+        struct.pack("<4sI", b"EXP2", len(header))
         + header
-        + b"".join(a.tobytes() for a in times + waves)
+        + b"".join(a.tobytes() for a in times + encoded)
     )
 
 

@@ -46,7 +46,7 @@ uv run percuss locate src/percuss/viewer/simulated-outflow.csv --fs 2000
 
 换用自己的十二导联 CSV 时，按实际采样率设置 `--fs`。未检出可信早搏时不生成报告。若报告写着“不下结论”，请先看原因。详见[记录格式和改选心跳的方法](docs/specs/viewer.md)。
 
-想看早搏怎样形成心电图，运行 `uv run percuss explore`，双击 `explore.html` 即可离线点选起点、比较十二导联和查看模型在哪些条件下会答错。
+运行 `uv run percuss explore`，双击 `explore.html` 即可离线点选一个早搏起点，看电信号怎样传遍心室、形成十二导联心电图，再看模型凭心电图能认出多少，为什么会认错。
 
 ## 小规模试跑模拟和训练
 

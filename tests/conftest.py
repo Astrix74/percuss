@@ -56,7 +56,7 @@ def exploration() -> dict:
     """按发布格式独立解读互动数据，完整读取后不应剩下字节。"""
     raw = Path("viewer/explore.bin").read_bytes()
     magic, size = struct.unpack_from("<4sI", raw)
-    assert magic == b"EXP1" and size % 4 == 0
+    assert magic == b"EXP2" and size % 4 == 0
     offset = size + 8
     data = json.loads(raw[8:offset])
     times = np.frombuffer(raw, dtype="<u2", offset=offset, count=2 * 192 * 2500)
@@ -66,10 +66,11 @@ def exploration() -> dict:
         rows = []
         for answer in world["answers"]:
             wave = np.frombuffer(
-                raw, dtype="<f4", offset=offset, count=answer["samples"] * 8
+                raw, dtype="<i2", offset=offset, count=answer["samples"] * 8
             )
             offset += wave.nbytes
-            rows.append(wave.reshape(8, -1))
+            assert answer["step"] > 0 and np.abs(wave.astype(float)).max() == 32767
+            rows.append(wave.reshape(8, -1) * answer["step"])
         world["waves"] = rows
     assert offset == len(raw)
     return data

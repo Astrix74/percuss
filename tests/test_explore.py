@@ -1,6 +1,8 @@
 """检查离线教学页面、查表数据和自动选出的示例，默认测试只读随包文件。"""
 
 import base64
+import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -63,7 +65,7 @@ def test_explore_data(exploration: dict) -> None:
 
 
 def test_explore_summary(exploration: dict) -> None:
-    """从逐个答案独立统计五行结果，并重算示例的全部候选和选中下标。"""
+    """从逐个答案独立统计五行结果，并核对换条件后高把握误判的起点数。"""
     origins = exploration["origins"]
     worlds = exploration["worlds"]
     left = np.array([o["left"] for o in origins])
@@ -83,18 +85,46 @@ def test_explore_summary(exploration: dict) -> None:
             "errors": (~right[k] & confident[k]).sum(),
             "covered": hit[k, scored].sum(),
             "total": scored.sum(),
+            "first": sum(
+                o["site"] == a["list"][0]
+                for o, a in zip(origins, w["answers"], strict=True)
+                if o["scored"]
+            ),
+            "mean": np.mean(
+                [
+                    len(a["list"])
+                    for o, a in zip(origins, w["answers"], strict=True)
+                    if o["scored"]
+                ]
+            ),
         }
-    different, similar, change = exploration["guides"]
+    assert (
+        exploration["switched"]
+        == (right[0] & ~right[1:] & confident[1:]).any(axis=0).sum()
+    )
+
+
+def coefficient(x: np.ndarray, y: np.ndarray) -> float:
+    """在共同时间段内把各导联首尾相接，用中心化的向量夹角核对相关系数。"""
+    n = min(x.shape[1], y.shape[1])
+    u, v = (w[:, :n].flatten() for w in (x, y))
+    u -= u.mean()
+    v -= v.mean()
+    return float((u @ v) / (np.linalg.norm(u) * np.linalg.norm(v)))
+
+
+def test_explore_examples(exploration: dict) -> None:
+    """遍历全部点对和条件，独立核对四个示例的入选数、排序与对照。"""
+    origins = exploration["origins"]
+    worlds = exploration["worlds"]
+    left = np.array([o["left"] for o in origins])
+    waves = worlds[0]["waves"]
+    different, similar, wrong, change = exploration["guides"]
     pairs = [[], []]
     for i, a in enumerate(origins):
-        for j in range(i + 1, 192):
+        for j in range(i + 1, len(origins)):
             b = origins[j]
-            x, y = (worlds[0]["waves"][k] for k in (i, j))
-            n = min(x.shape[1], y.shape[1])
-            u, v = (w[:, :n].astype(float).ravel() for w in (x, y))
-            u -= u.mean()
-            v -= v.mean()
-            r = (u @ v) / (np.linalg.norm(u) * np.linalg.norm(v))
+            r = coefficient(waves[i], waves[j])
             if left[i] != left[j] and r <= 0:
                 pairs[0].append((r, i, j))
             if (
@@ -105,11 +135,109 @@ def test_explore_summary(exploration: dict) -> None:
             ):
                 pairs[1].append((-r, i, j))
     for example, group in zip((different, similar), pairs, strict=True):
-        assert example["count"] == len(group)
-        assert (example["source"], example["other"]) == min(group)[1:]
-    assert not (right[0] & ~right[1:] & confident[1:]).any()
-    missing = right[0] & right[1:] & ~hit[1:] & scored
-    assert change["fallback"] and change["count"] == missing.any(axis=0).sum()
-    assert np.argwhere(missing & hit[0]).tolist() == [
-        [change["world"] - 1, change["source"]]
+        _, i, j = min(group)
+        assert example == {"count": len(group), "source": i, "other": j, "world": 0}
+    p = np.array([a["left"] for a in worlds[0]["answers"]])
+    error = np.where(left, 1 - p, p)
+    k = error.argmax()
+    opposites = np.flatnonzero(left != left[k])
+    best = max(opposites, key=lambda j: coefficient(waves[k], waves[j]))
+    assert wrong == {
+        "count": (error >= 0.8).sum(),
+        "source": k,
+        "other": best,
+        "world": 0,
+    }
+
+    top = np.array([[a["list"][0] for a in w["answers"]] for w in worlds])
+    hit = top == [o["site"] for o in origins]
+    eligible = hit[0] & [o["scored"] for o in origins]
+    candidates = np.argwhere(eligible & ~hit[1:])
+    _, k, w = min(
+        (-coefficient(waves[i], worlds[j + 1]["waves"][i]), i, j + 1)
+        for j, i in candidates
+    )
+    assert change == {
+        "count": len(set(candidates[:, 1])),
+        "source": k,
+        "other": None,
+        "world": w,
+    }
+
+
+def test_explore_calibration(exploration: dict) -> None:
+    """用赔率反推全部校准前概率，再核对两类错误数和最相似起点的方向。"""
+    with np.load(MODEL / "calibration.npz") as z:
+        scale = float(np.exp(z["intercept"]))
+        exponent = float(z["slope"])
+    assert abs(exploration["threshold"] - 1 / (1 + scale ** (1 / exponent))) < 1e-12
+    worlds = exploration["worlds"]
+    p = np.array([[a["left"] for a in w["answers"]] for w in worlds])
+    raw = 1 / (1 + ((1 - p) * scale / p) ** (1 / exponent))
+    np.testing.assert_allclose(
+        [[a["rawLeft"] for a in w["answers"]] for w in worlds], raw, rtol=0, atol=1e-12
+    )
+    left = np.array([o["left"] for o in exploration["origins"]])
+    for key, prob in [("before", raw[0]), ("after", p[0])]:
+        assert exploration[key] == {
+            "missed": np.sum(left & (prob < 0.5)),
+            "false": np.sum(~left & (prob >= 0.5)),
+        }
+    waves = worlds[0]["waves"]
+    closest = [
+        max(
+            (j for j in range(len(waves)) if i != j),
+            key=lambda j: coefficient(x, waves[j]),
+        )
+        for i, x in enumerate(waves)
+    ]
+    opposite = left[closest] != left
+    right = (p[0] >= 0.5) == left
+    assert exploration["opposite"] == {
+        "correct": opposite[right].sum(),
+        "wrong": opposite[~right].sum(),
+    }
+
+
+def test_explore_published() -> None:
+    """用终考汇总核对分母、覆盖和长度，用事后统计核对第一名与左右判断。"""
+    published = json.loads(Path("study/results.json").read_text())
+    totals = Path("study/results.md").read_text()
+    html = PAGE.read_text().split("</main>")[0]
+    rows = [
+        [part.strip() for part in line.split("|")[1:-1]]
+        for line in totals.splitlines()
+        if line.startswith(("| 校准前 |", "| 校准后 |"))
+    ]
+    prior, after = [list(map(int, row[1:])) for row in rows if len(row) == 6]
+    first = int(next(row[-1] for row in rows if len(row) == 5 and row[0] == "校准后"))
+    assert "校准用的 80 人里只有 17 人来自左侧" in totals
+    assert re.findall(r"<th>(.*?)</th>", html) == [
+        "条件",
+        "左右判对",
+        "把握至少八成却判错",
+        "第一名就是真实部位",
+        "名单包含真实部位",
+        "名单平均几个",
+    ]
+    assert (
+        f"左侧判成右侧的从 {prior[1]} 人增加到 {after[1]} 人，右侧判成左侧的从 {prior[2]} 人减少到 {after[2]} 人。总共答对的人数从 {prior[0]} 人变成 {after[0]} 人。"
+        in html
+    )
+    for claim in [
+        "校准后有 151 人的第一名都是肺动脉瓣左窦，它在校准用的病人里最常见，答对的 74 人里有 49 人就是这个部位。",
+        "第一名不能当作模型指出的位置。",
+    ]:
+        assert claim in totals and claim in html
+    n, m = published["primary"]["n"], published["sites"]["n"]
+    metrics = published["sites"]["methods"]["main"]
+    covered = round(metrics["coverage"]["estimate"] * m)
+    cells = re.findall(r"<td>(.*?)</td>", html.split("<tfoot>")[1].split("</tfoot>")[0])
+    assert cells == [
+        "真人终考",
+        *(
+            f"{k}/{d}（{k / d:.0%}）"
+            for k, d in [(after[0], n), (after[4], n), (first, m), (covered, m)]
+        ),
+        f"{metrics['size']['estimate']:.1f}",
     ]

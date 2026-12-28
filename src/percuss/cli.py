@@ -48,7 +48,7 @@ def locate(
     ] = Path("report.html"),
 ) -> None:
     """从十二导联记录中选择早搏并生成单人报告，仅供研究和教学。"""
-    from percuss.viewer import NoEctopic, html, report
+    from percuss.viewer import CALIBRATION_WARNING, NoEctopic, html, report
     from percuss.viewer.record import read
 
     def integer(value: str | None, option: str) -> int | None:
@@ -87,6 +87,7 @@ def locate(
     except OSError:
         typer.echo("无法写入报告，请检查输出目录和权限。", err=True)
         raise typer.Exit(1) from None
+    typer.echo(CALIBRATION_WARNING, err=True)
     typer.echo("已写入离线网页和同名 JSON。仅供研究和教学，不能用于诊断。")
 
 
