@@ -9,19 +9,18 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold
 
 from percuss.anatomy.sites import DETAILED, PATCH_LEFT
-from percuss.audit.mismatch import TRAINING, Sample, fraction, interval, weights
-from percuss.infer.calibrate import (
+from percuss.audit.controls import TRAINING
+from percuss.infer.calibrate import Calibration, fit_logit
+from percuss.metrics.bootstrap import Sample, interval, paired_samples, weights
+from percuss.metrics.classification import (
     SITE_MATRIX,
-    Calibration,
     detailed,
-    fit_logit,
     left_score,
-    paired_samples,
     side_and_counts,
 )
-from percuss.signal.prepare import qrs_area
+from percuss.signal.prepare import fraction, qrs_area
+from percuss.study.files import Arrays
 
-Arrays = dict[str, np.ndarray]
 C_GRID = (0.0003, 0.001, 0.003, 0.01, 0.03)
 
 

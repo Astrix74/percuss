@@ -27,14 +27,10 @@ dev = ["pytest>=8", "ruff", "pyright", "playwright", "pyvista", "matplotlib"]
 extend-exclude = ["docs/reference", "docs/archive", "data/*", "runs", "study/recheck"]
 cache-dir = "runs/cache/ruff"
 
-[tool.ruff.format]
-# 设计稿中的接口示意保留手工对齐的中文注释。
-exclude = ["docs/design.md"]
-
 [tool.pyright]
 typeCheckingMode = "standard"
 pythonVersion = "3.12"
-include = ["src","tests","study"]
+include = ["src", "tests", "checks"]
 exclude = ["study/recheck", "**/__pycache__"]
 venvPath = "."
 venv = ".venv"

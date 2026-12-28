@@ -13,15 +13,10 @@ from v2 import compare_v2, print_v2
 from percuss.anatomy.sites import DETAILED, NAMES
 from percuss.data.pilot import Pilot, read_pilot
 from percuss.infer.calibrate import PilotScores, compare_sinus, evaluate
-from percuss.infer.library import (
-    PhysicsFailed,
-    assignments,
-    current_library,
-    split_cases,
-)
+from percuss.infer.folds import pilot_inputs, split_cases, training_directory
 from percuss.infer.network import network, probabilities
-from percuss.infer.training import pilot_inputs, training_directory
-from percuss.physics import simulation as physics
+from percuss.simulate import batch
+from percuss.simulate.library import PhysicsFailed, assignments, current_library
 
 
 def exams(
@@ -46,7 +41,7 @@ def exams(
                 and len(item["labels"]) == 4000
                 and int(item["strength"]) == strength
                 and bool(item["use_sinus"]) == use_sinus
-                and str(item["physics_version"]) == physics.PHYSICS_VERSION
+                and str(item["physics_version"]) == batch.PHYSICS_VERSION
             ):
                 raise ValueError(f"第 {fold} 折的考试数据与分组或误差档不符")
             distance, covered = simulation(
@@ -73,7 +68,7 @@ def score_models(
     """核对版本和输入后对五个网络取平均，试验组的校准参数重新逐人留一拟合。"""
     with np.load(directory / "ensemble/calibration.npz", allow_pickle=False) as info:
         if (
-            str(info["physics_version"]) != physics.PHYSICS_VERSION
+            str(info["physics_version"]) != batch.PHYSICS_VERSION
             or bool(info["use_sinus"]) != use_sinus
             or int(info["strength"]) != strength
         ):
@@ -124,7 +119,7 @@ def inference(data: Path, runs: Path, timing: dict[str, float]) -> bool:
             "inference",
             runs,
             criteria({}, {}),
-            physics_version=physics.PHYSICS_VERSION,
+            physics_version=batch.PHYSICS_VERSION,
             skipped=True,
             reason=str(reason),
         )
@@ -133,7 +128,7 @@ def inference(data: Path, runs: Path, timing: dict[str, float]) -> bool:
     directory = training_directory(root, size, use_sinus)
     selection = json.loads((directory / "selection.json").read_text())
     if (
-        selection["physics_version"] != physics.PHYSICS_VERSION
+        selection["physics_version"] != batch.PHYSICS_VERSION
         or selection["use_sinus"] != use_sinus
         or selection["selected_on"] != size
     ):
@@ -163,7 +158,7 @@ def inference(data: Path, runs: Path, timing: dict[str, float]) -> bool:
         "inference",
         runs,
         rows,
-        physics_version=physics.PHYSICS_VERSION,
+        physics_version=batch.PHYSICS_VERSION,
         library_directory=root.name,
         model_directory=directory.name,
         use_sinus=use_sinus,

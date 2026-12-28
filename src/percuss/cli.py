@@ -5,8 +5,8 @@ from time import perf_counter
 
 import typer
 
-from percuss.data.fetch import SOURCES, fetch_group
 from percuss.run import record
+from percuss.sources import SOURCES, fetch_group
 
 app = typer.Typer(no_args_is_help=True, help="从心肌激动模拟心电图，用于研究和教学。")
 
@@ -19,7 +19,7 @@ def bench(
     jobs: int = typer.Option(1, min=1, max=4),
     exam: bool = typer.Option(False, help="仅在主评分完成后，给六种模型一次终考评分"),
 ) -> None:
-    """在第三阶段第一批的十八个世界和试验组上比较定位模型。"""
+    """在十八个模拟世界和试验组上比较定位模型。"""
     if exam and model is not None:
         raise typer.BadParameter("--exam 只考固定的六种模型，不能指定 --model")
     with record(
@@ -103,9 +103,9 @@ def build(
     single: bool = False,
 ) -> None:
     """按病例编号续建案例库，--single 用平均心脏和平均躯干做小规模验证。"""
-    from percuss.infer.library import SEED
-    from percuss.infer.library import build as generate_library
-    from percuss.physics import simulation
+    from percuss.simulate import batch
+    from percuss.simulate.library import SEED
+    from percuss.simulate.library import build as generate_library
 
     with record(
         runs,
@@ -114,7 +114,7 @@ def build(
         patients=patients,
         jobs=jobs,
         single=single,
-        physics_version=simulation.PHYSICS_VERSION,
+        physics_version=batch.PHYSICS_VERSION,
     ) as timings:
         start = perf_counter()
         generate_library(data, runs, patients, jobs, single)
@@ -130,7 +130,7 @@ def train(
 ) -> None:
     """在 CPU 上选档并做五折考试，双心跳主模型另配五个只看早搏的对照。"""
     from percuss.infer.training import run_training
-    from percuss.physics import simulation
+    from percuss.simulate import batch
 
     with record(
         runs,
@@ -139,6 +139,6 @@ def train(
         single=single,
         epochs=10,
         max_lr=0.004,
-        physics_version=simulation.PHYSICS_VERSION,
+        physics_version=batch.PHYSICS_VERSION,
     ) as timings:
         run_training(data, runs, jobs, timings, single)

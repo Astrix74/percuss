@@ -9,28 +9,20 @@ from time import perf_counter
 
 import numpy as np
 
-from percuss.anatomy.patient import HeartFrame, alignment
+from percuss.anatomy.heart import HeartFrame, alignment
 from percuss.anatomy.sites import patches, training_centers
 from percuss.data.pilot import Pilot, read_pilot
 from percuss.infer.calibrate import evaluate, fit
-from percuss.infer.library import Library, current_library, load_library, split_cases
+from percuss.infer.folds import (
+    exam_inputs,
+    pilot_inputs,
+    split_cases,
+    training_directory,
+)
 from percuss.infer.locate import representatives, similarity
-from percuss.physics import simulation
 from percuss.run import save, write_json
-
-
-def training_directory(root: Path, size: int, use_sinus: bool) -> Path:
-    """两种主模型各自保存选档、权重和考试结果，共用同一份物理波形。"""
-    mode = "paired" if use_sinus else "pvc"
-    return root / f"train-{size}-{mode}"
-
-
-def pilot_inputs(pilot: Pilot, use_sinus: bool) -> np.ndarray:
-    """缺失的正常心跳已经在读取时补零，只看早搏时清空整个后八路。"""
-    return np.concatenate(
-        (pilot.ectopic, pilot.sinus if use_sinus else np.zeros_like(pilot.sinus)),
-        axis=1,
-    )
+from percuss.simulate import batch
+from percuss.simulate.library import Library, current_library, load_library
 
 
 def training_labels(
@@ -75,16 +67,6 @@ def fit_seed(
     return probabilities(model, real)
 
 
-def exam_inputs(beats: np.ndarray, fold: int, use_sinus: bool) -> np.ndarray:
-    """让本轮考试和两版互考共用同一份逐折噪声，禁用正常心跳时将后八路清零。"""
-    rows = beats.reshape(-1, 16, 40)
-    noise = np.random.default_rng([1, fold]).normal(0, 0.12, rows.shape)
-    inputs = rows + noise.astype(np.float32)
-    if not use_sinus:
-        inputs[:, 8:] = 0
-    return inputs
-
-
 def fit_fold(
     root: Path, output: Path, strength: int, fold: int, use_sinus: bool
 ) -> str:
@@ -96,7 +78,7 @@ def fit_fold(
     if result.exists():
         with np.load(result, allow_pickle=False) as archive:
             if (
-                str(archive["physics_version"]) != simulation.PHYSICS_VERSION
+                str(archive["physics_version"]) != batch.PHYSICS_VERSION
                 or bool(archive["use_sinus"]) != use_sinus
                 or int(archive["strength"]) != strength
             ):
@@ -129,7 +111,7 @@ def fit_fold(
         torso=library.torso[exam],
         training=training,
         strength=np.asarray(strength),
-        physics_version=np.asarray(simulation.PHYSICS_VERSION),
+        physics_version=np.asarray(batch.PHYSICS_VERSION),
         use_sinus=np.asarray(use_sinus),
     )
     return directory.name
@@ -170,7 +152,7 @@ def export_models(
         examples=bank,
         use_sinus=np.asarray(use_sinus),
         strength=np.asarray(strength),
-        physics_version=np.asarray(simulation.PHYSICS_VERSION),
+        physics_version=np.asarray(batch.PHYSICS_VERSION),
         centers=centers,
         source=np.asarray("Figshare 4668086.v2 pilot"),
         patients=np.asarray(len(pilot.ids)),
@@ -216,7 +198,7 @@ def run_training(
         if path.exists():
             selection = json.loads(path.read_text())
             if (
-                selection["physics_version"] != simulation.PHYSICS_VERSION
+                selection["physics_version"] != batch.PHYSICS_VERSION
                 or selection["use_sinus"] != use_sinus
                 or selection["selected_on"] != size
             ):
@@ -243,7 +225,7 @@ def run_training(
                 "strength": best,
                 "use_sinus": use_sinus,
                 "selected_on": size,
-                "physics_version": simulation.PHYSICS_VERSION,
+                "physics_version": batch.PHYSICS_VERSION,
             }
             write_json(path, selection)
         timing["selection"] = perf_counter() - start

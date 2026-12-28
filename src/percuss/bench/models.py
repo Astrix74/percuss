@@ -9,8 +9,8 @@ from sklearn.decomposition import PCA
 from sklearn.ensemble import HistGradientBoostingClassifier
 from torch import nn
 
-from percuss.audit.mismatch import unit
 from percuss.infer.network import BATCH, augment, probabilities
+from percuss.signal.prepare import unit
 
 ROUNDS = {"resnet": (4, 8), "transformer": (4, 8), "trees": (20, 40)}
 
@@ -21,10 +21,12 @@ class Neighbors:
     name = "neighbors"
 
     def fit(self, x: np.ndarray, patch: np.ndarray, fold: int) -> None:
+        """保存本折训练早搏及分块，供近邻检索。"""
         self.bank = torch.from_numpy(unit(x[:, :8]))
         self.patch = patch
 
     def predict(self, x: np.ndarray) -> np.ndarray:
+        """按波形相关性取最近的 64 个训练样本，统计分块概率。"""
         query = torch.from_numpy(unit(x[:, :8]))
         nearest = torch.cat(
             [(q @ self.bank.T).topk(64, dim=1).indices for q in query.split(128)]
@@ -37,6 +39,7 @@ class Residual(nn.Module):
     """保留原波形特征，每个块只学两层卷积带来的修正。"""
 
     def __init__(self):
+        """建立残差网络中保持时间长度不变的两层卷积。"""
         super().__init__()
         self.change = nn.Sequential(
             nn.Conv1d(96, 96, 3, padding=1, bias=False),
@@ -47,6 +50,7 @@ class Residual(nn.Module):
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """将卷积修正加回输入特征，再送入下一层。"""
         return nn.functional.gelu(x + self.change(x))
 
 
@@ -72,6 +76,7 @@ class Transformer(nn.Module):
     """每个时间点对应一个向量，注意力同时看到全部四十个点。"""
 
     def __init__(self):
+        """为波形的每个时间点建立特征和位置编码，接入分块分类器。"""
         super().__init__()
         self.project = nn.Linear(16, 64)
         self.position = nn.Parameter(0.02 * torch.randn(1, 40, 64))
@@ -92,6 +97,7 @@ class Transformer(nn.Module):
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """按时间顺序计算注意力，再汇总为分块分数。"""
         sequence = self.project(x.transpose(1, 2)) + self.position
         return self.head(self.encoder(sequence).transpose(1, 2))
 
@@ -100,14 +106,17 @@ class Network:
     """选参和正式训练沿同一条八轮学习率曲线走，选中四轮就提前停。"""
 
     def __init__(self, name: str, rounds: int):
+        """记录要训练的网络和本折的停止轮次。"""
         self.name = name
         self.rounds = rounds
 
     def fit(self, x: np.ndarray, patch: np.ndarray, fold: int) -> None:
+        """正式考试前按所选轮次完成训练。"""
         for _ in self.stages(x, patch, fold):
             pass
 
     def stages(self, x: np.ndarray, patch: np.ndarray, fold: int) -> Iterator[int]:
+        """每轮训练后交出轮次，供内层验证集比较不同停止点。"""
         seed = 100 + fold
         torch.manual_seed(seed)
         self.model = resnet() if self.name == "resnet" else Transformer()
@@ -138,6 +147,7 @@ class Network:
             yield epoch
 
     def predict(self, x: np.ndarray) -> np.ndarray:
+        """按考试批量计算网络的分块概率。"""
         return probabilities(self.model, x)
 
 
@@ -147,13 +157,16 @@ class Trees:
     name = "trees"
 
     def __init__(self, rounds: int):
+        """记录本折提升树的训练轮数。"""
         self.rounds = rounds
 
     def fit(self, x: np.ndarray, patch: np.ndarray, fold: int) -> None:
+        """用选定轮数在本折训练集上拟合提升树。"""
         for _ in self.stages(x, patch, fold):
             pass
 
     def stages(self, x: np.ndarray, patch: np.ndarray, fold: int) -> Iterator[int]:
+        """沿用同一组主成分和已有的树，逐次增加轮数供选参。"""
         seed = 100 + fold
         torch.manual_seed(seed)
         inputs = torch.as_tensor(x, dtype=torch.float32)
@@ -175,6 +188,7 @@ class Trees:
                 yield step
 
     def predict(self, x: np.ndarray) -> np.ndarray:
+        """投影到训练时的主成分，按分块编号填入概率。"""
         features = self.pca.transform(x.reshape(len(x), -1))
         p = np.zeros((len(x), 48))
         p[:, np.asarray(self.classifier.classes_, dtype=int)] = (
@@ -184,4 +198,5 @@ class Trees:
 
 
 def trainable(name: str, rounds: int) -> Network | Trees:
+    """为内层选参和正式训练创建指定轮数的模型。"""
     return Trees(rounds) if name == "trees" else Network(name, rounds)

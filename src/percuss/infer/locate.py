@@ -6,7 +6,8 @@ from pathlib import Path
 import numpy as np
 
 from percuss.anatomy.sites import NAMES, PATCH_LEFT
-from percuss.infer.calibrate import SITE_MATRIX, Calibration
+from percuss.infer.calibrate import Calibration
+from percuss.metrics.classification import SITE_MATRIX
 from percuss.signal.prepare import Beat
 
 

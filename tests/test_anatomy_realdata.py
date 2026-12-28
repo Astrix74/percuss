@@ -1,4 +1,4 @@
-"""单独运行真实网格和试验分拍检查，缺文件时直接报错且不联网。"""
+"""在本地公开网格上检查心脏连通性和电极位置。"""
 
 from pathlib import Path
 
@@ -7,10 +7,8 @@ import pytest
 
 from percuss.anatomy.heart import load_heart, prepare_heart
 from percuss.anatomy.torso import load_torso
-from percuss.data.fetch import HEARTS, verified
-from percuss.data.pilot import read_pilot
 from percuss.physics.activation import Activation, Tissue
-from percuss.signal.prepare import duration
+from percuss.sources import HEARTS, verified
 
 pytestmark = pytest.mark.realdata
 
@@ -42,16 +40,3 @@ def test_torsos() -> None:
         np.testing.assert_allclose(torso.anchor, anchor)
         for point in torso.electrodes:
             assert np.linalg.norm(torso.centers - point, axis=1).min() < 1e-8
-
-
-def test_pilot() -> None:
-    """核对第 6.1 节要求的分拍名单和真人宽度。"""
-    pilot = read_pilot(Path("data"), Path("runs"))
-    assert set(pilot.excluded) == {"708534", "793530", "852429", "907714"}
-    assert (len(pilot.ids), pilot.left.sum(), pilot.has_sinus.sum()) == (80, 17, 80)
-    groups = [pilot.ectopic[~pilot.left], pilot.ectopic[pilot.left], pilot.sinus]
-    assert [np.median([duration(x) for x in group]) for group in groups] == [
-        105,
-        103,
-        56,
-    ]

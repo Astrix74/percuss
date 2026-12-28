@@ -7,18 +7,18 @@ import numpy as np
 import pytest
 from scipy.special import softmax
 
-from percuss.audit import alarm, temperature
-from percuss.audit.mismatch import Sample, weights
+from percuss.audit import alarm, signals, temperature
+from percuss.metrics.bootstrap import Sample, weights
 
 
 def test_disagreement_and_seeds(tmp_path: Path) -> None:
     """五份相同的回答没有分歧，彼此排斥且等权时分歧为 log 5。"""
     p = np.eye(11)[:5, None, :]
-    np.testing.assert_allclose(alarm.disagreement(p), np.log(5), atol=1e-10)
+    np.testing.assert_allclose(signals.disagreement(p), np.log(5), atol=1e-10)
     np.testing.assert_allclose(
-        alarm.disagreement(np.repeat(p[:1], 5, 0)), 0, atol=1e-12
+        signals.disagreement(np.repeat(p[:1], 5, 0)), 0, atol=1e-12
     )
-    assert list(alarm.seed_files(tmp_path, 4)) == [240, 241, 242, 243]
+    assert list(signals.seed_files(tmp_path, 4)) == [240, 241, 242, 243]
 
 
 def test_gradient() -> None:

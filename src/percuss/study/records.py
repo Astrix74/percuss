@@ -13,11 +13,11 @@ from zipfile import BadZipFile, ZipFile, ZipInfo
 import numpy as np
 
 from percuss.anatomy.sites import NAMES
-from percuss.data.fetch import check_zip
 from percuss.data.otva import rows
 from percuss.data.pilot import pilot_ids
 from percuss.signal.beats import choose, split
 from percuss.signal.prepare import LEADS
+from percuss.sources import check_zip
 
 WAVES = "PVCVTRawECGData.zip"
 DIAGNOSIS = "Diagnosis.xlsx"
@@ -53,6 +53,7 @@ class Problems(ValueError):
     """只把分类计数放进异常消息。明细由本次尝试单独保存。"""
 
     def __init__(self, details: list[dict[str, str]]):
+        """保留逐条问题供归档，向命令行只报告类别和数量。"""
         self.details = details
         counts = Counter(row["category"] for row in details)
         super().__init__("，".join(f"{k} {v} 处" for k, v in counts.items()))

@@ -48,3 +48,14 @@ def test_center() -> None:
     np.testing.assert_allclose(a, b, atol=1e-5)
     assert duration(a) == duration(b)
     assert np.mean(a * a) == pytest.approx(1.0)
+
+
+def test_late_v1_negative() -> None:
+    """让 V1 只在最后三十毫秒转负，旧窗应漏掉这一段而能量对齐窗能看到。"""
+    from percuss.signal.prepare import prepare, qrs_area
+
+    ecg = np.zeros((12, 260))
+    ecg[6, 115:170] = 0.1
+    ecg[6, 170:200] = -1
+    assert ecg[6, 30:170].sum() > 0
+    assert qrs_area(prepare(ecg).signal)[2] < 0
