@@ -7,9 +7,10 @@ import numpy as np
 import pytest
 from sklearn.metrics import roc_auc_score
 
+from percuss.anatomy.sites import PATCH_LEFT
 from percuss.infer.calibrate import Calibration
 from percuss.metrics.bootstrap import Sample
-from percuss.study import exam
+from percuss.study import exam, scoring
 from percuss.study import files as artifacts
 from percuss.study import history as attempts
 from percuss.study.records import DIAGNOSIS, WAVES, labels
@@ -344,3 +345,45 @@ def test_refreeze_pins_inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     assert latest["replaces_sha256"] == first
     assert latest["commit"] == "b" * 40 and latest["fit_commit"] == "a" * 40
     artifacts.read_only(demo / "locked/study/frozen-001.json", first)
+
+
+def test_primary_and_sensitivity_cohorts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """交错安排缺失心跳的人，按预定名单独立计算两种评分的平均损失。"""
+    rng = np.random.default_rng(42)
+
+    def cohort(start: int, sites: list[int]) -> dict[str, np.ndarray]:
+        """构造左右都有、外壁与间隔都有的评分输入。"""
+        n = len(sites)
+        return {
+            "ids": np.arange(start, start + n),
+            "x": rng.normal(size=(n, 16, 40)),
+            "left": np.array(sites) < 6,
+            "site": np.array(sites),
+            "has_pvc": np.ones(n, bool),
+            "has_sinus": np.ones(n, bool),
+            "seeds": rng.dirichlet(np.ones(48), (n, 5)),
+        }
+
+    train = cohort(0, [0, 1, 6, 7] * 3)
+    test = cohort(100, [6, 0, 1, 7, 0, 6, 1, 7])
+    test["has_pvc"][[1, 5]] = False
+    test["has_sinus"][[1, 3]] = False
+    test["x"][[1, 5], :8] = 0
+    test["x"][[1, 3], 8:] = 0
+    test["seeds"][[1, 5]] = 0
+    for k in scoring.TRAINING:
+        test[k] = test["seeds"]
+    # 学习曲线需要重复拟合数千次，和两份名单的评分无关。
+    monkeypatch.setattr(scoring, "learning", lambda *_: {})
+    report, individual = scoring.score(train, test, Calibration(0, 1, 1, np.ones(13)))
+    complete = [0, 2, 4, 6, 7]
+    np.testing.assert_array_equal(np.flatnonzero(individual["complete"]), complete)
+    left = test["seeds"].mean(axis=1)[:, PATCH_LEFT].sum(axis=1)
+    left[[1, 5]] = 0.5  # 缺早搏时采用拟合组左侧比例。
+    loss = -np.log(np.where(test["left"], left, 1 - left))
+    for key, people in (("primary", complete), ("sensitivity", list(range(8)))):
+        result = report[key]
+        assert result["n"] == len(people)
+        assert result["methods"]["main"]["loss"]["estimate"] == pytest.approx(
+            loss[people].mean()
+        )

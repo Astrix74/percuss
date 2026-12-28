@@ -7,12 +7,13 @@ import numpy as np
 import pytest
 
 from percuss.anatomy.torso import Torso
-from percuss.audit import controls
+from percuss.audit import controls, scoring
 from percuss.audit import worlds as w
 from percuss.audit.exam import closest
 from percuss.infer.folds import Fold
 from percuss.metrics.bootstrap import Sample, weights
 from percuss.metrics.classification import side_metrics
+from percuss.run import save
 from percuss.signal.prepare import unit
 from percuss.simulate.patient import Pose
 
@@ -71,3 +72,32 @@ def test_nearest_and_wrong_side() -> None:
     assert side["wrong_right"][0] == 1.0
     assert side["size"][0] == 1.25
     assert side["cover"][0] == 0.25
+
+
+def test_possible_cause_thresholds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """只让一项低于门槛，核对方向、长度和前窦概率缺一不可。"""
+    # 真人与原条件相差 20。边界向量长度为 10，与真人方向的余弦为 0.7。
+    cases = {
+        "base": (0.0, 0.0, 0.0),
+        "pilot": (20.0, 0.0, 0.1),
+        "boundary": (7.0, np.sqrt(51), 0.1),
+        "direction": (6.0, 8.0, 0.1),
+        "length": (9.0, 0.0, 0.1),
+        "probability": (12.0, 0.0, 0.0),
+    }
+    monkeypatch.setattr(scoring, "WORLDS", tuple(k for k in cases if k != "pilot"))
+    for name, (a, b, change) in cases.items():
+        # 保留点估计和一次相同的重抽，前窦增加的概率从另一部位扣除。
+        areas = [a, b, 0, 0, 0, 0, 0, 0]
+        probs = np.zeros(15)
+        other = 0.05 if name == "probability" else 0.0
+        probs[6:9] = [0.4 + change, 0.6 - change - other, other]
+        save(
+            tmp_path / name / "statistics.npz",
+            **{f"area_{i}": np.full(2, v, dtype=float) for i, v in enumerate(areas)},
+            **{f"prob_{i}": np.full(2, v) for i, v in enumerate(probs)},
+        )
+    results = scoring.summarize(tmp_path)
+    assert {k for k, v in results.items() if v["possible"]} == {"boundary"}

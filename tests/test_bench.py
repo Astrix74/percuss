@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -13,11 +14,11 @@ from percuss.bench import exam, runner, scoring, validate
 from percuss.bench.models import Neighbors, Transformer, resnet
 from percuss.cli import app
 from percuss.data.pilot import Pilot
-from percuss.infer.folds import Fold, split_cases
+from percuss.infer.folds import Fold, exam_inputs, split_cases
 from percuss.infer.network import network
 from percuss.metrics.classification import side
 from percuss.run import save
-from percuss.simulate.library import assignments
+from percuss.simulate.library import Library, assignments
 
 
 @pytest.mark.parametrize(
@@ -191,3 +192,59 @@ def test_model_guide_cli_and_resume(
     save(audit_root(tmp_path) / "entry9/fold-2.npz", x2=changed)
     broken = cli.invoke(app, cmd)
     assert broken.exit_code == 1 and "第 2 折 entry9" in broken.output
+
+
+def test_locator_receives_only_waves_and_training_labels(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """记录模型实际收到的所有参数，逐项核对训练输入和两类考试波形。"""
+    part = Fold(2, tmp_path, np.array([1]), np.array([0]), np.zeros((48, 3)))
+    rng = np.random.default_rng(4)
+    pvc = rng.normal(size=(2, 40, 8, 40))
+    sinus = rng.normal(size=(2, 8, 40))
+    labels = np.arange(80).reshape(2, 40) % 48
+    bank = Library(
+        pvc, sinus, np.zeros((2, 40, 3)), labels, np.array(["a", "b"]), np.arange(2)
+    )
+    save(
+        part.folder / "atlas.npz",
+        train=part.training,
+        centers=part.centers,
+        labels=labels,
+    )
+    save(
+        audit_root(tmp_path) / "base/0.npz",
+        ectopic=pvc[0],
+        sinus=sinus[0],
+        site=labels[0],
+    )
+    pilot = Pilot(
+        np.arange(100, 180),
+        np.empty(0),
+        np.ones(80, bool),
+        np.arange(80) % 11,
+        rng.normal(size=(80, 8, 40)),
+        rng.normal(size=(80, 8, 40)),
+        np.ones(80, bool),
+    )
+    monkeypatch.setattr(exam, "EXAMS", ("base", "pilot"))
+    monkeypatch.setattr(exam, "pilot_data", lambda *_: pilot)
+    monkeypatch.setattr(exam, "current_library", lambda _: (tmp_path, {}))
+    monkeypatch.setattr(exam, "load_library", lambda _: bank)
+    model = Mock()
+    model.name = "record"
+    model.predict.side_effect = [np.full((n, 48), 1 / 48) for n in (40, 80)]
+    exam.examine(tmp_path, tmp_path, part, model)
+
+    model.fit.assert_called_once()
+    train, patch, fold = model.fit.call_args.args
+    assert not model.fit.call_args.kwargs and fold == 2
+    np.testing.assert_array_equal(train, bank.inputs(True)[40:])
+    np.testing.assert_array_equal(patch, labels[1])
+    expected = [
+        exam_inputs(bank.inputs(True)[:40], 2, True),
+        np.concatenate((pilot.ectopic, pilot.sinus), axis=1),
+    ]
+    for call, wave in zip(model.predict.call_args_list, expected, strict=True):
+        assert len(call.args) == 1 and not call.kwargs
+        np.testing.assert_array_equal(call.args[0], wave)
