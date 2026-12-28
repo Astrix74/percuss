@@ -6,7 +6,10 @@
 
 ## 输入和输出
 
-待代码分层合并后补写
+- `percuss.signal.beats.read_csv` 按列名读取试验组记录，返回 `[12, t]` 数组，t 为采样点数。`percuss.signal.beats.split` 默认采样率为 2000 Hz，返回一组 `Cluster`。每组保留 `[12, 460]` 中位波形，每点间隔 1 ms。
+- `percuss.signal.beats.choose` 依次返回早搏组和正常心跳组，未检出的位置为 `None`。`percuss.signal.beats.Cluster.beat` 按选定的类型和时间窗调用共用处理。
+- `percuss.signal.prepare.prepare` 接收每毫秒一点的十二导联波形，可指定类型和窗口，返回 `percuss.signal.prepare.Beat`。其中 `kind` 为 `ectopic` 或 `sinus`，`signal` 为 `[8, 40]` 的 `float32` 数组，每点间隔 5 ms，幅度无量纲。
+- `percuss.signal.prepare.qrs_area` 将每路 40 点缩成一个净面积值。`percuss.signal.prepare.duration` 接收单拍 `[8, 40]`，返回整数毫秒。
 
 ## 必须满足的规则
 

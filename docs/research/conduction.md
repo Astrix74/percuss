@@ -23,7 +23,7 @@
 
 心肌纵向速度和横纵速度比曾按试验组调整，后来才核对[综述中的测量范围](../specs/physics.md)。单根浦肯野纤维束可达 2–4 m/s，铺满内膜的快速层还代表部分普通心肌。〔文献〕[Camps 等](https://arxiv.org/abs/2010.15214)按 Durrer 的离体测量采用 1.0–2.0 m/s。[后续模型](https://arxiv.org/abs/2306.13740)在密集区用 1.0–1.9 m/s，稀疏区用 0.7–1.5 m/s。
 
-早期用有解析解的均匀心肌块检验传播。在距起点 10 mm 之外，平均偏慢 1.7%，最大偏差 18%。旧设计列出的抽查工具是 MIT 许可的 [TorchCor](https://github.com/sagebei/torchcor)。
+早期用有解析解的均匀心肌块检验传播。在距起点 10 mm 之外，平均偏慢 1.7%，最大偏差 18%。可用于抽查的工具有 MIT 许可的 [TorchCor](https://github.com/sagebei/torchcor)。
 
 ## 去掉上限的最后一次试验
 

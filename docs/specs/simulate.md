@@ -6,7 +6,9 @@
 
 ## 输入和输出
 
-待代码分层合并后补写
+- `percuss.simulate.patient.patient` 接收心脏、躯干、导联场网格、对齐矩阵和可选的随机数生成器，返回 `Patient`。其中 `weights` 为九个电极对 n 个粗节点的权重 `[9, n]`。不传随机数生成器时使用固定姿势、传导参数和原电极。
+- `percuss.simulate.batch.simulate` 接收病人、随机数生成器和 k 个起点编号，返回字典。`ectopic` 为 `[k, 8, 40]`，`sinus` 为 `[8, 40]`，幅度已归一化，间隔 5 ms。另存起点编号、部位、相对坐标 `[k, 3]` 和个体参数。坐标单位为 mm。
+- `percuss.simulate.library.build(data, runs, size, jobs, single)` 写案例块和清单。`percuss.simulate.library.load_library(root)` 读回按病人排列的 `Library`。对 p 位病人，`percuss.simulate.library.Library.inputs` 逐人配对并展开为 `[40p, 16, 40]`，不使用正常心跳时后八路填零。
 
 ## 必须满足的规则
 

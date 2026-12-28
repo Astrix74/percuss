@@ -23,9 +23,9 @@ MODULES = [p for p in DOCUMENTS if p.parent == SPECS and p.name != "README.md"]
 
 
 def test_document_lengths() -> None:
-    """不改写已登记的研究规则，原设计稿在分层合并后删除。"""
+    """保留已登记的长协议，其余文档按各自的行数上限检查。"""
     for path in DOCUMENTS:
-        if path in RECORDS or path == ROOT / "docs/design.md":
+        if path == ROOT / "study/protocol.md":
             continue
         limit = 120 if path == ROOT / "README.md" else 250
         count = len(path.read_text(encoding="utf-8").splitlines())
@@ -71,5 +71,63 @@ def test_spec_test_names() -> None:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
     }
     for path in MODULES:
-        references = set(re.findall(r"\btest_\w+\b", path.read_text(encoding="utf-8")))
+        references = set(
+            re.findall(r"(?<!\.)\btest_\w+\b", path.read_text(encoding="utf-8"))
+        )
         assert references <= names, f"{path} 引用了不存在的测试：{references - names}"
+
+
+def definitions(body: list[ast.stmt], prefix: str) -> set[str]:
+    """收集模块及类直接定义的名字，不执行源码。"""
+    names = set[str]()
+    for node in body:
+        if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            name = f"{prefix}.{node.name}"
+            names.add(name)
+            if isinstance(node, ast.ClassDef):
+                names.update(definitions(node.body, name))
+        elif isinstance(node, ast.Assign):
+            names.update(
+                f"{prefix}.{t.id}" for t in node.targets if isinstance(t, ast.Name)
+            )
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            names.add(f"{prefix}.{node.target.id}")
+    return names
+
+
+def test_documented_names() -> None:
+    """核对文中的包、模块、类、方法和函数全名。"""
+    source = ROOT / "src"
+    names = set[str]()
+    for path in (source / "percuss").rglob("*.py"):
+        parts = path.relative_to(source).with_suffix("").parts
+        module = ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+        names.add(module)
+        names.update(
+            definitions(ast.parse(path.read_text(encoding="utf-8")).body, module)
+        )
+    for doc in DOCUMENTS:
+        body = doc.read_text(encoding="utf-8")
+        refs = set(re.findall(r"\bpercuss(?:\.[a-zA-Z_]\w*)+", body, re.ASCII))
+        assert refs <= names, f"{doc} 引用了不存在的名字：{refs - names}"
+
+
+def test_documented_paths() -> None:
+    """源码路径相对仓库或包根，独立复算脚本相对研究记录目录。"""
+    package = ROOT / "src/percuss"
+    for doc in DOCUMENTS:
+        body = doc.read_text(encoding="utf-8")
+        paths = set(re.findall(r"\b[\w./-]+\.py\b", body, re.ASCII))
+        paths.update(re.findall(r"`((?:src|checks|tests)/[\w./-]*)`", body))
+        if doc == ROOT / "docs/architecture.md":
+            paths.update(set(re.findall(r"`(\w+/)`", body)) - {"runs/"})
+        if doc == ROOT / "docs/guides/add-a-model.md":
+            paths.discard("my_locator.py")  # 由读者按示例创建，另有命令测试。
+        for ref in paths:
+            roots = [ROOT, package]
+            if doc.parent == ROOT / "study":
+                roots.extend([doc.parent, doc.parent / "recheck"])
+            assert any(
+                (root / ref).is_dir() if ref.endswith("/") else (root / ref).is_file()
+                for root in roots
+            ), f"{doc} 引用了不存在的路径：{ref}"

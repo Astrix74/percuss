@@ -4,6 +4,8 @@
 
 ## 工程约定
 
+- 文档、代码注释、网页报告和终端输出都用简洁、完整、清晰的句子。删去不提供信息的修饰。
+- 排查问题时从第一性原理出发。根据预期行为和实际结果，列出可能的底层原因。设计能区分这些原因的检查，先用结果确定原因，再从源头修正并加回归测试。不要用特判掩盖错误。
 - 用 Python 3.12 或更高版本，uv 管理环境，hatchling 构建。依赖以 `pyproject.toml` 为准，随依赖变化提交 `uv.lock`。
 - 文件、类和函数开头用一两句中文说明用途。公开函数写类型标注，物理公式注明出处。Pyright 用 standard 模式。
 - 遵守[模块依赖方向](docs/architecture.md)。同一条规则只在负责的模块完整说明，重要决定另记背景、决定、理由和代价。实验过程与结果放在 [research](docs/research/README.md)。
@@ -16,7 +18,7 @@
 在仓库根目录执行。文档改动先跑第一组。实现改动再跑相关单元测试，提交前检查直接调用方。
 
 ```sh
-uv sync --locked
+uv sync --locked --python 3.12
 uv run pytest tests/test_docs.py
 uv run ruff check .
 uv run ruff format --check .

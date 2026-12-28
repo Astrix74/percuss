@@ -6,7 +6,10 @@
 
 ## 输入和输出
 
-待代码分层合并后补写
+- `percuss.audit.runner.audit` 接收数据目录、运行目录、进程数和耗时字典，读取正式五折模型，按世界保存预测、统计量和比较表。
+- `percuss.audit.exam.test_inputs` 按世界和折号提供 `[n, 16, 40]` 的波形，幅度已归一化，间隔 5 ms。每折模拟有 100 人各 40 拍，试验组有 80 拍。每种训练都为每拍给出 48 个概率。
+- `percuss.audit.signals.observations` 汇总各折，返回 `percuss.audit.temperature.Observations`。每行对应一拍，含 11 个细分部位的条件概率、六个报警信号、部位、折号、实际左右和预测左侧概率。
+- `percuss.audit.alarm.alarm` 与错误分析入口使用相同的参数。它保存报警和调温的统计表、区间及调温系数。
 
 ## 必须满足的规则
 

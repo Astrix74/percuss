@@ -6,7 +6,10 @@
 
 ## 输入和输出
 
-待代码分层合并后补写
+- `percuss.infer.training.run_training` 接收数据与运行目录、进程数、耗时字典和小规模开关，返回训练目录。`percuss.infer.folds.split_cases` 按每人的心脏名、躯干编号和折号返回训练与考试下标。
+- `percuss.infer.network.network` 创建分类器。`percuss.infer.network.probabilities` 接收网络和 `[n, 16, 40]` 数组，返回 `[n, 48]` 概率。n 为心跳对数，输入间隔 5 ms，幅度已归一化。`percuss.infer.folds.predict` 从单个权重文件完成同样的预测。
+- `percuss.infer.calibrate.fit` 接收分块概率和长度均为 n 的左右、部位标签，返回校准参数。`percuss.infer.calibrate.Calibration.apply` 调整每行概率，形状不变。
+- `percuss.infer.locate.locate(directory, pvc, sinus)` 接收模型目录、[早搏及可选正常心跳](signal.md)，返回 `percuss.infer.locate.Answer`。其中有 48 个分块概率、左侧概率、八成范围内的部位名、不下结论的原因和五个候选。每个候选包含分块编号、相关系数和 `[8, 40]` 模拟波形。
 
 ## 必须满足的规则
 

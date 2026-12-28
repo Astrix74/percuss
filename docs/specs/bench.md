@@ -6,14 +6,15 @@
 
 ## 输入和输出
 
-待代码分层合并后补写
+- `percuss.bench.Locator.fit` 接收本折训练波形 `[n, 16, 40]`、分块编号 `[n]` 和折号。每路 40 点，间隔 5 ms，幅度已归一化。`percuss.bench.Locator.predict` 接收同样格式的波形，按行返回 `[n, 48]` 概率。[接入示例](../guides/add-a-model.md)给出了可运行的实现。
+- `percuss.bench.validate` 按样本数检查概率，合格时返回数组。`percuss.bench.runner.run` 接收数据和运行目录、可选模型名、进程数和耗时字典，生成逐折概率、各模型的 `card.json` 和汇总表。`percuss.bench.final.run_exam` 只负责冻结的六模型补充评分。
 
 ## 必须满足的规则
 
 | 编号 | 规则 | 验证 |
 |---|---|---|
-| BEN-01 | 外接模型每折独立运行，完整断点不重复评分，缺失的命名预测可由本折零改动恢复。 | `test_readme_cli_and_resume` |
-| BEN-02 | cnn 在任一世界的分块概率与原始存档有一位不一致就停止，续跑也要核对。 | `test_readme_cli_and_resume` |
+| BEN-01 | 外接模型每折独立运行，完整断点不重复评分，缺失的命名预测可由本折零改动恢复。 | `test_model_guide_cli_and_resume` |
+| BEN-02 | cnn 在任一世界的分块概率与原始存档有一位不一致就停止，续跑也要核对。 | `test_model_guide_cli_and_resume` |
 | BEN-03 | 概率形状错误、有非有限值、负值或行和偏离 1 超过 0.000001 时拒绝结果。 | `test_reject` |
 | BEN-04 | 选择训练轮次必须排除全部五折考试病人，内层训练和验证不得共享心脏或躯干。 | `test_split` |
 | BEN-05 | 近邻模型只按早搏选最相似的 64 拍，按分块计数后每块加 1/48 再归一。 | `test_neighbors` |

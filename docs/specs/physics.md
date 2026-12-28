@@ -6,7 +6,11 @@
 
 ## 输入和输出
 
-待代码分层合并后补写
+设心脏有 n 个粗节点、m 个细节点，坐标单位为 mm。
+
+- `percuss.physics.activation.Activation` 接收心脏和组织参数。`percuss.physics.activation.Activation.pace` 将 k 个起点编号变成 `[k, n]` 的到达时间。`percuss.physics.activation.Activation.branches` 给出 `[5, n]` 的分支时间。`percuss.physics.activation.earliest` 合并所选分支，得到 `[n]` 的激动时间，单位均为 ms。
+- `percuss.physics.leadfield.Grid.potential` 接收电极 `[9, 3]` 和已摆放的细节点 `[m, 3]`，返回电位响应 `[9, m]`。`percuss.physics.volume.volume_field` 用躯干和细节点独立计算同形状的结果。
+- `percuss.physics.ecg.ecg` 接收[模拟模块](simulate.md)合成的权重 `[9, n]`、单拍激动时间 `[n]` 和平台回落比例，输出 `[12, t]` 的十二导联波形，每点间隔 1 ms，至少 260 点。后续仅使用相对振幅。
 
 ## 必须满足的规则
 
