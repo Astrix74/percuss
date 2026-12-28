@@ -45,6 +45,9 @@ def test_offline_pair(tmp_path: Path) -> None:
     assert json.loads(embedded(page, "report")) == json.loads(
         out.with_suffix(".json").read_text()
     )
+    warning = "左侧概率按左侧约占两成的病人校准，左侧更常见的人群可能不准。"
+    assert warning in result.stderr
+    assert warning in json.loads(embedded(page, "report"))["record"]["warnings"]
     assert path.name not in page
     assert "default-src 'none'" in page and "connect-src 'none'" in page
     assert "unsafe-inline" not in page

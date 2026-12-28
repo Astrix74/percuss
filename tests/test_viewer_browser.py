@@ -2,12 +2,11 @@
 
 import json
 import os
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Literal
 
 import pytest
-from playwright.sync_api import Browser, Page, expect, sync_playwright
+from playwright.sync_api import Page, expect
 from typer.testing import CliRunner
 
 from percuss.cli import app
@@ -18,50 +17,12 @@ EXAMPLE = Path("src/percuss/viewer/simulated-outflow.csv").resolve()
 
 
 @pytest.fixture(scope="module")
-def browser() -> Iterator[Browser]:
-    """在无外网的页面使用软件 WebGL，不需要工作站配备显卡。"""
-    with sync_playwright() as engine:
-        instance = engine.chromium.launch(
-            channel=os.getenv("PERCUSS_BROWSER"),
-            args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
-        )
-        yield instance
-        instance.close()
-
-
-@pytest.fixture(scope="module")
 def example(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """调用命令生成网页和 JSON，文件名含引号，检查文件路径不参与代码生成。"""
     target = tmp_path_factory.mktemp("reports") / '报告 "<模拟>&.html'
     result = CliRunner().invoke(app, ["locate", str(EXAMPLE), "--out", str(target)])
     assert result.exit_code == 0
     return target
-
-
-@pytest.fixture
-def page(browser: Browser) -> Iterator[Page]:
-    """每份报告只允许加载本地文档，网络尝试、脚本异常和控制台错误都使测试失败。"""
-    current = browser.new_page(offline=True, viewport={"width": 1280, "height": 844})
-    errors = []
-    current.on("pageerror", lambda error: errors.append(str(error)))
-    current.on(
-        "console",
-        lambda message: (
-            errors.append(message.text) if message.type == "error" else None
-        ),
-    )
-    current.on(
-        "request",
-        lambda request: (
-            errors.append(request.url)
-            if request.resource_type != "document"
-            or not request.url.startswith("file:")
-            else None
-        ),
-    )
-    yield current
-    current.close()
-    assert not errors
 
 
 def drawing(page: Page, selector: str) -> str:
@@ -94,6 +55,8 @@ def test_report_layout(
         < body.index("候选部位")
         < body.index("激动过程")
     )
+    warning = "左侧概率按左侧约占两成的病人校准，左侧更常见的人群可能不准。"
+    assert warning in page.locator("footer").inner_text() and body.count(warning) == 1
     for value in (
         "不能用于诊断",
         "234 人中的 215 人",

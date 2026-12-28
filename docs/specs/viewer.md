@@ -22,7 +22,7 @@
 | VIE-09 | 随包模型就是终考评分的五组权重和校准参数，SHA-256 与[冻结记录](../../study/frozen.json)一致，不一致时拒绝运行。 | `test_frozen_package` |
 | VIE-10 | 试验组记录导出为 CSV 后，经 `percuss locate` 得到的选拍、分块概率和左侧概率与原流程一致，概率相差不超过 1e-6。 | `test_pilot_csv` |
 | VIE-11 | 以原流程检出两类心跳的 80 人为分母。将原始记录用多相滤波降到 500 Hz，须仍检出两类心跳，早搏和正常心跳各自处理后的八导联拼接波形与原来的 Pearson 相关系数均至少为 0.8，左侧概率变化不超过 0.05。三项都满足者须至少 95%（76 人）。未达到时，把允许的最低采样率提高到达标为止。另报候选名单变化人数，不设门槛。 | `test_pilot_500_hz` |
-| VIE-12 | 报告先给左右判断和 V2 规则的结果，再给候选部位，并写明终考中相应把握下的正确人数、名单覆盖率、平均候选个数和适用范围。 | `test_exam_candidates`、`test_v2_control`、`test_report_layout`、`test_report_variants`、`test_confidence` |
+| VIE-12 | 报告先给左右判断和 V2 规则的结果，再给候选部位，并写明终考中相应把握下的正确人数、名单覆盖率、平均候选个数和适用范围。终端、JSON 提示和网页适用范围都说明左侧概率按左侧约占两成的病人校准，左侧更常见的人群可能不准。 | `test_exam_candidates`、`test_v2_control`、`test_report_layout`、`test_report_variants`、`test_confidence`、`test_offline_pair` |
 | VIE-13 | 随包示例使用模拟心电图，在文件和报告里都标明是模拟数据。 | `test_simulated_record`、`test_report_layout` |
 
 ## 关键参数和来源

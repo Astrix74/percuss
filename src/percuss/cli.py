@@ -14,6 +14,24 @@ app = typer.Typer(no_args_is_help=True, help="从心肌激动模拟心电图，�
 
 
 @app.command()
+def explore(
+    out: Annotated[Path, typer.Option(help="指定互动页面的保存路径。")] = Path(
+        "explore.html"
+    ),
+) -> None:
+    """保存离线互动页面，点选模拟起点并查看心电图与模型判断。"""
+    if out.is_dir():
+        typer.echo("保存路径是目录，请用 --out 指定文件。", err=True)
+        raise typer.Exit(2)
+    try:
+        out.write_bytes((Path(__file__).parent / "viewer/explore.html").read_bytes())
+    except OSError:
+        typer.echo("无法写入互动页面，请检查输出目录和权限。", err=True)
+        raise typer.Exit(1) from None
+    typer.echo("已写入离线互动页面。仅供研究和教学，不能用于诊断。")
+
+
+@app.command()
 def locate(
     record: Annotated[Path, typer.Argument(help="提供十二导联 CSV 文件。")],
     fs: Annotated[
@@ -30,7 +48,7 @@ def locate(
     ] = Path("report.html"),
 ) -> None:
     """从十二导联记录中选择早搏并生成单人报告，仅供研究和教学。"""
-    from percuss.viewer import NoEctopic, html, report
+    from percuss.viewer import CALIBRATION_WARNING, NoEctopic, html, report
     from percuss.viewer.record import read
 
     def integer(value: str | None, option: str) -> int | None:
@@ -69,6 +87,7 @@ def locate(
     except OSError:
         typer.echo("无法写入报告，请检查输出目录和权限。", err=True)
         raise typer.Exit(1) from None
+    typer.echo(CALIBRATION_WARNING, err=True)
     typer.echo("已写入离线网页和同名 JSON。仅供研究和教学，不能用于诊断。")
 
 

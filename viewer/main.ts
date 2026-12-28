@@ -1,4 +1,5 @@
 // 把单人推断结果与离线参考数据连接到页面。用户输入只通过文本节点显示。
+import { byId, names, percent, player, text } from "./shared";
 import { chart } from "./ecg";
 import { heart, type Reference } from "./heart";
 
@@ -33,43 +34,6 @@ interface Site {
   candidate: boolean;
 }
 
-const names: Record<string, string> = {
-  LCC: "左冠窦",
-  RCC: "右冠窦",
-  "LCC-RCC": "左右冠窦交界",
-  NCC: "无冠窦",
-  AMC: "主动脉瓣与二尖瓣连接处",
-  Summit: "左室顶部",
-  AC: "肺动脉瓣前窦",
-  LC: "肺动脉瓣左窦",
-  RC: "肺动脉瓣右窦",
-  AnteriorSeptal: "右室流出道前间隔",
-  PosteriorSeptal: "右室流出道后间隔",
-  FreeWall: "右室流出道游离壁",
-  RVOTOther: "右室流出道其他",
-  LV: "左室其余位置",
-  RV: "右室其余位置",
-};
-
-// 模板中每个交互区域只有一个固定入口。
-function byId<T extends HTMLElement = HTMLElement>(id: string): T {
-  return document.getElementById(id) as T;
-}
-
-// 生成仅含文本的标签，禁止把报告字段解释为 HTML。
-function text<K extends keyof HTMLElementTagNameMap>(tag: K, value: string) {
-  const item = document.createElement(tag);
-  item.textContent = value;
-  return item;
-}
-
-// 避免把极小或极大的概率写成绝对不可能或一定发生。
-function percent(p: number) {
-  if (p > 0 && p < 0.001) return "<0.1%";
-  if (p < 1 && p > 0.999) return ">99.9%";
-  return (100 * p).toFixed(1) + "%";
-}
-
 const report: Report = JSON.parse(byId("report").textContent!);
 const reference: Reference = JSON.parse(byId("reference").textContent!);
 const { record, leads } = report;
@@ -80,7 +44,11 @@ function summary() {
   byId("metadata").textContent = `${record.fs} Hz　·　${seconds} 秒　·　十二导联`;
   byId("simulated").hidden = !record.simulated;
   for (const warning of record.warnings) {
-    if (warning !== "这是模拟数据。" && warning !== "仅供研究和教学，不能用于诊断。") {
+    if (
+      warning !== byId("calibration").textContent &&
+      warning !== "这是模拟数据。" &&
+      warning !== "仅供研究和教学，不能用于诊断。"
+    ) {
       byId("warnings").append(text("p", warning));
     }
   }
@@ -100,10 +68,12 @@ function summary() {
     byId("accuracy").hidden = true;
   } else {
     if (disagree) message.append(text("span", "模型与 V2 规则的方向不一致。"));
-    const group = Math.max(report.left, 1 - report.left) >= 0.8
-      ? "不低于八成，终考里这样的有 177 人，判对 173 人。"
-      : "不到八成，终考里这样的有 57 人，判对 42 人。";
-    byId("confidence").textContent = `这次模型对左右判断的把握${group}概率接近 0 或 100% 也不代表确定。`;
+    const group =
+      Math.max(report.left, 1 - report.left) >= 0.8
+        ? "不低于八成，终考里这样的有 177 人，判对 173 人。"
+        : "不到八成，终考里这样的有 57 人，判对 42 人。";
+    byId("confidence").textContent =
+      `这次模型对左右判断的把握${group}概率接近 0 或 100% 也不代表确定。`;
   }
   for (const [id, p] of [
     ["model", report.left],
@@ -125,7 +95,9 @@ function beats() {
   chart(byId("pvc-chart"), leads.names, leads.ms, [leads.pvc], "室性早搏八导联");
   if (leads.sinus) {
     byId("sinus-number").textContent = `第 ${record.sinus} 组`;
-    chart(byId("sinus-chart"), leads.names, leads.ms, [leads.sinus], "正常心跳八导联", true);
+    chart(byId("sinus-chart"), leads.names, leads.ms, [leads.sinus], "正常心跳八导联", {
+      secondary: true,
+    });
   } else {
     byId("sinus-chart").textContent = "未找到正常心跳，模型只使用了早搏波形。";
   }
@@ -181,56 +153,19 @@ function locations() {
   const map = heart(byId("map"), reference, "按部位整体概率着色的参考心脏");
   const spread = heart(byId("spread"), reference, "心肌激动范围");
   const selector = byId<HTMLSelectElement>("origin");
-  const slider = byId<HTMLInputElement>("time");
-  const play = byId<HTMLButtonElement>("play");
   const buttons = new Map<string, HTMLButtonElement>();
   const probabilities = reference.cases.map(
     (sim) => report.sites.find((s) => s.name === sim.name)!.probability,
   );
   let current = reference.cases[0];
   let cursor: (time: number) => void;
-  let frame: number | null = null;
-
-  // 只在单击播放后逐帧前进，暂停或切换部位时取消上一帧。
-  function pause() {
-    if (frame !== null) cancelAnimationFrame(frame);
-    frame = null;
-    play.textContent = "播放";
-  }
-  // 滑块、时钟、心电图和心脏在同一帧使用相同的毫秒数。
-  function seek(ms: number) {
-    slider.value = String(ms);
-    byId("clock").textContent = ms + " ms";
+  const reset = player((ms) => {
     cursor(ms);
     spread?.frame(current, ms);
-  }
-  slider.oninput = () => {
-    pause();
-    seek(slider.valueAsNumber);
-  };
-  play.onclick = () => {
-    if (frame !== null) {
-      pause();
-      return;
-    }
-    const end = Number(slider.max);
-    if (slider.valueAsNumber === end) seek(0);
-    const start = performance.now(),
-      offset = slider.valueAsNumber;
-    play.textContent = "暂停";
-    // 慢放二十倍，给读者时间观察传播过程。
-    function advance(now: number) {
-      const time = Math.min(end, offset + Math.max(0, Math.floor((now - start) / 20)));
-      seek(time);
-      if (time === end) pause();
-      else frame = requestAnimationFrame(advance);
-    }
-    frame = requestAnimationFrame(advance);
-  };
+  });
 
   // 选中部位后从起搏时刻重新开始，保持暂停。
   function select(name: string) {
-    pause();
     current = reference.cases.find((c) => c.name === name)!;
     selector.value = name;
     buttons.forEach((button, key) => button.setAttribute("aria-pressed", String(key === name)));
@@ -241,7 +176,7 @@ function locations() {
       text("strong", names[name] + " " + name),
       text("span", `${site.side}侧 · ${within} · 整体概率 ${percent(site.probability)}`),
     );
-    map?.select(current, probabilities);
+    map?.select(current, probabilities, reference.cases.indexOf(current));
     const times = current.wave[0].map((_, i) => i);
     cursor = chart(
       byId("timeline"),
@@ -250,8 +185,7 @@ function locations() {
       [current.wave],
       names[name] + "的模拟八导联",
     );
-    slider.max = String(times.length - 1);
-    seek(0);
+    reset(times.length - 1);
   }
   selector.onchange = () => select(selector.value);
   const included = report.sites

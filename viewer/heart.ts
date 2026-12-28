@@ -8,13 +8,16 @@ import {
   Color,
   DirectionalLight,
   DoubleSide,
+  Group,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   OrthographicCamera,
+  Raycaster,
   Scene,
   SphereGeometry,
   TubeGeometry,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from "three";
@@ -24,22 +27,26 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 export interface Simulation {
   name: string;
   origin: number[];
-  times: number[];
+  times: ArrayLike<number>;
   wave: number[][];
 }
 
 // 网格顶点、部位标签和激动时间共用同一套下标。
-export interface Reference {
+export interface Surface {
   positions: number[][];
   triangles: number[];
   labels: number[];
   valves: { ring: number[][]; normal: number[] }[];
+}
+
+// 报告附带十五个固定的部位示例，互动页则从单独的数据表读取。
+export interface Reference extends Surface {
   leads: string[];
   cases: Simulation[];
 }
 
 // 沿拟合轮廓保留四个瓣膜环，前两个瓣膜再沿法线延伸短管。
-function landmarks(scene: Scene, valves: Reference["valves"]) {
+function landmarks(scene: Group, valves: Surface["valves"]) {
   valves.forEach(({ ring, normal }, index) => {
     const points = ring.map((p) => new Vector3().fromArray(p));
     const path = new CatmullRomCurve3(points, true);
@@ -130,8 +137,43 @@ function viewpoints(host: HTMLElement, canvas: HTMLCanvasElement, controls: Orbi
   return plot;
 }
 
+// 点击和触屏轻点都从可见心室表面选点。拖动、双指操作和移出后取消的手势不选点。
+function picking(
+  canvas: HTMLCanvasElement,
+  camera: OrthographicCamera,
+  wall: Mesh,
+  pick: (point: number[]) => void,
+) {
+  const ray = new Raycaster();
+  let start: PointerEvent | null = null;
+  canvas.addEventListener("pointerdown", (e) => {
+    start = e.isPrimary && e.button === 0 ? e : null;
+  });
+  canvas.addEventListener("pointercancel", () => (start = null));
+  canvas.addEventListener("pointermove", (e) => {
+    if (start && Math.hypot(start.clientX - e.clientX, start.clientY - e.clientY) > 5) start = null;
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    if (!start || e.pointerId !== start.pointerId) return;
+    start = null;
+    const rect = canvas.getBoundingClientRect();
+    const pointer = new Vector2(
+      (2 * (e.clientX - rect.left)) / rect.width - 1,
+      1 - (2 * (e.clientY - rect.top)) / rect.height,
+    );
+    ray.setFromCamera(pointer, camera);
+    const hit = ray.intersectObject(wall, false)[0];
+    if (hit) pick(wall.worldToLocal(hit.point).toArray());
+  });
+}
+
 // 创建可拖动的正交视图。没有 WebGL 时只替换画布，保留外部的文字和波形。
-export function heart(host: HTMLElement, reference: Reference, title: string) {
+export function heart(
+  host: HTMLElement,
+  reference: Surface,
+  title: string,
+  pick?: (point: number[]) => void,
+) {
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("webgl2", {
     antialias: true,
@@ -167,8 +209,10 @@ export function heart(host: HTMLElement, reference: Reference, title: string) {
     geometry,
     new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, roughness: 0.8 }),
   );
-  scene.add(wall);
-  landmarks(scene, reference.valves);
+  const body = new Group();
+  scene.add(body);
+  body.add(wall);
+  landmarks(body, reference.valves);
   const center = new Box3().setFromObject(scene).getCenter(new Vector3());
   camera.position.set(0, -250, 0);
   const controls = new OrbitControls(camera, canvas);
@@ -188,7 +232,12 @@ export function heart(host: HTMLElement, reference: Reference, title: string) {
     new MeshBasicMaterial({ color: 0x263441, depthTest: false }),
   );
   rim.renderOrder = 1;
-  scene.add(pin, rim);
+  body.add(pin, rim);
+  const fixed = pin.clone();
+  fixed.material = new MeshBasicMaterial({ color: 0x9272ff, depthTest: false });
+  fixed.visible = false;
+  body.add(fixed);
+  if (pick) picking(canvas, camera, wall, pick);
 
   // 只在视角、尺寸或数据变化时重绘。
   function render() {
@@ -199,7 +248,7 @@ export function heart(host: HTMLElement, reference: Reference, title: string) {
     const width = plot.clientWidth,
       height = plot.clientHeight;
     if (!width || !height) return;
-    const scale = 84 / Math.min(width, height);
+    const scale = (pick ? 96 : 84) / Math.min(width, height);
     camera.left = -width * scale;
     camera.right = width * scale;
     camera.bottom = -height * scale;
@@ -223,11 +272,36 @@ export function heart(host: HTMLElement, reference: Reference, title: string) {
     render();
   }
   return {
+    // 只变换心脏、瓣膜和两个标记，保持躯干方向和相机不变。
+    pose(m: number[], other?: number[]) {
+      body.matrixAutoUpdate = false;
+      body.matrix.set(
+        m[0],
+        m[1],
+        m[2],
+        m[3],
+        m[4],
+        m[5],
+        m[6],
+        m[7],
+        m[8],
+        m[9],
+        m[10],
+        m[11],
+        0,
+        0,
+        0,
+        1,
+      );
+      body.matrixWorldNeedsUpdate = true;
+      fixed.visible = !!other;
+      if (other) fixed.position.fromArray(other);
+    },
     // 按全部部位的概率着色，选中的部位用醒目的蓝绿色表示。
-    select(sim: Simulation, probabilities: number[]) {
+    select(sim: Simulation, probabilities: number[], selectedIndex: number) {
       const maximum = Math.max(...probabilities);
       const palette = probabilities.map((p, i) => {
-        const selected = reference.cases[i] === sim;
+        const selected = i === selectedIndex;
         return new Color(selected ? 0x92efe1 : 0xd4dfe4).lerp(
           new Color(selected ? 0x008471 : 0x155d69),
           Math.sqrt(p / maximum),

@@ -10,7 +10,7 @@
 - 文件、类和函数开头用一两句中文说明用途。公开函数写类型标注，物理公式注明出处。Pyright 用 standard 模式。
 - 遵守[模块依赖方向](docs/architecture.md)。同一条规则只在负责的模块完整说明，重要决定另记背景、决定、理由和代价。实验过程与结果放在 [research](docs/research/README.md)。
 - 随机抽样基于种子和病例编号，续跑要能复现一次跑完的结果。记录设置、环境、计算机型号和各步耗时。物理改动涉及波形时隔离新旧版本，不能混用案例库和权重。
-- 默认测试用合成数据，离线、CPU 运行，目标在 3 分钟内完成。真实网格与试验组另测。除[单人报告的随包模型和示例](docs/data.md)外，不提交模型和运行产物。不得提交病人记录、逐人标签、逐人预测或本机研究底稿。
+- 默认测试用合成数据，离线、CPU 运行，目标在 3 分钟内完成。真实网格与试验组另测。除[随包模型和示例](docs/data.md)、离线页面及其参考数据外，不提交模型和运行产物。不得提交病人记录、逐人标签、逐人预测或本机研究底稿。
 - [终考资料](study/README.md)按原样保留。不要重开评分，也不要用这批病人验证下一版。
 
 ## 运行检查
@@ -48,12 +48,14 @@ pnpm --dir viewer install --frozen-lockfile --ignore-scripts
 pnpm --dir viewer build
 pnpm --dir viewer check
 uv run playwright install chromium --only-shell
-uv run pytest -m browser tests/test_viewer_browser.py
+uv run pytest -m browser tests/test_viewer_browser.py tests/test_explore_browser.py
 ```
 
-提交前端源码和生成的 `src/percuss/viewer/report.html`。持续集成只运行检查，不覆盖已提交的模板。`check` 先检查类型，再将内存中的构建结果与已提交文件逐字节比较。浏览器测试只用模拟数据。可设置 `PERCUSS_BROWSER=chrome` 选用本机 Chrome，设置 `PERCUSS_SCREENSHOTS` 指定四张整页截图的保存目录。
+提交前端源码和生成的 `src/percuss/viewer/report.html`、`src/percuss/viewer/explore.html`。持续集成只运行检查，不覆盖已提交文件。`check` 先检查类型，再将两份内存构建结果与已提交文件逐字节比较。浏览器测试只用模拟数据。可设置 `PERCUSS_BROWSER=chrome` 选用本机 Chrome，用 `PERCUSS_SCREENSHOTS` 和 `PERCUSS_EXPLORE_SCREENSHOTS` 分别指定报告和互动页面的截图目录。
 
 只有参考心脏或模拟数据变动时才需要重新生成 `viewer/reference.json`。先准备本地平均心脏原始压缩包、心室缓存和平均躯干，再运行 `uv run python checks/reference.py`。重新构建模板后，用 `uv run pytest -m realdata tests/test_reference_realdata.py` 与重新计算的结果比较。
+
+生成互动数据还需要训练时的 `runs/library-layerspeed-v4/train-4500-paired/atlas.npz`。在仓库根目录运行 `uv run python -m checks.explore`，再构建两页。用 `uv run pytest -m realdata tests/test_explore_realdata.py` 重新计算并核对波形、激动时间和模型答案。
 
 ## 提交
 
