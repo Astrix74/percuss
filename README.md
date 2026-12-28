@@ -75,14 +75,20 @@ root="$PWD"
 uv run python study/check.py study
 ```
 
-演练自动生成假压缩包和假诊断表，验证两步打开、文件改动、错误重试和拒绝重开。独立复算只读 `runs/rehearsal/inputs/`，成绩和校准参数在 `runs/rehearsal/results/`。检查命令只核对演练记录。
+演练自动生成假压缩包和假诊断表，模拟缺正常心跳、缺数值和部位未知。脚本只在演练副本里提交三次针对假资料的处理，验证重新冻结、重取和沿用心跳、拒绝文件改动和评分后重开。独立复算只读 `runs/rehearsal/inputs/`，成绩和校准参数在 `runs/rehearsal/results/`。检查命令只核对演练记录。
 
 正式终考由负责人取得同意后执行。先在干净的源码仓库根目录运行 `uv run percuss study --freeze`。冻结记录写到 `study/frozen.json`。正式文件由负责人放在仓库外的 `~/.local/share/percuss-locked/`，原始文件只读、目录可写。
 
 1. `uv run percuss study --extract` 只校验并读取 `PVCVTRawECGData.zip`，核对去掉试验组后有 250 人，提取心跳。
 2. `uv run percuss study --score` 才校验并读取 `Diagnosis.xlsx`，先核对侧别和部位，再写下评分标记。此后即使程序中断也不能重开。逐人文件和校验值留在锁定目录下的 `study/`，仓库内的 `study/results.json` 只含汇总结果。
 
-三条命令的 `--data`、`--runs` 分别指定试验数据和训练产物，不改变正式锁定目录。只有取心跳或核对诊断表明确失败时，修好后才能在原命令加 `--retry-note "改动说明"` 重试。须公开说明原因、改动和重试次数，勿在说明里写病人信息。
+各命令的 `--data`、`--runs` 分别指定试验数据和训练产物，不改变正式锁定目录。核对失败时屏幕只显示类别和数量。编号和明细留在锁定组 `study/` 下当次尝试的 `failed.json`，同目录的 `frozen.json` 保存当时的冻结原件。
+
+评分标记写入前，按协议检查所有问题，公开说明原因、改动和重试次数。说明里不要写病人信息。
+
+- 修了程序，先提交改动，保留未跟踪的 `study/frozen.json`。运行 `uv run percuss study --refreeze --retry-note "改动说明"`。程序核对首次冻结的模型、校准文件和拟合组资料，归档旧记录，在新记录中写入旧记录的 SHA-256 和原因。
+- 在失败的 `--extract` 或 `--score` 命令后加 `--retry-note "改动说明"` 重试。重新冻结默认沿用已取的心跳，修正诊断表读取程序后直接重试评分即可。
+- 只有修改了取心跳的程序且已经成功取过心跳，才用 `uv run percuss study --reextract --retry-note "重取原因"`。旧心跳和提取凭据移到原尝试目录，新的 `extracted.json` 记录心跳变化人数。评分标记写入后，重新冻结、重取和重评都会被拒绝。
 
 ## 验证
 

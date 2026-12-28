@@ -201,9 +201,10 @@ def wall_ratio(p: np.ndarray) -> np.ndarray:
 
 
 def recalibrate(train: np.ndarray, y: np.ndarray, test: np.ndarray) -> np.ndarray:
-    """只拟合截距和斜率，用在外壁和抽取部分校准病人的分析。"""
-    a, b = fit_logit(train, y)
-    return expit(a + b * logit(test.clip(1e-6, 1 - 1e-6)))
+    """小样本可能几乎完全分开，沿用相同的正则项，收紧收敛容差。"""
+    x = logit(train.clip(1e-6, 1 - 1e-6))[:, None]
+    z = logit(test.clip(1e-6, 1 - 1e-6))[:, None]
+    return logistic(x, y, z, 1000, False)[0]
 
 
 def wall(

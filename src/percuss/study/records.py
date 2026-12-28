@@ -2,12 +2,13 @@
 
 import csv
 import re
-from collections import defaultdict
+import warnings
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 from io import TextIOWrapper
 from pathlib import Path, PurePosixPath
 from typing import TextIO
-from zipfile import ZipFile, ZipInfo
+from zipfile import BadZipFile, ZipFile, ZipInfo
 
 import numpy as np
 
@@ -48,38 +49,67 @@ def partition(table: list[dict[str, str]]) -> list[str]:
     return [i for i in rest if i not in held]
 
 
+class Problems(ValueError):
+    """只把分类计数放进异常消息。明细由本次尝试单独保存。"""
+
+    def __init__(self, details: list[dict[str, str]]):
+        self.details = details
+        counts = Counter(row["category"] for row in details)
+        super().__init__("，".join(f"{k} {v} 处" for k, v in counts.items()))
+
+
 def labels(table: Iterable[dict[str, str]], ids: np.ndarray) -> dict[str, np.ndarray]:
-    """只接受每人一行、部位已知且与侧别相符的记录。空部位只用于左右。"""
+    """一次核对所有考试病人的侧别和部位。空部位只用于左右。"""
     wanted = set(ids)
+    issues = []
     found = {}
     for row in table:
         key = row["HospitalID"]
         if key not in wanted:
             continue
-        if key in found or row["LeftRight"] not in ("Left", "Right"):
-            raise ValueError("诊断表编号重复或侧别不明")
-        left = row["LeftRight"] == "Left"
-        site = SITES.get(row["Sublocation"])
-        if site is None or (site >= 0 and (site < 6) != left):
-            raise ValueError("部位未知或与侧别冲突")
+        if key in found:
+            issues.append({"id": key, "category": "诊断表编号重复"})
+        side = row.get("LeftRight", "")
+        if side not in ("Left", "Right"):
+            issues.append({"id": key, "category": "左右记录缺失或无效"})
+        left = side == "Left"
+        if "Sublocation" not in row:
+            issues.append({"id": key, "category": "诊断表缺少部位列"})
+        name = row.get("Sublocation", "")
+        site = SITES.get(name)
+        if site is None:
+            issues.append({"id": key, "category": "部位未知", "site": name})
+        elif side in ("Left", "Right") and site >= 0 and (site < 6) != left:
+            issues.append({"id": key, "category": "部位与左右矛盾", "site": name})
         found[key] = (left, site)
-    if set(found) != wanted:
-        raise ValueError("诊断表缺少考试病人")
+    for key in ids:
+        if key not in found:
+            issues.append({"id": str(key), "category": "缺少诊断记录"})
+    if issues:
+        raise Problems(issues)
     return {
         "left": np.array([found[k][0] for k in ids]),
         "site": np.array([found[k][1] for k in ids]),
     }
 
 
+class RecordError(ValueError):
+    """可公开的记录错误类别，不带文件名或原始数值。"""
+
+
 def beats(stream: TextIO) -> tuple[np.ndarray, bool, bool]:
     """沿用试验组的分拍、统一处理和导联顺序。缺失时保留空位和标志。"""
     header = [s.strip().lower() for s in next(csv.reader(stream))]
+    if len(header) != 12 or set(header) != {name.lower() for name in LEADS}:
+        raise RecordError("导联缺失或名称异常")
     order = [header.index(name.lower()) for name in LEADS]
-    if len(header) != 12 or len(set(header)) != 12:
-        raise ValueError("记录必须有十二个不同导联")
-    signal = np.genfromtxt(stream, delimiter=",", usecols=order).T
-    if signal.ndim != 2 or signal.shape[0] != 12 or not np.isfinite(signal).all():
-        raise ValueError("心电记录形状或数值异常")
+    signal = np.genfromtxt(stream, delimiter=",", usecols=order, loose=False).T
+    if signal.ndim != 2 or signal.shape[0] != 12:
+        raise RecordError("心电记录形状异常")
+    if np.isnan(signal).any():
+        raise RecordError("记录缺数值")
+    if not np.isfinite(signal).all():
+        raise RecordError("心电记录数值异常")
     pvc, sinus = choose(split(signal))
     x = np.zeros((16, 40), dtype=np.float32)
     if pvc:
@@ -87,7 +117,7 @@ def beats(stream: TextIO) -> tuple[np.ndarray, bool, bool]:
     if sinus:
         x[8:] = sinus.beat("sinus").signal
     if not np.isfinite(x).all():
-        raise ValueError("心跳处理后出现非有限数")
+        raise RecordError("心跳处理后出现非有限数")
     return x, pvc is not None, sinus is not None
 
 
@@ -118,6 +148,7 @@ def extract(path: Path, fit_ids: np.ndarray, rehearsal: bool) -> dict[str, np.nd
     with ZipFile(path) as archive:
         check_zip(archive)
         files: dict[str, ZipInfo] = {}
+        issues = []
         for item in archive.infolist():
             name = PurePosixPath(item.filename)
             if name.suffix.lower() != ".csv" or name.name.startswith("._"):
@@ -125,23 +156,49 @@ def extract(path: Path, fit_ids: np.ndarray, rehearsal: bool) -> dict[str, np.nd
             matches = re.findall(r"(?<!\d)\d+(?!\d)", name.stem)
             if (
                 len(matches) != 1
-                or matches[0] in files
-                or str(int(matches[0])) != matches[0]
+                or not matches[0].isascii()
+                or (len(matches[0]) > 1 and matches[0].startswith("0"))
             ):
-                raise ValueError("心电记录的编号不唯一")
-            files[matches[0]] = item
+                issues.append({"file": item.filename, "category": "心电编号格式异常"})
+                continue
+            key = matches[0]
+            if key in files:
+                issues.append(
+                    {"id": key, "file": item.filename, "category": "心电编号重复"}
+                )
+                continue
+            files[key] = item
         ids = sorted(set(files) - set(fit_ids), key=int)
         if len(ids) != (42 if rehearsal else 250):
-            raise ValueError("去掉拟合组后考试人数或编号不符")
+            issues.append({"category": "去掉拟合组后人数不符", "count": str(len(ids))})
         if rehearsal and set(ids) != set(pilot_ids()) - set(fit_ids):
-            raise ValueError("演练只能用试验组中的另一半")
+            raise Problems([*issues, {"category": "演练名单不符"}])
         records = []
         for key in ids:
-            with (
-                archive.open(files[key]) as raw,
-                TextIOWrapper(raw, encoding="utf-8-sig") as stream,
+            try:
+                # 空文件等警告会带出压缩包内的文件名，和解析错误一起汇总。
+                with (
+                    warnings.catch_warnings(action="error"),
+                    archive.open(files[key]) as raw,
+                    TextIOWrapper(raw, encoding="utf-8-sig") as stream,
+                ):
+                    records.append(beats(stream))
+            except RecordError as error:
+                issues.append({"id": key, "category": str(error)})
+            except (
+                ArithmeticError,
+                ValueError,
+                StopIteration,
+                IndexError,
+                csv.Error,
+                OSError,
+                BadZipFile,
+                RuntimeError,
+                Warning,
             ):
-                records.append(beats(stream))
+                issues.append({"id": key, "category": "记录格式或分拍异常"})
+        if issues:
+            raise Problems(issues)
     return pack(ids, records)
 
 

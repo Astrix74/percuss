@@ -16,21 +16,34 @@ def study(
     data: Path = Path("data"),
     runs: Path = Path("runs"),
     freeze: bool = False,
+    refreeze: bool = False,
     extract: bool = False,
+    reextract: bool = False,
     score: bool = False,
     rehearsal: bool = False,
     retry_note: str = "",
 ) -> None:
     """依次冻结、取心跳、评分。--rehearsal 仅用于独立演练副本。"""
-    flags = {"freeze": freeze, "extract": extract, "score": score}
+    flags = {
+        "freeze": freeze,
+        "refreeze": refreeze,
+        "extract": extract,
+        "reextract": reextract,
+        "score": score,
+    }
     if sum(flags.values()) != 1:
-        raise typer.BadParameter("必须且只能选择 --freeze、--extract、--score 之一")
+        raise typer.BadParameter(
+            "必须且只能选择 --freeze、--refreeze、--extract、--reextract、--score 之一"
+        )
     from percuss.study.exam import run
 
     step = next(k for k, v in flags.items() if v)
     try:
         run(step, data.resolve(), runs.resolve(), rehearsal, retry_note)
-    except (OSError, ValueError, ArithmeticError) as error:
+    except OSError:
+        typer.echo("终考停止。文件读写错误 1 处", err=True)
+        raise typer.Exit(1) from None
+    except (ValueError, ArithmeticError) as error:
         typer.echo(f"终考停止。{error}", err=True)
         raise typer.Exit(1) from error
 

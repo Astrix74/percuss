@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+from io import StringIO
 from pathlib import Path
 from xml.sax.saxutils import escape
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -16,8 +17,32 @@ from report import Check, report
 from percuss.anatomy.sites import DETAILED, PATCH_SITE
 from percuss.audit.mismatch import TRAINING
 from percuss.data.pilot import pilot_ids
+from percuss.signal.beats import choose, read_csv, split
+from percuss.signal.prepare import LEADS
 from percuss.study.exam import load, read_only, seal, sha
-from percuss.study.records import DIAGNOSIS, WAVES, pilot_table
+from percuss.study.records import DIAGNOSIS, WAVES, beats, partition, pilot_table
+
+
+def pvc_only(path: Path) -> str | None:
+    """重复试验组本人的早搏，确认分拍程序只能检出早搏。"""
+    pvc, sinus = choose(split(read_csv(path)))
+    if not pvc or not sinus or pvc.width < 110:
+        return None
+    beat = np.pad(pvc.median, ((0, 0), (200, 200)), mode="edge")
+    recording = np.tile(np.repeat(beat, 2, axis=1), (1, 10))
+    text = StringIO()
+    np.savetxt(
+        text,
+        recording.T,
+        fmt="%.10g",
+        delimiter=",",
+        header=",".join(LEADS),
+        comments="",
+    )
+    text.seek(0)
+    if beats(text)[1:] == (True, False):
+        return text.getvalue()
+    return None
 
 
 def fixtures(data: Path, demo: Path) -> None:
@@ -25,10 +50,42 @@ def fixtures(data: Path, demo: Path) -> None:
     root = demo / "locked"
     root.mkdir(mode=0o700)
     table = pilot_table(data)
+    train = set(partition(table))
+    pilot = data / "otva/pilot"
+    # 先按原始标签划分，再从假考试里找三位原来有双心跳的病人。
+    missing, unknown, single, wave = "", "", "", ""
+    for row in table:
+        key = row["HospitalID"]
+        if key in train or not row["Sublocation"]:
+            continue
+        path = pilot / f"{key}.csv"
+        with path.open(encoding="utf-8-sig") as stream:
+            if beats(stream)[1:] != (True, True):
+                continue
+        if not missing:
+            missing = key
+        elif not unknown:
+            unknown = key
+            row["Sublocation"] = "演练范围外"
+        else:
+            signal = pvc_only(path)
+            if signal is not None:
+                single, wave = key, signal
+                break
+    if not single:
+        raise ValueError("无法生成三种演练记录")
     with ZipFile(root / WAVES, "x", ZIP_DEFLATED, compresslevel=1) as archive:
         for row in table:
             key = row["HospitalID"]
-            archive.write(data / "otva/pilot" / f"{key}.csv", f"records/{key}.csv")
+            path = pilot / f"{key}.csv"
+            member = f"records/{key}.csv"
+            if key == missing:
+                header, body = path.read_text(encoding="utf-8-sig").split("\n", 1)
+                archive.writestr(member, header + "\n," + body.split(",", 1)[1])
+            elif key == single:
+                archive.writestr(member, wave)
+            else:
+                archive.write(path, member)
     fields = ["HospitalID", "LeftRight", "Sublocation"]
     sheet = []
     for i, values in enumerate(
@@ -161,6 +218,45 @@ def rehearse(data: Path, runs: Path) -> None:
             raise RuntimeError(f"演练步骤异常 {name}")
         results[name] = {"code": r.returncode, "message": message}
 
+    retry = "--retry-note"
+    record_file = Path("src/percuss/study/records.py")
+
+    def fix(old: str, new: str, description: str) -> None:
+        """仅在独立演练仓库中提交针对假资料的改动，不触碰原工作区。"""
+        top = subprocess.check_output(
+            ["git", "rev-parse", "--show-toplevel"], text=True
+        ).strip()
+        if Path(top) != demo / "clone" or not Path(".git").is_dir():
+            raise ValueError("只能在演练仓库中提交")
+        source = record_file.read_text()
+        if source.count(old) != 1:
+            raise ValueError("待演练的处理分支已变化")
+        record_file.write_text(source.replace(old, new))
+        subprocess.run(
+            [
+                "git",
+                "commit",
+                "-qm",
+                "test(study): " + description,
+                "--",
+                str(record_file),
+            ],
+            check=True,
+        )
+
+    def tamper(path: Path, step: str, name: str, *extra: str) -> None:
+        """仅在演练中短暂修改副本，最后原样恢复。"""
+        old = path.read_bytes()
+        path.chmod(0o600)
+        try:
+            path.write_bytes(old + b"changed")
+            path.chmod(0o400)
+            invoke(name, step, "校验失败", *extra)
+        finally:
+            path.chmod(0o600)
+            path.write_bytes(old)
+            path.chmod(0o400)
+
     dirty = Path("study/rehearsal-dirty.txt")
     dirty.touch(exist_ok=False)
     try:
@@ -174,40 +270,52 @@ def rehearse(data: Path, runs: Path) -> None:
     table.rename(hidden)
     try:
         invoke("early_score", "score", "必须先成功")
-
-        def tamper(path: Path, step: str, name: str, expected: str) -> None:
-            """仅在演练中短暂修改副本，最后原样恢复。"""
-            old = path.read_bytes()
-            path.chmod(0o600)
-            try:
-                path.write_bytes(old + b"changed")
-                path.chmod(0o400)
-                invoke(name, step, expected)
-            finally:
-                path.chmod(0o600)
-                path.write_bytes(old)
-                path.chmod(0o400)
-
-        tamper(demo / "fit/calibration.npz", "extract", "changed_file", "校验失败")
-        invoke("extract", "extract", "")
+        calibration = demo / "fit/calibration.npz"
+        tamper(calibration, "extract", "changed_file")
+        invoke("bad_record", "extract", "记录缺数值 1 处")
+        invoke("missing_note", "extract", retry)
+        note = "核实一份记录缺数值，按缺早搏处理"
+        fix(
+            'raise RecordError("记录缺数值")',
+            "return np.zeros((16, 40), dtype=np.float32), False, False",
+            note,
+        )
+        invoke("stale", "extract", "校验失败", retry, note)
+        invoke("refreeze_note", "refreeze", retry)
+        tamper(calibration, "refreeze", "changed_calibration", retry, note)
+        tamper(demo / "fit/train.npz", "refreeze", "changed_fit", retry, note)
+        invoke("refreeze_record", "refreeze", "", retry, note)
+        invoke("extract", "extract", "", retry, note)
         invoke("repeat_extract", "extract", "不能重复")
+        note = "把缺数值处理限于恰好缺一个值的记录，重取核对"
+        fix("if np.isnan(signal).any():", "if np.isnan(signal).sum() == 1:", note)
+        invoke("refreeze_limit", "refreeze", "", retry, note)
+        invoke("reextract_note", "reextract", retry)
+        invoke("reextract", "reextract", "", retry, note)
         if (history / "labels.npz").exists() or Path("study/results.json").exists():
             raise RuntimeError("取心跳时产生了标签或成绩")
     finally:
         hidden.rename(table)
-    tamper(history / "beats.npz", "score", "changed_beats", "校验失败")
-    invoke("missing_note", "score", "--retry-note")
-    invoke(
-        "score",
-        "score",
-        "",
-        "--retry-note",
-        "演练已恢复取心跳时的原始文件，并核对校验值",
-    )
+    waves = demo / "locked" / WAVES
+    hidden = demo / "held.zip"
+    waves.rename(hidden)
+    try:
+        tamper(history / "beats.npz", "score", "changed_beats")
+        invoke("bad_site", "score", "部位未知 1 处", retry, "已恢复心跳文件")
+        invoke("missing_score_note", "score", retry)
+        note = "核实一个名称在十一部位以外，保留左右，部位置空"
+        fix("SITES.update({", 'SITES.update({"演练范围外": -1, ', note)
+        invoke("refreeze_site", "refreeze", "", retry, note)
+        invoke("score", "score", "", retry, note)
+    finally:
+        hidden.rename(waves)
     summary = Path("study/results.json")
     summary.rename(demo / "saved.json")
     try:
-        invoke("repeat_score", "score", "禁止再次打开")
+        for step in ("score", "refreeze", "reextract", "extract"):
+            invoke(
+                "after_" + step, step, "禁止再次打开", retry, "演练验证评分后不允许重开"
+            )
     finally:
         (demo / "saved.json").rename(summary)
     seal(
@@ -220,6 +328,96 @@ def rehearse(data: Path, runs: Path) -> None:
     )
 
 
+def check_history(demo: Path, manifest_hash: str) -> bool:
+    """逐份核对重新冻结的由来、每次尝试的原件和新旧心跳。"""
+    history = demo / "locked/study"
+    first = demo / "fit/initial.json"
+    read_only(first)
+    baseline = json.loads(first.read_text())
+    digest = sha(first)
+    times = []
+    commits = set()
+    attempts = (
+        ("extract-001",),
+        ("extract-002",),
+        ("reextract-001", "score-001", "score-002"),
+        ("score-003",),
+    )
+    for i, steps in enumerate(attempts, 1):
+        version = history / f"frozen-{i:03}.json"
+        read_only(version)
+        frozen = json.loads(version.read_text())
+        if i == 1 and sha(version) != digest:
+            return False
+        if i > 1 and (frozen["replaces_sha256"] != digest or not frozen["change"]):
+            return False
+        for key in ("fit_commit", "fit_sha256", "run_sha256"):
+            if frozen[key] != baseline[key]:
+                return False
+        commits.add(frozen["commit"])
+        times.append(frozen["time"])
+        digest = sha(version)
+        for step in steps:
+            folder = history / step
+            read_only(folder / "frozen.json", digest)
+            read_only(folder / "started.json")
+            start = json.loads((folder / "started.json").read_text())
+            if start["frozen_sha256"] != digest:
+                return False
+            times.append(start["time"])
+            if step != "score-003":
+                name = (
+                    "succeeded.json"
+                    if step in ("extract-002", "reextract-001")
+                    else "failed.json"
+                )
+                read_only(folder / name)
+                times.append(json.loads((folder / name).read_text())["time"])
+    for name in ("scoring.json", "completed.json"):
+        read_only(history / name)
+        times.append(json.loads((history / name).read_text())["time"])
+    original = history / "extract-002"
+    read_only(original / "extracted.json", sha(original / "succeeded.json"))
+    read_only(history / "extracted.json", sha(history / "reextract-001/succeeded.json"))
+    old = json.loads((original / "extracted.json").read_text())
+    new = json.loads((history / "extracted.json").read_text())
+    read_only(original / "beats.npz", old["sha256"])
+    read_only(history / "beats.npz", new["sha256"])
+    scoring = json.loads((history / "scoring.json").read_text())
+    return (
+        times == sorted(times)
+        and len(commits) == 4
+        and digest == manifest_hash == scoring["frozen_sha256"]
+        and scoring["attempt"] == "score-003"
+        and old["sha256"] == new["previous_sha256"]
+        and new["changed_people"] == 0
+        and new["frozen_sha256"] == sha(history / "frozen-003.json")
+        and not (history / "reextract-002").exists()
+    )
+
+
+def check_fixtures(history: Path, rows: dict[str, np.ndarray]) -> bool:
+    """确认两次格式错误留下了私有明细，三位假考试病人按协议参加指定分析。"""
+    exam = rows["exam"]
+    for step, category in (("extract-001", "记录缺数值"), ("score-002", "部位未知")):
+        failed = json.loads((history / step / "failed.json").read_text())
+        if len(failed["details"]) != 1 or failed["details"][0]["category"] != category:
+            return False
+        selected = exam & (rows["ids"] == failed["details"][0]["id"])
+        if selected.sum() != 1:
+            return False
+        if step == "extract-001":
+            if rows["has_pvc"][selected].any() or rows["x"][selected].any():
+                return False
+        elif (
+            not (rows["site"][selected] == -1).all()
+            or not rows["has_sinus"][selected].all()
+        ):
+            return False
+    single = exam & rows["has_pvc"] & ~rows["has_sinus"]
+    return single.sum() == 1 and not rows["x"][single, 8:].any()
+
+
 def check(runs: Path) -> bool:
     """仅检查演练目录的标记、哈希、试验组拆分和汇总，不接收锁定组路径。"""
     demo = runs / "rehearsal"
@@ -228,7 +426,18 @@ def check(runs: Path) -> bool:
     try:
         evidence = json.loads((demo / "evidence.json").read_text())
         actions = evidence["steps"]
-        ok = all(actions[k]["code"] == 0 for k in ("freeze", "extract", "score"))
+        ok = all(
+            actions[k]["code"] == 0
+            for k in (
+                "freeze",
+                "refreeze_record",
+                "extract",
+                "refreeze_limit",
+                "reextract",
+                "refreeze_site",
+                "score",
+            )
+        )
         refused = all(
             actions[k]["code"] != 0
             for k in (
@@ -238,7 +447,18 @@ def check(runs: Path) -> bool:
                 "changed_file",
                 "changed_beats",
                 "missing_note",
-                "repeat_score",
+                "bad_record",
+                "bad_site",
+                "refreeze_note",
+                "reextract_note",
+                "missing_score_note",
+                "changed_fit",
+                "changed_calibration",
+                "stale",
+                "after_score",
+                "after_refreeze",
+                "after_reextract",
+                "after_extract",
             )
         )
         checks.extend(
@@ -266,26 +486,27 @@ def check(runs: Path) -> bool:
             read_only(history / name, completed["sha256"][name])
         read_only(demo / "results/results.json", completed["summary_sha256"])
         read_only(demo / "clone/study/results.json", completed["summary_sha256"])
-        dates = [
-            json.loads((history / key).read_text())["time"]
-            for key in (
-                "extract-001/started.json",
-                "extracted.json",
-                "score-001/started.json",
-                "score-001/failed.json",
-                "score-002/started.json",
-                "scoring.json",
-                "completed.json",
-            )
-        ]
         checks.append(
-            Check("标记时间顺序和只读文件校验", int(dates == sorted(dates)), "=", 1)
+            Check(
+                "冻结替换、尝试原件、新旧心跳和评分标记",
+                int(check_history(demo, evidence["frozen"])),
+                "=",
+                1,
+            )
         )
         z = load(demo / "inputs/patients.npz")
         if list(z["ids"]) != sorted(pilot_ids(), key=int) or not all(
             z[k].shape == (84, 5, 48) for k in ("seeds", *TRAINING)
         ):
             raise ValueError("演练输入不完整")
+        checks.append(
+            Check(
+                "缺数值、缺正常心跳与部位未知的处理",
+                int(check_fixtures(history, z)),
+                "=",
+                1,
+            )
+        )
         train = ~z["exam"] & z["has_pvc"] & z["has_sinus"]
         checks.extend(
             [
@@ -297,8 +518,8 @@ def check(runs: Path) -> bool:
         checks.append(
             Check("假终考敏感性分析人数", summary["sensitivity"]["n"], "=", 42)
         )
-    except (ValueError, KeyError, OSError) as e:
-        print("演练证据缺失或校验失败", e)
+    except (ValueError, KeyError, OSError, IndexError, TypeError):
+        print("演练证据缺失或校验失败")
         checks.append(Check("演练记录完整", 0, "=", 1))
     return report("study", runs, checks)
 

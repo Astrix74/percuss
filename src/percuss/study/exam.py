@@ -1,13 +1,16 @@
 """冻结研究输入，分两步打开。开考凭据随原始文件保存，换工作副本也不会重置。"""
 
+import fcntl
 import hashlib
 import json
 import os
 import platform
+import re
 import subprocess
 from datetime import UTC, datetime
 from importlib.metadata import distributions
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import numpy as np
 
@@ -16,7 +19,16 @@ from percuss.audit.worlds import audit_root, folds, predict
 from percuss.data.fetch import SOURCES, matches
 from percuss.infer.calibrate import Calibration, fit
 from percuss.physics.simulation import PHYSICS_VERSION
-from percuss.study.records import DIAGNOSIS, WAVES, cohort, diagnoses, extract
+from percuss.study.records import (
+    DIAGNOSIS,
+    WAVES,
+    Problems,
+    cohort,
+    diagnoses,
+    extract,
+    partition,
+    pilot_table,
+)
 from percuss.study.scoring import Arrays, score
 
 
@@ -200,38 +212,147 @@ def stamp(path: Path, **fields: object) -> None:
     seal(path, {"time": datetime.now(UTC).isoformat(), **fields})
 
 
-def attempt(directory: Path, step: str, note: str, fingerprint: str) -> Path:
-    """只允许在有明确失败记录时附说明再试，竞争同一次操作时只有一方能创建目录。"""
-    if (directory / "scoring.json").exists():
+def unlocked(history: Path) -> None:
+    """评分标记一旦写下，连改程序和重取心跳也不能再用来开考。"""
+    if (history / "scoring.json").exists():
         raise ValueError("评分已经开始，禁止再次打开")
-    if (directory / "extracted.json").exists() != (step == "score"):
+
+
+def archive(history: Path, frozen: Path, first: Path) -> list[str]:
+    """从首次冻结逐份核对替换关系。换工作副本也必须接着最后一份记录。"""
+    read_only(first)
+    current = sha(frozen)
+    initial = sha(first)
+    versions = sorted(history.glob("frozen-*.json"))
+    if not versions:
+        if current != initial:
+            raise ValueError("首次冻结记录校验失败")
+        versions = [history / "frozen-001.json"]
+        seal(versions[0], json.loads(first.read_text()))
+    hashes = []
+    for i, path in enumerate(versions, 1):
+        read_only(path)
+        record = json.loads(path.read_text())
+        if path.name != f"frozen-{i:03}.json" or (
+            hashes and record.get("replaces_sha256") != hashes[-1]
+        ):
+            raise ValueError("旧冻结记录校验失败")
+        hashes.append(sha(path))
+    if hashes[0] != initial or hashes[-1] != current:
+        raise ValueError("冻结记录与锁定组留档不符")
+    return hashes
+
+
+def refreeze(
+    history: Path, frozen: Path, hashes: list[str], value: dict, note: str
+) -> None:
+    """保留原件，先封存新版本，再原子替换工作副本里的冻结记录。"""
+    unlocked(history)
+    if not note.strip():
+        raise ValueError("重新冻结必须用 --retry-note 写明改动")
+    replacement = {
+        **value,
+        "time": datetime.now(UTC).isoformat(),
+        "replaces_sha256": hashes[-1],
+        "change": note,
+    }
+    with TemporaryDirectory(dir=frozen.parent) as folder:
+        tmp = Path(folder) / "frozen.json"
+        seal(tmp, replacement)
+        seal(history / f"frozen-{len(hashes) + 1:03}.json", replacement)
+        tmp.replace(frozen)
+    print("已重新冻结，原记录和已取的心跳均保留。")
+
+
+def attempt(directory: Path, step: str, note: str, frozen: Path) -> Path:
+    """每次尝试保留当时的完整冻结记录。失败或主动重取都要说明。"""
+    unlocked(directory)
+    if (directory / "extracted.json").exists() != (step != "extract"):
         raise ValueError("必须先成功取一次心跳，不能重复提取")
     n = 1
     while True:
         target = directory / f"{step}-{n:03}"
         if not target.exists():
             break
-        if not (target / "failed.json").is_file():
+        if not (target / "failed.json").is_file() and not (
+            step == "reextract" and (target / "succeeded.json").is_file()
+        ):
             raise ValueError("此步已完成或仍在进行，不能重开")
         n += 1
-    if n > 1 and not note.strip():
-        raise ValueError("修好后重试必须用 --retry-note 写明改动")
+    if (n > 1 or step == "reextract") and not note.strip():
+        raise ValueError("重试或重取必须用 --retry-note 写明改动")
     target.mkdir(mode=0o700)
+    digest = seal(target / "frozen.json", json.loads(frozen.read_text()))
+    read_only(frozen, digest)
     stamp(
         target / "started.json",
         step=step,
         number=n,
         change=note,
-        frozen_sha256=fingerprint,
+        frozen_sha256=digest,
     )
     return target
+
+
+def previous_beats(history: Path, hashes: list[str]) -> tuple[dict, Arrays]:
+    """沿用旧心跳时，核对当时的冻结记录、提取凭据和心跳文件。"""
+    receipt = history / "extracted.json"
+    read_only(receipt)
+    record = json.loads(receipt.read_text())
+    if record["frozen_sha256"] not in hashes or not re.fullmatch(
+        r"(?:re)?extract-\d+", record["attempt"]
+    ):
+        raise ValueError("取心跳记录不属于本次考试")
+    original = history / record["attempt"]
+    read_only(original / "frozen.json", record["frozen_sha256"])
+    read_only(original / "succeeded.json", sha(receipt))
+    heart = history / "beats.npz"
+    read_only(heart, record["sha256"])
+    return record, load(heart)
+
+
+def save_beats(
+    history: Path, target: Path, data: Arrays, previous: tuple[dict, Arrays] | None
+) -> None:
+    """先写好新心跳，再把旧文件和凭据改名保存在原来的尝试目录。"""
+    change = {}
+    if previous is not None:
+        record, old = previous
+        if not np.array_equal(old["ids"], data["ids"]):
+            raise ValueError("重取心跳的名单与上一次不同")
+        changed = (old["has_pvc"] != data["has_pvc"]) | (
+            old["has_sinus"] != data["has_sinus"]
+        )
+        changed |= np.any(old["x"] != data["x"], axis=(1, 2))
+        change = {
+            "changed_people": int(changed.sum()),
+            "previous_sha256": record["sha256"],
+        }
+    heart = target / "beats.npz"
+    receipt = target / "succeeded.json"
+    stamp(
+        receipt,
+        sha256=seal(heart, data, arrays=True),
+        frozen_sha256=sha(target / "frozen.json"),
+        attempt=target.name,
+        **change,
+    )
+    if previous is not None:
+        for name in ("beats.npz", "extracted.json"):
+            (history / name).rename(history / previous[0]["attempt"] / name)
+    heart.rename(history / "beats.npz")
+    seal(history / "extracted.json", json.loads(receipt.read_text()))
+    if previous is not None:
+        print(f"重取后有 {change['changed_people']} 人的心跳发生变化。")
+    print("取心跳完成。尚未读取诊断表。")
 
 
 def open_step(
     directory: Path,
     step: str,
     note: str,
-    fingerprint: str,
+    frozen: Path,
+    hashes: list[str],
     checks: dict[str, str],
     train: Arrays,
     models: dict[str, list[Path]],
@@ -240,46 +361,43 @@ def open_step(
 ) -> None:
     """只在标记之后读本步材料，正式评分标记之后的任何异常都不能重试。"""
     history = directory / "study"
-    history.mkdir(mode=0o700, exist_ok=True)
-    if history.is_symlink():
-        raise ValueError("拒绝把逐人结果写到链接目录")
-    extracted = history / "extracted.json"
-    target = attempt(history, step, note, fingerprint)
-    source = directory / (WAVES if step == "extract" else DIAGNOSIS)
+    target = attempt(history, step, note, frozen)
+    category = "已取心跳校验失败"
     try:
-        if step == "extract":
-            verify_source(source, checks)
+        old = previous_beats(history, hashes) if step != "extract" else None
+        source = directory / (DIAGNOSIS if step == "score" else WAVES)
+        category = "诊断表校验失败" if step == "score" else "压缩包校验失败"
+        verify_source(source, checks)
+        if step != "score":
+            category = "压缩包读取或格式异常"
             data = extract(source, train["ids"], rehearsal)
+            category = "心跳核对或保存失败"
+            save_beats(history, target, data, old)
+            return
+        assert old is not None
+        record, data = old
+        category = "诊断表读取或格式异常"
+        truth = diagnoses(source, data["ids"])
+    except Exception as error:  # noqa: BLE001 任何解析异常都须留档并隐去原文。
+        if isinstance(error, Problems):
+            details = error.details
         else:
-            read_only(extracted)
-            record = json.loads(extracted.read_text())
-            if record["frozen_sha256"] != fingerprint:
-                raise ValueError("取心跳后冻结记录有变化")
-            heart = history / "beats.npz"
-            read_only(heart, record["sha256"])
-            data = load(heart)
-            verify_source(source, checks)
-            truth = diagnoses(source, data["ids"])
-            return grade(
-                history,
-                target,
-                fingerprint,
-                record["sha256"],
-                data,
-                truth,
-                train,
-                models,
-                calibration,
-            )
-    except Exception as error:
-        if (history / "scoring.json").exists():
-            raise
-        reason = str(error) if type(error) is ValueError else type(error).__name__
-        stamp(target / "failed.json", reason=reason)
-        raise
-    digest = seal(history / "beats.npz", data, arrays=True)
-    stamp(extracted, sha256=digest, frozen_sha256=fingerprint)
-    print("取心跳完成。尚未读取诊断表。")
+            # 解析器可能把文件名、编号或原始单元格值写进异常，不能原样转发。
+            details = [{"category": category, "error": type(error).__name__}]
+        failure = Problems(details)
+        stamp(target / "failed.json", reason=str(failure), details=details)
+        raise ValueError(str(failure)) from None
+    grade(
+        history,
+        target,
+        hashes[-1],
+        record["sha256"],
+        data,
+        truth,
+        train,
+        models,
+        calibration,
+    )
 
 
 def verify_source(path: Path, checks: dict[str, str]) -> None:
@@ -315,17 +433,27 @@ def grade(
     print("评分完成，汇总见 study/results.json。")
 
 
+def fitting_digest(data: Path, rehearsal: bool) -> str:
+    """只汇总拟合者的原始记录和标签，冻结清单中不写编号。"""
+    table = pilot_table(data)
+    fit_ids = set(partition(table)) if rehearsal else None
+    digest = hashlib.sha256()
+    for row in table:
+        key = row["HospitalID"]
+        if fit_ids is None or key in fit_ids:
+            digest.update(json.dumps(row, sort_keys=True).encode())
+            digest.update(sha(data / "otva/pilot" / f"{key}.csv").encode())
+    return digest.hexdigest()
+
+
 def run(step: str, data: Path, runs: Path, rehearsal: bool, note: str) -> None:
-    """正式入口的目录固定，演练只有独立目录和 42 人名单，不能指定其他锁定组。"""
-    if step not in ("freeze", "extract", "score"):
+    """首次冻结不接触锁定组。此后只在锁定目录里串行办理重冻、提取和评分。"""
+    if step not in ("freeze", "refreeze", "extract", "reextract", "score"):
         raise ValueError("只能冻结、取心跳或评分")
+    if Path("study/results.json").exists():
+        raise ValueError("已有成绩，禁止再次打开")
     commit = checkout(step == "freeze")
     frozen = Path("study/frozen.json")
-    if step != "freeze":
-        read_only(frozen)
-        if json.loads(frozen.read_text())["rehearsal"] != rehearsal:
-            raise ValueError("演练和正式终考不能共用冻结记录")
-    models = model_files(runs)
     demo = runs / "rehearsal"
     if rehearsal and (
         demo.is_symlink()
@@ -333,7 +461,18 @@ def run(step: str, data: Path, runs: Path, rehearsal: bool, note: str) -> None:
         or Path.cwd() != demo / "clone"
     ):
         raise ValueError("只能在独立演练副本中运行假考试")
-    fit_dir = demo / "fit" if rehearsal else runs / "study-fit" / commit
+    saved = {}
+    if step != "freeze":
+        read_only(frozen)
+        saved = json.loads(frozen.read_text())
+        if saved["rehearsal"] != rehearsal:
+            raise ValueError("演练和正式终考不能共用冻结记录")
+    fit_commit = saved.get("fit_commit", commit)
+    if not re.fullmatch(r"[a-f0-9]{40,64}", fit_commit):
+        raise ValueError("首次冻结提交编号不符")
+    models = model_files(runs)
+    fit_dir = demo / "fit" if rehearsal else runs / "study-fit" / fit_commit
+    first = fit_dir / "initial.json"
     train = fit_dir / "train.npz"
     calibration = (
         fit_dir if rehearsal else models["seeds"][0].parent
@@ -341,13 +480,22 @@ def run(step: str, data: Path, runs: Path, rehearsal: bool, note: str) -> None:
     if step == "freeze":
         freeze_fit(data, train, calibration, models, rehearsal)
     value = manifest(commit, runs, models, calibration, train, rehearsal)
+    value["fit_commit"] = fit_commit
+    value["fit_sha256"] = fitting_digest(data, rehearsal)
     if step == "freeze":
         if commit != checkout(True):
             raise ValueError("冻结时提交发生变化")
+        value["time"] = datetime.now(UTC).isoformat()
+        seal(first, value)
         seal(frozen, value)
         print("已冻结，尚未打开考试资料。")
         return
-    if json.loads(frozen.read_text()) != value:
+    read_only(first)
+    baseline = json.loads(first.read_text())
+    for field in ("fit_commit", "fit_sha256", "run_sha256"):
+        if saved[field] != baseline[field] or value[field] != baseline[field]:
+            raise ValueError("模型、校准或拟合资料与首次冻结校验失败")
+    if step != "refreeze" and any(saved.get(k) != v for k, v in value.items()):
         raise ValueError("冻结文件、提交或依赖校验失败")
     if rehearsal:
         directory = demo / "locked"
@@ -357,14 +505,29 @@ def run(step: str, data: Path, runs: Path, rehearsal: bool, note: str) -> None:
     else:
         directory = Path.home() / ".local/share/percuss-locked"
         checks = {k: v["md5"] for k, v in SOURCES["otva"].items()}
-    open_step(
-        directory,
-        step,
-        note,
-        sha(frozen),
-        checks,
-        load(train),
-        models,
-        calibration_file(calibration, 40 if rehearsal else 80),
-        rehearsal,
-    )
+    history = directory / "study"
+    history.mkdir(mode=0o700, exist_ok=True)
+    if history.is_symlink():
+        raise ValueError("拒绝把逐人结果写到链接目录")
+    # 跨工作副本互斥，防止重取刚检查完标记，另一进程就开始评分。
+    with (history / ".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        unlocked(history)
+        if commit != checkout(False) or json.loads(frozen.read_text()) != saved:
+            raise ValueError("操作期间提交或冻结记录发生变化")
+        hashes = archive(history, frozen, first)
+        if step == "refreeze":
+            refreeze(history, frozen, hashes, value, note)
+            return
+        open_step(
+            directory,
+            step,
+            note,
+            frozen,
+            hashes,
+            checks,
+            load(train),
+            models,
+            calibration_file(calibration, 40 if rehearsal else 80),
+            rehearsal,
+        )

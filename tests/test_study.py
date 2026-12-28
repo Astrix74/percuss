@@ -1,5 +1,6 @@
 """终考的单次打开、配对抽样和评分边界。只用临时目录与合成数据。"""
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -60,19 +61,21 @@ def test_label_validation() -> None:
 
 def test_attempt(tmp_path: Path) -> None:
     """并发第二次不能进入，失败须附改动，开始评分后不能重试。"""
-    path = exam.attempt(tmp_path, "extract", "", "hash")
+    frozen = tmp_path / "frozen.json"
+    exam.seal(frozen, {"commit": "demo"})
+    path = exam.attempt(tmp_path, "extract", "", frozen)
     with pytest.raises(ValueError):
-        exam.attempt(tmp_path, "extract", "再次", "hash")
+        exam.attempt(tmp_path, "extract", "再次", frozen)
     exam.stamp(path / "failed.json", reason="格式错误")
     with pytest.raises(ValueError):
-        exam.attempt(tmp_path, "extract", "", "hash")
-    assert exam.attempt(tmp_path, "extract", "修复格式", "hash").name == "extract-002"
+        exam.attempt(tmp_path, "extract", "", frozen)
+    assert exam.attempt(tmp_path, "extract", "修复格式", frozen).name == "extract-002"
     exam.stamp(tmp_path / "extracted.json")
-    exam.attempt(tmp_path, "score", "", "hash")
+    exam.attempt(tmp_path, "score", "", frozen)
     exam.stamp(tmp_path / "scoring.json")
     for step in ("extract", "score"):
         with pytest.raises(ValueError, match="禁止"):
-            exam.attempt(tmp_path, step, "再次", "hash")
+            exam.attempt(tmp_path, step, "再次", frozen)
 
 
 def test_exclusive_write(tmp_path: Path) -> None:
@@ -94,6 +97,9 @@ def test_marks_precede_reads_and_survive_crash(
 ) -> None:
     """取心跳和读诊断表都要先写标记。即使评分中断，也不能重新进入。"""
     history = tmp_path / "study"
+    history.mkdir()
+    frozen = tmp_path / "frozen.json"
+    digest = exam.seal(frozen, {"commit": "demo"})
     checks = {exam.WAVES: "waves", exam.DIAGNOSIS: "table"}
     visits = []
 
@@ -125,7 +131,8 @@ def test_marks_precede_reads_and_survive_crash(
             tmp_path,
             step,
             note,
-            "frozen",
+            frozen,
+            [digest],
             checks,
             {"ids": np.array(["0"])},
             {},
@@ -159,3 +166,170 @@ def test_control_coefficients() -> None:
     y = x[:, 0] > 3
     p, v = logistic(x, y, x, 0.1)
     np.testing.assert_allclose(p, expit(v[0] + x @ v[1:]), atol=1e-12)
+
+
+def test_recalibration() -> None:
+    """几乎完全分开的十人样本也要满足惩罚对数似然的一阶条件。"""
+    from scipy.special import expit, logit
+
+    from percuss.study.scoring import recalibrate
+
+    x = np.array([-6.0, -5.0, -4.0, -3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0])
+    y = x >= 1
+    p = recalibrate(expit(x), y, expit(x))
+    slope = logit(p[7]) - logit(p[6])
+    assert abs((p - y).sum()) < 1e-6
+    assert abs((p - y) @ x + 0.001 * slope) < 1e-6
+
+
+def test_all_problems(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """一份坏表一次列全。编号和不认识的原文只进本次尝试的失败记录。"""
+    history = tmp_path / "study"
+    history.mkdir()
+    frozen = tmp_path / "frozen.json"
+    digest = exam.seal(frozen, {"commit": "demo"})
+    sample = {"ids": np.array(["91919", "88888", "77777"])}
+    target = exam.attempt(history, "extract", "", frozen)
+    exam.save_beats(history, target, sample, None)
+    rows = [
+        {"HospitalID": "91919", "LeftRight": "", "Sublocation": "陌生写法"},
+        {"HospitalID": "88888", "LeftRight": "Left", "Sublocation": "LC"},
+        {"HospitalID": "88888", "LeftRight": "Left", "Sublocation": "陌生写法"},
+    ]
+    monkeypatch.setattr(exam, "verify_source", lambda *_: None)
+    monkeypatch.setattr(exam, "diagnoses", lambda _, ids: labels(rows, ids))
+    with pytest.raises(ValueError, match="部位未知 2 处") as raised:
+        exam.open_step(
+            tmp_path,
+            "score",
+            "",
+            frozen,
+            [digest],
+            {},
+            {},
+            {},
+            exam.Calibration(0, 1, 1, np.ones(13)),
+            True,
+        )
+    assert all(k not in str(raised.value) for k in [*sample["ids"], "陌生写法"])
+    failure = json.loads((history / "score-001/failed.json").read_text())
+    assert len(failure["details"]) == 6
+    assert {r["id"] for r in failure["details"]} == set(sample["ids"])
+    assert not (history / "scoring.json").exists()
+
+
+def test_refreeze_and_reextract(tmp_path: Path) -> None:
+    """换提交后可以沿用旧心跳，也可以明示重取。按人去重，把旧心跳留在原目录。"""
+    history = tmp_path / "study"
+    history.mkdir()
+    frozen = tmp_path / "frozen.json"
+    first = tmp_path / "initial.json"
+    exam.seal(first, {"commit": "a"})
+    original = exam.seal(frozen, {"commit": "a"})
+    hashes = exam.archive(history, frozen, first)
+    old = {
+        "ids": np.array(["1", "2", "3"]),
+        "x": np.zeros((3, 16, 40)),
+        "has_pvc": np.ones(3, bool),
+        "has_sinus": np.ones(3, bool),
+    }
+    attempt = exam.attempt(history, "extract", "", frozen)
+    exam.save_beats(history, attempt, old, None)
+    with pytest.raises(ValueError, match="retry-note"):
+        exam.refreeze(history, frozen, hashes, {"commit": "b"}, " ")
+    exam.refreeze(history, frozen, hashes, {"commit": "b"}, "修改分拍")
+    new_hashes = exam.archive(history, frozen, first)
+    assert new_hashes == [original, exam.sha(frozen)]
+    with pytest.raises(ValueError, match="retry-note"):
+        exam.attempt(history, "reextract", " ", frozen)
+    previous = exam.previous_beats(history, new_hashes)
+    new = {k: v.copy() for k, v in old.items()}
+    new["x"][0] = 1
+    new["has_sinus"][:2] = False
+    second = exam.attempt(history, "reextract", "修正分拍", frozen)
+    exam.save_beats(history, second, new, previous)
+    record, data = exam.previous_beats(history, new_hashes)
+    assert record["changed_people"] == 2
+    assert np.array_equal(data["x"], new["x"])
+    exam.read_only(attempt / "beats.npz", record["previous_sha256"])
+    assert record["frozen_sha256"] == exam.sha(second / "frozen.json")
+    assert exam.sha(attempt / "frozen.json") == original
+    exam.stamp(history / "scoring.json")
+    with pytest.raises(ValueError, match="禁止"):
+        exam.refreeze(history, frozen, new_hashes, {"commit": "c"}, "再次更改")
+    for step in ("extract", "reextract", "score"):
+        with pytest.raises(ValueError, match="禁止"):
+            exam.attempt(history, step, "再试", frozen)
+
+
+def test_bad_waves(tmp_path: Path) -> None:
+    """空文件触发的第三方警告也可能带编号。每份坏记录都必须留下私有明细。"""
+    import warnings
+    from zipfile import ZipFile
+
+    from percuss.study.records import LEADS, Problems, extract
+
+    path = tmp_path / "waves.zip"
+    header = ",".join(LEADS) + "\n"
+    with ZipFile(path, "x") as archive:
+        archive.writestr("records/999911.csv", header)
+        archive.writestr("records/999922.csv", "I,II\n1,2\n")
+        archive.writestr(
+            "records/999933.csv", header + "1," * 11 + "\n" + "1," * 11 + "1\n"
+        )
+        archive.writestr("records/999944.csv", header + "a\n")
+    with (
+        warnings.catch_warnings(record=True) as leaked,
+        pytest.raises(Problems) as error,
+    ):
+        warnings.simplefilter("always")
+        extract(path, np.array([], dtype=str), False)
+    assert not leaked and "9999" not in str(error.value)
+    assert {row["id"] for row in error.value.details if "id" in row} == {
+        "999911",
+        "999922",
+        "999933",
+        "999944",
+    }
+    assert "记录缺数值 1 处" in str(error.value)
+    assert "导联缺失或名称异常 1 处" in str(error.value)
+
+
+def test_refreeze_pins_inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """只用临时文件模拟换提交。换模型、拟合记录、校准文件都不能重新冻结。"""
+    demo = tmp_path / "rehearsal"
+    clone = demo / "clone"
+    fit_dir = demo / "fit"
+    for path in (clone / "study", demo / "locked", fit_dir, tmp_path / "otva/pilot"):
+        path.mkdir(parents=True)
+    monkeypatch.chdir(clone)
+    raw = tmp_path / "otva/pilot/123.csv"
+    model = tmp_path / "seed"
+    train = fit_dir / "train.npz"
+    calibration = fit_dir / "calibration.npz"
+    sources = demo / "sources.json"
+    exam.seal(sources, {exam.WAVES: "fake", exam.DIAGNOSIS: "fake"})
+    files = [raw, model, train, calibration]
+    for f in [*files, Path("uv.lock"), Path("pyproject.toml")]:
+        f.write_bytes(b"original")
+    monkeypatch.setattr(exam, "pilot_table", lambda _: [{"HospitalID": "123"}])
+    monkeypatch.setattr(exam, "partition", lambda _: ["123"])
+    monkeypatch.setattr(exam, "model_files", lambda _: {"seeds": [model]})
+    monkeypatch.setattr(exam, "freeze_fit", lambda *_: None)
+    monkeypatch.setattr(
+        exam, "checkout", lambda freezing: ("a" if freezing else "b") * 40
+    )
+    exam.run("freeze", tmp_path, tmp_path, True, "")
+    frozen = Path("study/frozen.json")
+    first = exam.sha(frozen)
+    for f in files:
+        f.write_bytes(b"changed")
+        with pytest.raises(ValueError, match="首次冻结"):
+            exam.run("refreeze", tmp_path, tmp_path, True, "解析修正")
+        assert exam.sha(frozen) == first
+        f.write_bytes(b"original")
+    exam.run("refreeze", tmp_path, tmp_path, True, "解析修正")
+    latest = json.loads(frozen.read_text())
+    assert latest["replaces_sha256"] == first
+    assert latest["commit"] == "b" * 40 and latest["fit_commit"] == "a" * 40
+    exam.read_only(demo / "locked/study/frozen-001.json", first)
