@@ -27,6 +27,11 @@ NAMES = [
 ]
 
 
+def rate(value: float) -> str:
+    """页面的百分数都四舍五入到整数。"""
+    return f"{int(value * 100 + 0.5)}%"
+
+
 @pytest.fixture(scope="module")
 def simulated(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """使用随包模拟记录建立测试用报告，保留单独的 JSON 作核对。"""
@@ -49,7 +54,7 @@ def test_pairs_grid(page: Page) -> None:
     assert page.locator("#pair-groups tbody tr").evaluate_all(
         "rs=>rs.map(r=>[...r.cells].map(c=>c.innerText))"
     ) == [
-        [g["name"], str(g["count"]), f"{g['simulated']:.2%}", f"{g['real']:.2%}"]
+        [g["name"], str(g["count"]), rate(g["simulated"]), rate(g["real"])]
         for g in DATA["groups"]
     ]
     for phrase in [
@@ -62,6 +67,7 @@ def test_pairs_grid(page: Page) -> None:
         "终考后才定",
         "没有按比较次数收紧",
         "不是对某个人的判断",
+        "只要区间包含 50%",
     ]:
         assert phrase in page.locator("#pairs").inner_text()
     sites = DATA["sites"]
@@ -86,19 +92,17 @@ def test_pairs_grid(page: Page) -> None:
             modes.last.press("Enter")
         elif modes.last.get_attribute("aria-pressed") == "true":
             modes.first.click()
-        assert buttons.all_text_contents() == [
-            f"{int(r[key] * 100 + 0.5)}%" for r in ordered
-        ]
+        assert buttons.all_text_contents() == [rate(r[key]) for r in ordered]
     for i, r in enumerate(ordered):
         buttons.nth(i).focus()
         text = page.locator("#pair-detail").inner_text()
         for site in ("a", "b"):
             assert NAMES[sites.index(r[site])] in text
         assert (
-            f"真人终考为 {r['real']:.2%}，95% 区间为 {r['low']:.2%} 至 {r['high']:.2%}"
+            f"真人终考为 {rate(r['real'])}，95% 区间为 {rate(r['low'])} 至 {rate(r['high'])}"
             in text
         )
-        assert f"模拟为 {r['simulated']:.2%}" in text
+        assert f"模拟为 {rate(r['simulated'])}" in text
         assert ("看得出能分开" if r["low"] > 0.5 else "没有看出能分开") in text
 
 
@@ -111,7 +115,7 @@ def test_pairs_keyboard(page: Page, tmp_path: Path) -> None:
     assert "WebGL" in page.locator("#heart").inner_text()
     cells = page.locator("#pair-grid button")
     cells.first.click()
-    assert "50.00% 至" in page.locator("#pair-detail").inner_text()
+    assert "50% 至" in page.locator("#pair-detail").inner_text()
     assert "没有看出能分开" in page.locator("#pair-detail").inner_text()
     for key, idx in [
         ("ArrowDown", 1),

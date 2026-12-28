@@ -19,10 +19,10 @@ interface Comparison {
   pairs: Pair[];
 }
 
-// 格内取整，详情保留汇总文件的全部有效小数。
-function rate(value: number | null, digits = 0) {
+// 每个部位只有十几到几十人，百分数取整，不写出更高的精度。
+function rate(value: number | null) {
   if (value === null) return "—";
-  return (100 * value).toFixed(digits) + "%";
+  return Math.round(100 * value) + "%";
 }
 
 // 只有真人区间的下端严格高于一半，才有把握说能分开。
@@ -49,8 +49,8 @@ export function pairs(candidates?: string[]) {
     tr.append(
       th,
       text("td", String(group.count)),
-      text("td", rate(group.simulated, 2)),
-      text("td", rate(group.real, 2)),
+      text("td", rate(group.simulated)),
+      text("td", rate(group.real)),
     );
   }
   const table = byId<HTMLTableElement>("pair-grid");
@@ -70,7 +70,7 @@ export function pairs(candidates?: string[]) {
       title,
       text(
         "p",
-        `真人终考为 ${rate(row.real, 2)}，95% 区间为 ${rate(row.low, 2)} 至 ${rate(row.high, 2)}，${verdict(row)}。模拟为 ${rate(row.simulated, 2)}。`,
+        `真人终考为 ${rate(row.real)}，95% 区间为 ${rate(row.low)} 至 ${rate(row.high)}，${verdict(row)}。模拟为 ${rate(row.simulated)}。`,
       ),
     );
   }
