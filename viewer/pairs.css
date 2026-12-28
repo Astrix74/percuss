@@ -1,0 +1,141 @@
+/* 两页使用相同的下三角矩阵。窄屏时优先让出数字所需的空间。 */
+#pairs table {
+  table-layout: fixed;
+}
+#pairs th,
+#pairs td {
+  text-align: center;
+}
+#pairs th:first-child {
+  text-align: left;
+}
+#pairs tbody th {
+  background: none;
+}
+#pair-candidates {
+  color: var(--accent);
+  font-weight: 600;
+}
+#pair-groups {
+  margin: 18px 0 24px;
+}
+#pair-groups caption {
+  color: var(--soft);
+}
+.pair-tools,
+.pair-tools > div {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+}
+.pair-tools button {
+  padding: 6px 14px;
+}
+#pair-grid {
+  border-collapse: separate;
+  border-spacing: 3px;
+  margin: 10px -3px;
+  width: calc(100% + 6px);
+}
+#pair-grid th {
+  font-size: 0.94rem;
+  padding: 6px 4px;
+  border: none;
+}
+#pair-grid th:first-child {
+  width: 245px;
+}
+#pair-grid td {
+  padding: 0;
+  border: none;
+}
+#pair-grid .listed {
+  color: var(--accent);
+  background: var(--selected);
+  font-weight: 700;
+}
+#pair-grid button {
+  background: var(--wash);
+  border: none;
+  border-radius: 4px;
+  padding: 8px 0;
+  width: 100%;
+  min-height: 40px;
+  justify-content: center;
+  font-weight: 600;
+}
+#pair-grid button.mid {
+  background: var(--selected);
+}
+#pair-grid button.high {
+  color: var(--paper);
+  background: var(--accent);
+}
+#pair-grid button:is([aria-pressed="true"], :hover) {
+  color: var(--paper);
+  background: var(--second);
+  box-shadow: none;
+}
+#pair-grid button:focus-visible {
+  outline-offset: 1px;
+}
+#pair-detail {
+  border-left: 3px solid var(--second);
+  padding: 10px 14px;
+  background: var(--wash);
+  margin: 14px 0;
+}
+#pair-detail strong {
+  color: var(--second);
+}
+#pair-detail p {
+  margin: 2px 0 0;
+  color: var(--ink);
+}
+@media (max-width: 850px) {
+  #pair-grid th:first-child {
+    width: 160px;
+  }
+  #pair-grid button {
+    font-size: 0.87rem;
+  }
+}
+@media (max-width: 620px) {
+  #pair-groups td,
+  #pair-groups th {
+    font-size: 0.88rem;
+    padding: 7px 1px;
+  }
+  #pair-groups th:first-child {
+    width: 25%;
+  }
+  #pair-groups th:nth-child(2) {
+    width: 17%;
+  }
+  #pair-grid {
+    border-spacing: 1px 3px;
+    margin-inline: -1px;
+    width: calc(100% + 2px);
+  }
+  #pair-grid th {
+    padding: 4px 1px;
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+  #pair-grid th:first-child {
+    width: 28%;
+  }
+  /* 下三角的最后一列只有编号，给相邻七列多留一些数字间距。 */
+  #pair-grid thead th:last-child {
+    width: 5%;
+  }
+  #pair-grid button {
+    font-size: clamp(0.66rem, 3.05vw, 0.85rem);
+    height: 100%;
+    letter-spacing: -0.035em;
+  }
+  #pair-detail {
+    padding: 10px;
+  }
+}

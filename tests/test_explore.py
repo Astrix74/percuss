@@ -43,6 +43,7 @@ def test_explore_data(exploration: dict) -> None:
         *MODEL.iterdir(),
         PAGE,
         PAGE.with_name("report.html"),
+        PAGE.with_name("pairs.json"),
         PAGE.with_name("simulated-outflow.csv"),
     ]
     assert sum(f.stat().st_size for f in files) < 20_000_000
@@ -212,7 +213,8 @@ def test_explore_published() -> None:
     prior, after = [list(map(int, row[1:])) for row in rows if len(row) == 6]
     first = int(next(row[-1] for row in rows if len(row) == 5 and row[0] == "校准后"))
     assert "校准用的 80 人里只有 17 人来自左侧" in totals
-    assert re.findall(r"<th>(.*?)</th>", html) == [
+    summary = html.split('<section id="totals">')[1].split("</section>")[0]
+    assert re.findall(r"<th>(.*?)</th>", summary) == [
         "条件",
         "左右判对",
         "把握至少八成却判错",
@@ -232,7 +234,9 @@ def test_explore_published() -> None:
     n, m = published["primary"]["n"], published["sites"]["n"]
     metrics = published["sites"]["methods"]["main"]
     covered = round(metrics["coverage"]["estimate"] * m)
-    cells = re.findall(r"<td>(.*?)</td>", html.split("<tfoot>")[1].split("</tfoot>")[0])
+    cells = re.findall(
+        r"<td>(.*?)</td>", summary.split("<tfoot>")[1].split("</tfoot>")[0]
+    )
     assert cells == [
         "真人终考",
         *(

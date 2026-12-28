@@ -1,4 +1,5 @@
 // 从内嵌的二进制表读取模拟记录，把选点、条件、播放和模型答案保持在同一状态。
+import { pairs } from "./pairs";
 import { chart } from "./ecg";
 import { heart, type Simulation, type Surface } from "./heart";
 import { byId, names, percent, player, text } from "./shared";
@@ -377,3 +378,4 @@ guides.forEach((guide, i) => {
 
 layer(origins[source].inner);
 update();
+pairs();

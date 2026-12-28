@@ -19,6 +19,6 @@ jobs:
       - run: pnpm --dir viewer check
       - run: uv sync --locked --python 3.12
       - run: uv run playwright install --with-deps chromium --only-shell
-      - run: uv run pytest -m browser tests/test_viewer_browser.py tests/test_explore_browser.py
+      - run: uv run pytest -m browser tests/test_viewer_browser.py tests/test_explore_browser.py tests/test_pairs_browser.py
         env:
           OMP_NUM_THREADS: "1"

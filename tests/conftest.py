@@ -11,16 +11,19 @@ import pytest
 from playwright.sync_api import Browser, Page, sync_playwright
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture(scope="session")
 def browser() -> Iterator[Browser]:
-    """在无外网的页面使用软件 WebGL，不需要工作站配备显卡。"""
+    """整组只启动和关闭一次浏览器。每项测试仍在独立的离线上下文里运行。"""
     with sync_playwright() as engine:
         instance = engine.chromium.launch(
             channel=os.getenv("PERCUSS_BROWSER"),
             args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
         )
-        yield instance
-        instance.close()
+        try:
+            yield instance
+            assert not instance.contexts, "测试结束时仍有浏览器上下文未关闭。"
+        finally:
+            instance.close()
 
 
 @pytest.fixture
@@ -46,8 +49,10 @@ def page(browser: Browser) -> Iterator[Page]:
             else None
         ),
     )
-    yield current
-    current.close()
+    try:
+        yield current
+    finally:
+        current.close()
     assert not errors
 
 
