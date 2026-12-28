@@ -68,7 +68,7 @@ uv run percuss train --single --jobs 1
 ## 从哪里开始读
 
 - **想了解项目**，从[概览和术语表](docs/overview.md)读到[数据与许可](docs/data.md)、[终考结果](study/results.md)和[后续计划](docs/roadmap.md)。
-- **想接入自己的模型**，能用 Python 类接收数值数组、为每例返回 48 个概率的模型都可按[接入指南](docs/guides/add-a-model.md)参加考试，ChatGPT 这类大语言模型目前不适合。
+- **想接入自己的模型**，能用 Python 类接收数值数组、为每例返回 48 个概率的模型都可按[接入指南](docs/guides/add-a-model.md)参加考试。大语言模型可以在[小考场](docs/guides/llm-quiz.md)逐题读波形数字，再与随包模型和简单规则比较。
 - **想运行和核对实验**，看[运行指南](docs/guides/run.md)、[实验经过](docs/research/README.md)和[正式研究记录](study/README.md)。
 - **想修改代码**，先读[架构和数据流](docs/architecture.md)、[模块规格](docs/specs/README.md)、[决策记录](docs/decisions/README.md)和[贡献指南](CONTRIBUTING.md)。
 
