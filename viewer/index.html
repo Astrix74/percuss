@@ -1,0 +1,95 @@
+<!doctype html>
+<!-- 单人报告只读取文件内的模拟数据和本次推断结果。 -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src '@@codeHash@@'; style-src '@@styleHash@@'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>室性早搏起点报告 · Percuss</title>
+<style>@@style@@</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="mast"><strong>Percuss</strong><span id="metadata"></span></div>
+  <div class="headline"><h1>室性早搏起点报告</h1><b id="simulated" hidden>模拟数据</b></div>
+  <p>本报告根据十二导联心电图估计早搏从心室哪一侧开始。仅供研究和教学，不能用于诊断。</p>
+  <div id="warnings"></div>
+</header>
+<section id="direction">
+  <h2>左右判断</h2>
+  <p id="decision"></p>
+  <div class="pair estimates">
+    <article><h3>神经网络模型</h3><div class="reading">左侧概率 <strong id="model-left"></strong></div><meter id="model-meter" aria-label="模型的左侧概率"></meter><p>模型综合比较八个导联的波形。</p></article>
+    <article><h3>V2 规则</h3><div class="reading">左侧概率 <strong id="rule-left"></strong></div><meter id="rule-meter" aria-label="V2 规则的左侧概率"></meter><p id="ratio"></p></article>
+  </div>
+  <div id="accuracy">
+    <p>左侧概率达到 50% 时，方向偏左。我们用未参与开发的真人记录做了最后一次检验，称为终考。两种方法各判对了 234 人中的 215 人。</p>
+    <p id="confidence"></p>
+  </div>
+</section>
+<section>
+  <h2>选中的心跳</h2>
+  <p>每行是一条导联。横轴的 0 毫秒是波形变化的能量中心。两次心跳各自做了幅度归一，不能从图中读出毫伏值。</p>
+  <div class="pair" id="beats">
+    <article><h3 class="pvc">室性早搏 <span id="pvc-number"></span></h3><div id="pvc-chart"></div></article>
+    <article><h3 class="sinus">正常心跳 <span id="sinus-number"></span></h3><div id="sinus-chart"></div></article>
+  </div>
+  <table><caption>按波形相似度分组后的心跳</caption>
+    <thead><tr><th>组号</th><th>出现次数</th><th>宽度</th><th>本次用途</th></tr></thead>
+    <tbody id="groups"></tbody>
+  </table>
+  <details><summary>怎样改选早搏？</summary><p>将 RECORD.csv 换成原文件路径，将编号换成上表的组号。人工改选的结果未经终考检验。</p><code id="command"></code></details>
+</section>
+<section id="locations">
+  <h2>候选部位</h2>
+  <p class="caution" id="view-only" hidden>模型对这份记录不下结论，名单只供查看，不能当作判断。</p>
+  <p>假定起点属于终考比较的 11 个部位，按概率从高到低列入名单，直到累计达到 80%。终考中，202 人里有 86% 的真实部位在名单内，平均每人列出 5.0 个部位。</p>
+  <p id="outside"></p>
+  <p>选择部位可查看心脏上的位置。初始演示固定选用肺动脉瓣前窦，与概率排名无关。</p>
+  <div class="pair anatomy">
+    <div id="sites" aria-label="选择部位"></div>
+    <figure>
+      <figcaption id="selection" aria-live="polite"></figcaption>
+      <div class="heart" id="map"></div>
+      <p>颜色越深，部位的整体概率越高。绿色标出所选部位，圆点标出模拟起点。默认从正面看，病人左侧在图的右边。可拖动心脏改变视角。</p>
+      <p>红色短管是主动脉，蓝色短管是肺动脉。切换到上方，可看清标示四个瓣膜位置的圆环。</p>
+    </figure>
+  </div>
+</section>
+<section id="simulation">
+  <h2>激动过程</h2>
+  <p>这是平均心脏的模拟过程，不是这位病人的心脏。激动指心肌收到电信号后依次响应，橙色表示已经激动的区域。</p>
+  <div class="controls"><label for="origin">模拟起点</label><select id="origin"></select></div>
+  <div class="pair animation">
+    <div id="spread" class="heart"></div>
+    <div id="timeline"></div>
+  </div>
+  <div class="controls transport">
+    <button type="button" id="play">播放</button>
+    <input type="range" id="time" aria-label="起搏后经过的毫秒数" min="0" value="0" step="1">
+    <output id="clock" for="time"></output>
+  </div>
+  <p>从起搏时刻开始慢放 20 倍。拖动滑块或按左右方向键，可以逐毫秒查看心肌激动和模拟心电图。</p>
+</section>
+<section>
+  <h2>相似的模拟早搏</h2>
+  <p>模型先选出概率最高的五个分块，再从每块取一个与这次早搏最相似的模拟早搏。这里按相关系数从高到低排列。相关系数越接近 1，波形越相似。波形相似不能证明起点相同。</p>
+  <div class="pair compare">
+    <div id="matches"></div>
+    <article><h3 class="legend"><span class="pvc">选中的早搏</span><span class="sinus">模拟早搏</span></h3><div id="overlay"></div></article>
+  </div>
+</section>
+<footer>
+  <h2>适用范围</h2>
+  <p>终考只检验了一家医院的流出道早搏。流出道是血液离开心室时经过的区域。其他起点、有结构性心脏病或佩戴起搏器的人没有经过验证，程序也不能可靠地识别这些情况。</p>
+  <p>参考心脏来自 Cristobal Rodero 等人的四腔心形状模型（doi:10.5281/zenodo.4593739），经心室提取、网格简化和瓣膜拟合。模拟采用 Jule Bender 等人的平均躯干和电极（doi:10.5281/zenodo.20086105）。两份数据均按 CC BY 4.0 授权（creativecommons.org/licenses/by/4.0/）。</p>
+  <details><summary id="version"></summary><p>以下是各文件的 SHA-256 校验值。</p><dl id="hashes"></dl></details>
+</footer>
+</main>
+<!-- @@license@@ -->
+<script type="application/json" id="reference">@@reference@@</script>
+<script type="application/json" id="report">__PERCUSS_REPORT__</script>
+<script>@@script@@</script>
+</body>
+</html>

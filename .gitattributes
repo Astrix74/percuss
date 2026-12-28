@@ -1,0 +1,3 @@
+# 这两个生成文件按字节核对，保留原始换行，合并时从源码重新生成。
+src/percuss/viewer/report.html binary linguist-generated=true
+viewer/reference.json binary linguist-generated=true

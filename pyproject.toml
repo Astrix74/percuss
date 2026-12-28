@@ -38,6 +38,9 @@ venv = ".venv"
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
-addopts = "-m 'not realdata'"
-markers = ["realdata: 使用本地下载并校验过的模型和试验组"]
+addopts = "-m 'not realdata and not browser'"
+markers = [
+  "realdata: 使用本地下载并校验过的模型和试验组",
+  "browser: 用 Playwright 离线打开模拟报告",
+]
 cache_dir = "runs/cache/pytest"

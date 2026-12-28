@@ -39,6 +39,22 @@ uv run python checks/check.py study
 
 物理和推断检查有不通过项时返回非零。是否允许继续看[物理规格](docs/specs/physics.md)。研究成绩未达标必须保留原值和原标准。错误分析与报警检查报告比较结果，不设成绩门槛。
 
+## 离线网页
+
+使用现成的报告和运行默认测试都不需要 Node。修改前端时，使用 Node 24 和 pnpm 11.18.0。在仓库根目录运行以下命令。
+
+```sh
+pnpm --dir viewer install --frozen-lockfile --ignore-scripts
+pnpm --dir viewer build
+pnpm --dir viewer check
+uv run playwright install chromium --only-shell
+uv run pytest -m browser tests/test_viewer_browser.py
+```
+
+提交前端源码和生成的 `src/percuss/viewer/report.html`。持续集成只运行检查，不覆盖已提交的模板。`check` 先检查类型，再将内存中的构建结果与已提交文件逐字节比较。浏览器测试只用模拟数据。可设置 `PERCUSS_BROWSER=chrome` 选用本机 Chrome，设置 `PERCUSS_SCREENSHOTS` 指定四张整页截图的保存目录。
+
+只有参考心脏或模拟数据变动时才需要重新生成 `viewer/reference.json`。先准备本地平均心脏原始压缩包、心室缓存和平均躯干，再运行 `uv run python checks/reference.py`。重新构建模板后，用 `uv run pytest -m realdata tests/test_reference_realdata.py` 与重新计算的结果比较。
+
 ## 提交
 
 用 `type(scope): subject`，例如 `docs(signal): 说明分拍宽度和评分宽度的区别`。标题写出行为变化。正文列出涉及的规则编号、验证命令和结果。根 README 不超过 120 行，新文档每份不超过 250 行，图用中文节点的 Mermaid。测试引用只写函数名，源码路径用行内代码。

@@ -1,8 +1,10 @@
 """用合成记录核对单人命令、模型完整性和 JSON 的含义。"""
 
 import json
+import math
 import shutil
 from hashlib import sha256
+from io import StringIO
 from pathlib import Path
 
 import numpy as np
@@ -16,6 +18,7 @@ from percuss.infer.locate import locate
 from percuss.metrics.classification import detailed
 from percuss.signal.beats import Cluster, choose, read_csv, split
 from percuss.signal.prepare import LEADS
+from percuss.viewer.record import parse
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "src/percuss/viewer"
@@ -25,13 +28,36 @@ HEADER = ",".join(LEADS)
 ROW = ",".join(["0"] * 12)
 
 
+def test_v2_control(tmp_path: Path) -> None:
+    """从示例的 V2 波形独立核算 R 波占比和左侧概率，检查系数的方向。"""
+    path = tmp_path / "sample.csv"
+    shutil.copyfile(EXAMPLE, path)
+    run(path)
+    data = json.loads((tmp_path / "result.json").read_text())
+    wave = data["leads"]["pvc"][data["leads"]["names"].index("V2")]
+    ratio = max(wave) / (max(wave) - min(wave))
+    params = json.loads((MODEL / "v2.json").read_text())
+    expected = 1 / (1 + math.exp(-params["intercept"] - params["slope"] * ratio))
+    assert data["v2"]["ratio"] == pytest.approx(ratio, abs=1e-12)
+    assert data["v2"]["left"] == pytest.approx(expected, abs=1e-12)
+
+
+def test_inferred_duration_limit() -> None:
+    """不指定采样率时，也要按时间列推算的频率拒绝超过十分钟的记录。"""
+    content = StringIO(
+        "time," + HEADER + "\n" + "".join(f"{i / 500},{ROW}\n" for i in range(300001))
+    )
+    with pytest.raises(ValueError, match="第 300002 行.*10 分钟"):
+        parse(content, None)
+
+
 def run(path: Path, *args: str, code: int = 0) -> str:
     """指定独立的输出文件，检查返回码，失败时不得写出定位。"""
     out = path.with_name("result.html")
     result = CliRunner().invoke(app, ["locate", str(path), *args, "--out", str(out)])
     assert result.exit_code == code, result.output
     if code:
-        assert not out.with_suffix(".json").exists()
+        assert not out.exists() and not out.with_suffix(".json").exists()
     return result.output
 
 
