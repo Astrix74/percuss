@@ -4,10 +4,12 @@ import argparse
 import hashlib
 import json
 import os
+import signal
 import subprocess
 import sys
 from io import StringIO
 from pathlib import Path
+from typing import TextIO
 from xml.sax.saxutils import escape
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -184,6 +186,32 @@ sites.npz 中 patch_site 把分块映射到部位，detailed 列出十一部位�
     return digests
 
 
+def interrupt_extract(data: Path, runs: Path) -> None:
+    """仅在演练子进程中，读完第一份心电图就强制结束。"""
+    from percuss.cli import app
+    from percuss.study import records
+
+    def stop(stream: TextIO) -> tuple[np.ndarray, bool, bool]:
+        result = beats(stream)
+        os.kill(os.getpid(), signal.SIGKILL)
+        return result
+
+    records.beats = stop
+    app(
+        args=[
+            "study",
+            "--rehearsal",
+            "--extract",
+            "--data",
+            str(data),
+            "--runs",
+            str(runs),
+            "--retry-note",
+            "已核实缺数值并提交处理，验证取心跳中断",
+        ]
+    )
+
+
 def rehearse(data: Path, runs: Path) -> None:
     """真实调用三步命令，让诊断表在第一步期间不存在，逐次检查拒绝原因。"""
     demo = runs / "rehearsal"
@@ -285,7 +313,32 @@ def rehearse(data: Path, runs: Path) -> None:
         tamper(calibration, "refreeze", "changed_calibration", retry, note)
         tamper(demo / "fit/train.npz", "refreeze", "changed_fit", retry, note)
         invoke("refreeze_record", "refreeze", "", retry, note)
-        invoke("extract", "extract", "", retry, note)
+        killed = subprocess.run(
+            [
+                sys.executable,
+                __file__,
+                "--interrupt-extract",
+                "--data",
+                str(data),
+                "--runs",
+                str(runs),
+            ],
+            env={**os.environ, "PYTHONPATH": str(Path.cwd() / "src")},
+            check=False,
+        )
+        interrupted = history / "extract-002"
+        if (
+            killed.returncode != -signal.SIGKILL
+            or not (interrupted / "started.json").exists()
+            or (interrupted / "failed.json").exists()
+        ):
+            raise RuntimeError("没有在提取过程中强制结束")
+        results["interrupted"] = {
+            "code": killed.returncode,
+            "message": "提取第一份心电图后被强制结束",
+        }
+        invoke("interrupted_note", "extract", retry)
+        invoke("extract", "extract", "", retry, "取心跳中断，保留原尝试并重新提取")
         invoke("repeat_extract", "extract", "不能重复")
         note = "把缺数值处理限于恰好缺一个值的记录，重取核对"
         fix("if np.isnan(signal).any():", "if np.isnan(signal).sum() == 1:", note)
@@ -339,7 +392,7 @@ def check_history(demo: Path, manifest_hash: str) -> bool:
     commits = set()
     attempts = (
         ("extract-001",),
-        ("extract-002",),
+        ("extract-002", "extract-003"),
         ("reextract-001", "score-001", "score-002"),
         ("score-003",),
     )
@@ -368,7 +421,7 @@ def check_history(demo: Path, manifest_hash: str) -> bool:
             if step != "score-003":
                 name = (
                     "succeeded.json"
-                    if step in ("extract-002", "reextract-001")
+                    if step in ("extract-003", "reextract-001")
                     else "failed.json"
                 )
                 read_only(folder / name)
@@ -376,7 +429,7 @@ def check_history(demo: Path, manifest_hash: str) -> bool:
     for name in ("scoring.json", "completed.json"):
         read_only(history / name)
         times.append(json.loads((history / name).read_text())["time"])
-    original = history / "extract-002"
+    original = history / "extract-003"
     read_only(original / "extracted.json", sha(original / "succeeded.json"))
     read_only(history / "extracted.json", sha(history / "reextract-001/succeeded.json"))
     old = json.loads((original / "extracted.json").read_text())
@@ -447,6 +500,7 @@ def check(runs: Path) -> bool:
                 "changed_file",
                 "changed_beats",
                 "missing_note",
+                "interrupted_note",
                 "bad_record",
                 "bad_site",
                 "refreeze_note",
@@ -467,6 +521,14 @@ def check(runs: Path) -> bool:
                 Check("拒绝脏工作区、越序、重开和文件改动", int(refused), "=", 1),
             ]
         )
+        failure = json.loads((history / "extract-002/failed.json").read_text())
+        retry = json.loads((history / "extract-003/started.json").read_text())
+        recovered = (
+            actions["interrupted"]["code"] == -signal.SIGKILL
+            and failure["reason"] == "中断"
+            and bool(retry["change"])
+        )
+        checks.append(Check("取心跳中断留档、附说明重试", int(recovered), "=", 1))
         frozen = demo / "clone/study/frozen.json"
         read_only(frozen, evidence["frozen"])
         manifest = json.loads(frozen.read_text())
@@ -528,5 +590,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--runs", type=Path, required=True)
+    parser.add_argument(
+        "--interrupt-extract", action="store_true", help=argparse.SUPPRESS
+    )
     args = parser.parse_args()
-    rehearse(args.data.resolve(), args.runs.resolve())
+    if args.interrupt_extract:
+        interrupt_extract(args.data.resolve(), args.runs.resolve())
+    else:
+        rehearse(args.data.resolve(), args.runs.resolve())
