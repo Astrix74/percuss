@@ -1,7 +1,9 @@
-"""提供数据获取和可复现研究所需的命令行入口。"""
+"""提供单人报告、数据获取和可复现研究所需的命令行入口。"""
 
+import json
 from pathlib import Path
 from time import perf_counter
+from typing import Annotated
 
 import typer
 
@@ -9,6 +11,60 @@ from percuss.run import record
 from percuss.sources import SOURCES, fetch_group
 
 app = typer.Typer(no_args_is_help=True, help="从心肌激动模拟心电图，用于研究和教学。")
+
+
+@app.command()
+def locate(
+    record: Annotated[Path, typer.Argument(help="提供十二导联 CSV 文件。")],
+    fs: Annotated[
+        str | None,
+        typer.Option(
+            metavar="Hz", help="指定每秒采样次数。有等间隔的 time 列时可以省略。"
+        ),
+    ] = None,
+    beat: Annotated[
+        str | None, typer.Option(metavar="编号", help="改选早搏组，编号从 1 开始。")
+    ] = None,
+    out: Annotated[
+        Path, typer.Option(help="指定报告路径。当前只写出同名 JSON。")
+    ] = Path("report.html"),
+) -> None:
+    """从十二导联记录中选择早搏并生成单人报告，仅供研究和教学。"""
+    from percuss.viewer import NoEctopic, report
+    from percuss.viewer.record import read
+
+    def integer(value: str | None, option: str) -> int | None:
+        """用中文指出不是整数的选项，避免回显用户输入。"""
+        try:
+            return int(value) if value is not None else None
+        except ValueError:
+            raise ValueError(f"{option} 须填写整数。") from None
+
+    try:
+        target = out.with_suffix(".json")
+        if target.exists() and record.exists() and target.samefile(record):
+            raise ValueError("报告路径与输入文件相同，请更换 --out。")
+        recording = read(record, integer(fs, "--fs"))
+        if recording.duration_warning:
+            typer.echo(recording.duration_warning, err=True)
+        data = report(recording, integer(beat, "--beat"))
+        target.write_text(
+            json.dumps(data, ensure_ascii=False, allow_nan=False) + "\n",
+            encoding="utf-8",
+        )
+    except NoEctopic as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(3) from None
+    except ValueError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(2) from None
+    except RuntimeError as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(1) from None
+    except OSError:
+        typer.echo("无法写入报告，请检查输出目录和权限。", err=True)
+        raise typer.Exit(1) from None
+    typer.echo("已写入单人报告 JSON。仅供研究和教学，不能用于诊断。")
 
 
 @app.command()

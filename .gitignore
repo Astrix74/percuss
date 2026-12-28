@@ -1,6 +1,7 @@
 # 下载的数据、运行结果和只留在本机的设计资料
 /data/
 /runs/
+/report.json
 docs/reference/
 docs/archive/
 .venv/
