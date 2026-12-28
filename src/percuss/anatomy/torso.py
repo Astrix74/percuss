@@ -9,7 +9,7 @@ import numpy as np
 from scipy.spatial import KDTree
 
 from percuss.anatomy.heart import section
-from percuss.data.fetch import check_zip, verified
+from percuss.sources import check_zip, verified
 
 
 @dataclass(frozen=True)
@@ -31,7 +31,7 @@ class Torso:
         return self.electrodes[3:5].mean(axis=0)
 
     def jitter(self, rng: np.random.Generator) -> np.ndarray:
-        """按第 4.3 节扰动电极并重新投到最近面心。"""
+        """扰动电极并重新投到最近面心。"""
         pos = self.electrodes + rng.normal(0, 8, self.electrodes.shape)
         centers = self.centers
         return centers[KDTree(centers, leafsize=16).query(pos)[1]]

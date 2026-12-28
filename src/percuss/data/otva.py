@@ -8,8 +8,8 @@ from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
-from percuss.data.fetch import check_zip, verified
 from percuss.data.pilot import pilot_ids
+from percuss.sources import check_zip, verified
 
 
 def rows(path: Path) -> Iterator[dict[str, str]]:

@@ -1,4 +1,4 @@
-"""统一真人和模拟的采样、对齐、缩放及宽度测量。"""
+"""对齐模拟与真人心跳，提取方向、宽度和波形检索所需的特征。"""
 
 from dataclasses import dataclass
 from typing import Literal
@@ -24,7 +24,7 @@ def prepare(
     kind: Literal["ectopic", "sinus"] = "ectopic",
     window: tuple[int, int] | None = None,
 ) -> Beat:
-    """按第 6.2 节将一千赫兹心跳对齐到八导联共同的斜率能量中心。"""
+    """将一千赫兹心跳对齐到八导联共同的斜率能量中心。"""
     padded = np.pad(raw[INDEPENDENT], ((0, 0), (150, 150)), mode="edge")
     filtered = sosfiltfilt(LOW, padded, axis=1)
     energy = np.sum(np.gradient(filtered, axis=1) ** 2, axis=0)
@@ -47,9 +47,22 @@ def qrs_area(signal: np.ndarray) -> np.ndarray:
 
 
 def duration(signal: np.ndarray) -> int:
-    """按第 5.5 节在一毫秒插值后取斜率平方累积量的 2% 至 98% 区间。"""
+    """按一毫秒间隔插值后取斜率平方累积量的 2% 至 98% 区间。"""
     points = np.arange(40) * 5
     fine = np.stack([np.interp(np.arange(196), points, row) for row in signal])
     cumulative = np.cumsum(np.sum(np.gradient(fine, axis=1) ** 2, axis=0))
     start, end = np.searchsorted(cumulative, cumulative[-1] * np.array([0.02, 0.98]))
     return int(end - start)
+
+
+def fraction(beats: np.ndarray) -> np.ndarray:
+    """从八个独立导联的第四路提取早搏 V2 的 R 波占比。"""
+    v2 = beats[:, 3]
+    return v2.max(axis=1) / np.maximum(np.ptp(v2, axis=1), 1e-6)
+
+
+def unit(signals: np.ndarray) -> np.ndarray:
+    """八导联合并中心化，归一后的内积等于 Pearson 相关。"""
+    flat = signals.reshape(-1, 320).astype(np.float32)
+    flat -= flat.mean(axis=1, keepdims=True)
+    return flat / np.maximum(np.linalg.norm(flat, axis=1, keepdims=True), 1e-12)

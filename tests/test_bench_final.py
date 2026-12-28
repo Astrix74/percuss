@@ -10,16 +10,17 @@ from safetensors.torch import save_file
 from typer.testing import CliRunner
 
 from percuss.anatomy.sites import DETAILED
-from percuss.audit.mismatch import Sample, side
 from percuss.bench import final, frozen
 from percuss.bench.models import Network, Transformer, Trees, resnet
 from percuss.bench.scoring import same_size, site_order
 from percuss.cli import app
-from percuss.infer.library import BLOCK, block_path
 from percuss.infer.network import network
-from percuss.physics.simulation import PHYSICS_VERSION
+from percuss.metrics.bootstrap import Sample
+from percuss.metrics.classification import side
 from percuss.run import save, write_json
-from percuss.study.exam import read_only, seal, stamp
+from percuss.simulate.batch import PHYSICS_VERSION
+from percuss.simulate.library import BLOCK, block_path
+from percuss.study.files import read_only, seal, stamp
 
 
 def test_same_size() -> None:
@@ -72,9 +73,11 @@ def complete(locked: Path, corrupt: str = "") -> np.ndarray:
 def test_refuse_before_completion(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """主评分完成前，补充考试不得读取模型或逐人数据。"""
     locked = temporary_exam(tmp_path, monkeypatch)
 
     def forbidden(*args: object) -> None:
+        """发现提前读取时立即使测试失败。"""
         pytest.fail("主评分前不能读取任何其他文件")
 
     monkeypatch.setattr(final, "read_inputs", forbidden)
@@ -89,6 +92,7 @@ def test_refuse_before_completion(
 def test_bad_data_consumes_attempt(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, corrupt: str
 ) -> None:
+    """评分开始后即使数据校验失败，也不能再次考试。"""
     locked = temporary_exam(tmp_path, monkeypatch)
     complete(locked, corrupt)
     stub = {"pilot_site_order": DETAILED.tolist()}
@@ -165,6 +169,7 @@ def test_exam_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     visits = []
 
     def check_marker(history: Path, checks: dict):
+        """在读取逐人资料的瞬间核对开始标记。"""
         read_only(locked / "bench/started.json")
         visits.append(history)
         return original(history, checks)

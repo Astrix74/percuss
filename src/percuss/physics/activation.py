@@ -11,7 +11,7 @@ from percuss.anatomy.heart import Heart
 
 @dataclass(frozen=True)
 class Tissue:
-    """给出设计第 5.1 节的典型速度、层间延迟和平台期回落比例。"""
+    """给出模拟心肌激动用的典型速度、层间延迟和平台期回落比例。"""
 
     speed: float = 0.75
     ratio: float = 0.42
@@ -22,7 +22,7 @@ class Tissue:
 
 
 def muscle_times(heart: Heart, tissue: Tissue) -> np.ndarray:
-    """按第 5.1 节的椭球传播公式计算每条边的耗时，两端纤维投影平方取平均。"""
+    """按椭球传播公式计算每条边的耗时，两端纤维投影平方取平均。"""
     a, b = heart.edges.T
     delta = heart.nodes[b] - heart.nodes[a]
     length2 = np.einsum("ij,ij->i", delta, delta)
@@ -45,7 +45,7 @@ class Activation:
         self.layer = layer = heart.fast
         a, b = heart.edges.T
         ordinary = muscle_times(heart, tissue)
-        # 第 5.1 节的快速层贴着内膜。薄室间隔两面的节点可能相邻，但连线会穿过普通心肌。
+        # 快速层贴着内膜。薄室间隔两面的节点可能相邻，但连线会穿过普通心肌。
         linked = layer[a] & layer[b] & (heart.right[a] == heart.right[b])
         u, v = a[linked], b[linked]
         fast = np.linalg.norm(heart.nodes[u] - heart.nodes[v], axis=1) / tissue.purkinje
@@ -72,7 +72,7 @@ class Activation:
     def origins(
         self, rng: np.random.Generator | None = None
     ) -> list[tuple[np.ndarray, float]]:
-        """按第 5.4 节选取五处出发点，每处保留十二个节点及本次出发时间。"""
+        """为正常激动选取五处出发点，每处保留十二个节点及本次出发时间。"""
         heart = self.heart
         coordinates = heart.coords
         eligible = self.layer & (heart.valve_distance > 20) & (coordinates.z < 0.8)

@@ -1,44 +1,13 @@
-"""用合成数据检查 CT 朝向、方向窗和试验组对照的计算。"""
+"""检查 V2 留一预测、两版互考和物理不合格时的停止条件。"""
 
-from dataclasses import astuple
 from pathlib import Path
 
 import numpy as np
 
-from percuss.anatomy.patient import Pose, draw
-from percuss.physics.activation import Tissue
-
-
-def test_typical_angles_and_draw_order() -> None:
-    """与 CT 朝向版同种子对照，只有第九项速度改用文献范围，后续电极抽样不变。"""
-    lower = np.array([-26, -19, -9, -15, -20, 18, 0.6, 0.36, 1.5, 0.4, 12, 0])
-    upper = np.array([-5, 6, 16, 15, 15, 52, 0.85, 0.48, 2.6, 0.6, 28, 0.35])
-    np.testing.assert_array_equal(astuple(Pose())[:3], (lower[:3] + upper[:3]) / 2)
-    assert Tissue().purkinje == 1.5
-    old, new = (np.random.default_rng(20261227) for _ in range(2))
-    for _ in range(20):
-        previous = old.uniform(lower, upper)
-        pose, tissue = draw(new)
-        values = np.array(astuple(pose) + astuple(tissue))
-        np.testing.assert_array_equal(np.delete(values, 8), np.delete(previous, 8))
-        np.testing.assert_allclose(values[8], 1 + (previous[8] - 1.5) / 1.1, rtol=1e-14)
-        np.testing.assert_array_equal(old.normal(size=(9, 3)), new.normal(size=(9, 3)))
-
-
-def test_late_v1_negative() -> None:
-    """让 V1 只在最后三十毫秒转负，旧窗应漏掉这一段而能量对齐窗能看到。"""
-    from percuss.signal.prepare import prepare, qrs_area
-
-    ecg = np.zeros((12, 260))
-    ecg[6, 115:170] = 0.1
-    ecg[6, 170:200] = -1
-    assert ecg[6, 30:170].sum() > 0
-    assert qrs_area(prepare(ecg).signal)[2] < 0
-
 
 def test_v2_withheld_label() -> None:
     """只翻转留出者的真假标签，其本人的留一概率必须逐值不变。"""
-    from study.v2 import v2_fraction, v2_probabilities
+    from checks.v2 import v2_fraction, v2_probabilities
 
     waves = np.zeros((12, 8, 40))
     peaks = np.linspace(0.02, 0.95, len(waves))
@@ -58,61 +27,17 @@ def test_v2_withheld_label() -> None:
         assert np.any(alternative != baseline)
 
 
-def test_paired_auc_with_ties() -> None:
-    """在含重复病人与并列分数的重抽样本上用逐次排序复核加权 AUC 差。"""
-    from sklearn.metrics import roc_auc_score
-
-    from percuss.infer.calibrate import paired_auc_interval, paired_samples
-
-    y = np.arange(16) % 3 == 0
-    model = np.arange(16) % 4
-    other = np.arange(16) % 5
-    samples = paired_samples(y, 60)
-    delta = [
-        np.asarray(roc_auc_score(y[i], model[i])).item()
-        - np.asarray(roc_auc_score(y[i], other[i])).item()
-        for i in samples
-    ]
-    np.testing.assert_allclose(
-        paired_auc_interval(y, model, other, samples),
-        np.quantile(delta, [0.025, 0.975]),
-    )
-
-
-def test_exam_noise() -> None:
-    """互考沿用原有考试噪声。同折两种模型的早搏相同，仅早搏模型的其余通道全零。"""
-    from percuss.infer.training import exam_inputs
-
-    x = np.ones((2, 40, 16, 40), dtype=np.float32)
-    old = np.random.default_rng([1, 3]).normal(0, 0.12, (80, 16, 40)).astype(np.float32)
-    paired = exam_inputs(x, 3, True)
-    control = exam_inputs(x, 3, False)
-    np.testing.assert_array_equal(paired, 1 + old)
-    np.testing.assert_array_equal(control[:, :8], paired[:, :8])
-    assert np.all(control[:, 8:] == 0)
-
-
-def test_window_is_descriptive_only(tmp_path: Path) -> None:
-    """两个方向窗一过一败时，只能由能量对齐窗决定是否通过。"""
-    from study.report import Check, report
-
-    row = Check("右室流出道 V1 向下", 0.91, "≥", 0.90, "%", old_window=0.75)
-    assert report("physics", tmp_path, [row])
-    assert "75.00%" in (tmp_path / "check/physics.json").read_text()
-    assert not Check("右室流出道 V1 向下", 0.75, "≥", 0.90, "%", old_window=0.91).passed
-
-
 def test_cross_exam(tmp_path: Path) -> None:
     """用两份合成试题和两套权重检查互考的行列，并拒绝起点不配对的比较。"""
     import pytest
     import torch
     from safetensors.torch import save_file
 
+    from checks.cross_exam import PREVIOUS, compare_fold
+    from percuss.infer.folds import exam_inputs
     from percuss.infer.network import network, probabilities
-    from percuss.infer.training import exam_inputs
-    from percuss.physics.simulation import PHYSICS_VERSION
     from percuss.run import save
-    from study.cross_exam import PREVIOUS, compare_fold
+    from percuss.simulate.batch import PHYSICS_VERSION
 
     torch.set_num_threads(1)
     rng = np.random.default_rng(3)
@@ -181,11 +106,11 @@ def test_blocked_inference(tmp_path: Path, monkeypatch) -> None:
 
     import pytest
 
-    from percuss.infer.library import PhysicsFailed, build
-    from percuss.physics.simulation import PHYSICS_VERSION
     from percuss.run import write_json
+    from percuss.simulate.batch import PHYSICS_VERSION
+    from percuss.simulate.library import PhysicsFailed, build
 
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "study"))
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "checks"))
     inference = importlib.import_module("inference")
     write_json(
         tmp_path / "check/physics.json",

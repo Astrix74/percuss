@@ -21,7 +21,7 @@ def twelve(potential: np.ndarray) -> np.ndarray:
 
 
 def ecg(weights: np.ndarray, activation: np.ndarray, slope: float) -> np.ndarray:
-    """按第 5.3 节用毫秒直方图卷积动作电位，前置三十毫秒基线。"""
+    """用毫秒直方图卷积动作电位，前置三十毫秒基线。"""
     if not np.isfinite(activation).all():
         raise ValueError("存在未激动的心肌节点")
     ticks = (activation + 30).astype(np.int32)

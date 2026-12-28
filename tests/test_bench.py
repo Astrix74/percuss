@@ -8,15 +8,16 @@ import pytest
 import torch
 from typer.testing import CliRunner
 
-from percuss.audit.mismatch import side
-from percuss.audit.worlds import ANGLES, WORLDS, Fold, audit_root
+from percuss.audit.worlds import ANGLES, WORLDS, audit_root
 from percuss.bench import exam, runner, scoring, validate
 from percuss.bench.models import Neighbors, Transformer, resnet
 from percuss.cli import app
 from percuss.data.pilot import Pilot
-from percuss.infer.library import assignments, split_cases
+from percuss.infer.folds import Fold, split_cases
 from percuss.infer.network import network
+from percuss.metrics.classification import side
 from percuss.run import save
+from percuss.simulate.library import assignments
 
 
 @pytest.mark.parametrize(
@@ -31,11 +32,13 @@ from percuss.run import save
     ],
 )
 def test_reject(p: np.ndarray, message: str) -> None:
+    """外接模型返回的概率不合法时，考场应指出原因。"""
     with pytest.raises(ValueError, match=message):
         validate(p, 2)
 
 
 def test_split(tmp_path: Path) -> None:
+    """选参时留出整组解剖，并排除所有折的考试病人。"""
     cases = assignments(4500)
     heart = np.array([c.heart for c in cases])
     torso = np.array([c.torso for c in cases])
@@ -54,7 +57,10 @@ def test_split(tmp_path: Path) -> None:
 
 
 def test_networks() -> None:
+    """检查两个对照网络的参数量和分块输出形状。"""
+
     def params(model: torch.nn.Module) -> int:
+        """计算参数总数，与基准网络作比较。"""
         return sum(p.numel() for p in model.parameters())
 
     cnn = params(network())
@@ -162,6 +168,7 @@ def test_readme_cli_and_resume(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) 
     assert "## prior" in (tmp_path / "check/bench-tables.md").read_text()
 
     def unexpected(*args: object) -> None:
+        """发现完整断点被重复计算时立即使测试失败。"""
         pytest.fail("完整断点不能重算")
 
     monkeypatch.setattr(exam, "training", unexpected)

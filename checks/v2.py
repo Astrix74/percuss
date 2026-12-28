@@ -5,12 +5,8 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import roc_auc_score
 
 from percuss.data.pilot import Pilot
-from percuss.infer.calibrate import (
-    RESAMPLE_SEED,
-    PilotScores,
-    paired_auc_interval,
-    paired_samples,
-)
+from percuss.infer.calibrate import PilotScores
+from percuss.metrics.bootstrap import RESAMPLE_SEED, paired_auc_interval, paired_samples
 
 DRAWS = 4000
 COUNTS = {

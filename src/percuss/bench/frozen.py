@@ -64,7 +64,7 @@ def tree_probabilities(path: Path, x: np.ndarray) -> np.ndarray:
 
 
 def trained_probabilities(name: str, path: Path, x: np.ndarray) -> np.ndarray:
-    """不做任何训练、校准或调温。"""
+    """用已保存的网络或提升树计算终考的原始分块概率。"""
     if name == "trees":
         return tree_probabilities(path, x)
     network = resnet() if name == "resnet" else Transformer()

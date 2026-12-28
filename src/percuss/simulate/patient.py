@@ -1,7 +1,6 @@
-"""按设计第 4.2 至 4.3 节对齐心脏、放置身体并生成个体差别。"""
+"""抽取姿势和传导差别，把心脏放入躯干，供多次模拟心跳共用。"""
 
 from dataclasses import asdict, dataclass
-from pathlib import Path
 from typing import cast
 
 import numpy as np
@@ -25,7 +24,7 @@ class Patient:
     traits: dict[str, float]
 
 
-# 顺序与 Pose、Tissue 一致。保留十二项的一次抽样，方便按病例与旧版配对。
+# 顺序与 Pose、Tissue 一致。一次抽齐十二项，保证同编号病例的后续电极抽样一致。
 LOWER = np.array([-26, -19, -9, -15, -20, 18, 0.6, 0.36, 1.0, 0.4, 12, 0])
 UPPER = np.array([-5, 6, 16, 15, 15, 52, 0.85, 0.48, 2.0, 0.6, 28, 0.35])
 TYPICAL_ANGLES = ((LOWER[:3] + UPPER[:3]) / 2).tolist()
@@ -44,30 +43,9 @@ class Pose:
 
 
 def draw(rng: np.random.Generator) -> tuple[Pose, Tissue]:
-    """按第 4.3 节一次抽取十二项，第九项为整层内膜的等效速度。"""
+    """一次抽取十二项个体差别，第九项为整层内膜的等效速度。"""
     values = rng.uniform(LOWER, UPPER)
     return Pose(*values[:6]), Tissue(*values[6:])
-
-
-@dataclass(frozen=True)
-class HeartFrame:
-    """分块时只读心室节点和五个标志点，无需载入传播图和有限元矩阵。"""
-
-    nodes: np.ndarray
-    marks: np.ndarray
-
-    @classmethod
-    def read(cls, runs: Path, name: str) -> "HeartFrame":
-        """从放置心脏使用的同一份解剖缓存读取对齐所需的坐标。"""
-        with np.load(runs / "hearts" / f"{name}.npz", allow_pickle=False) as mesh:
-            return cls(mesh["nodes"], mesh["marks"])
-
-
-def alignment(heart: Heart | HeartFrame, mean: Heart | HeartFrame) -> np.ndarray:
-    """围绕心室中心最小二乘对齐四瓣膜与心尖，不改变心脏大小。"""
-    reference = mean.marks - mean.nodes.mean(axis=0)
-    current = heart.marks - heart.nodes.mean(axis=0)
-    return Rotation.align_vectors(reference, current)[0].as_matrix()
 
 
 def position(

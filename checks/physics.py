@@ -8,17 +8,17 @@ import numpy as np
 from scipy.spatial import ConvexHull
 from scipy.spatial.transform import Rotation
 
-from percuss.anatomy.heart import Heart, load_heart, unit
-from percuss.anatomy.patient import Patient, Pose, alignment, patient, position
+from percuss.anatomy.heart import Heart, alignment, load_heart, unit
 from percuss.anatomy.torso import Torso, load_torso
-from percuss.data.fetch import HEARTS
 from percuss.physics.activation import Activation, Tissue, earliest
 from percuss.physics.ecg import ecg
 from percuss.physics.leadfield import BoundaryField, Grid, cached_boundary
-from percuss.physics.simulation import physics_root
 from percuss.physics.volume import volume_field
 from percuss.run import save, write_json
 from percuss.signal.prepare import INDEPENDENT, duration, prepare, qrs_area
+from percuss.simulate.batch import physics_root
+from percuss.simulate.patient import Patient, Pose, patient, position
+from percuss.sources import HEARTS
 
 
 def sphere(radius: float = 150.0, steps: int = 3) -> Torso:
@@ -69,7 +69,7 @@ def sphere_error() -> float:
     surface = unit(torso.electrodes) * radius
 
     def analytic(points: np.ndarray) -> np.ndarray:
-        """采用设计第 5.7 节球体对照的闭式解，公共参考电位在相减后消去。"""
+        """采用球体对照的闭式解（见 docs/specs/physics.md），公共参考电位在相减后消去。"""
         d = np.linalg.norm(surface[:, None] - points, axis=2)
         log = np.log((radius**2 - surface @ points.T + radius * d) / (2 * radius**2))
         return (2 / d - log / radius) / (4 * np.pi * 0.2e-3)
@@ -141,7 +141,7 @@ def pacing_directions(area: np.ndarray) -> dict[str, int | bool]:
 
 
 def morphology(person: Patient) -> dict[str, int | float | bool]:
-    """在同一姿势下做起搏和左右束支阻滞，按第 5.7 节的净面积判定方向。"""
+    """在同一姿势下做起搏和左右束支阻滞，按导联净面积判定方向。"""
     heart = person.heart
     graph = Activation(heart, person.tissue)
     rng = np.random.default_rng(0)

@@ -1,4 +1,4 @@
-"""仅用试验组汇总量校准左右和部位，逐人留一评估两个对数损失。"""
+"""用试验组校准左右和部位概率，逐人留一比较预测损失。"""
 
 from dataclasses import dataclass
 
@@ -9,58 +9,23 @@ from sklearn.metrics import roc_auc_score
 
 from percuss.anatomy.sites import DETAILED, PATCH_LEFT, PATCH_SITE
 from percuss.data.pilot import Pilot
+from percuss.metrics.bootstrap import (
+    RESAMPLE_SEED,
+    RESAMPLES,
+    paired_auc_interval,
+    paired_interval,
+    paired_samples,
+)
+from percuss.metrics.classification import (
+    binary_loss,
+    detailed,
+    left_score,
+    losses,
+    nll,
+    side_and_counts,
+)
 
 TEMPERATURES = (1.0, 1.5, 2.0, 3.0, 4.0, 6.0, 10.0)
-SITE_MATRIX = np.eye(15)[PATCH_SITE]
-RESAMPLES = 2000
-RESAMPLE_SEED = 0
-
-
-def left_score(probability: np.ndarray) -> np.ndarray:
-    """对同侧分块求和，在取对数前避免浮点舍入造成无穷大。"""
-    return np.clip(probability[:, PATCH_LEFT].sum(axis=1), 1e-6, 1 - 1e-6)
-
-
-def detailed(probability: np.ndarray) -> np.ndarray:
-    """按第 7.3 节只在十一个有细分记录的部位之间重新归一。"""
-    values = (probability @ SITE_MATRIX)[:, DETAILED]
-    return values / values.sum(axis=1, keepdims=True)
-
-
-def losses(probability: np.ndarray, labels: np.ndarray) -> np.ndarray:
-    """逐人取真实类别概率的负对数，保留同一病人两种预测的对应关系。"""
-    return -np.log(probability[np.arange(len(labels)), labels].clip(1e-15, 1.0))
-
-
-def nll(probability: np.ndarray, labels: np.ndarray) -> float:
-    """计算整组病人的平均对数损失。"""
-    return float(losses(probability, labels).mean())
-
-
-def binary_loss(probability: np.ndarray, labels: np.ndarray) -> float:
-    """用同一公式计算左右校准与人数对照的对数损失。"""
-    return nll(np.column_stack((1 - probability, probability)), labels.astype(int))
-
-
-def side_and_counts(prior: np.ndarray, left: np.ndarray) -> np.ndarray:
-    """保留留一校准的左右概率，在各侧按去掉本人后加一的人数分配概率。"""
-    is_left = DETAILED < 6
-    result = np.empty_like(prior, dtype=float)
-    for mask, total in ((is_left, left), (~is_left, 1 - left)):
-        proportions = prior[:, mask]
-        result[:, mask] = (
-            total[:, None] * proportions / proportions.sum(axis=1, keepdims=True)
-        )
-    return result
-
-
-def paired_interval(difference: np.ndarray) -> tuple[float, float]:
-    """按病人有放回重抽配对损失差，取均值分布的 2.5% 和 97.5% 分位数。"""
-    rng = np.random.default_rng(RESAMPLE_SEED)
-    n = len(difference)
-    draws = rng.integers(0, n, size=(RESAMPLES, n))
-    lower, upper = np.quantile(difference[draws].mean(axis=1), [0.025, 0.975])
-    return float(lower), float(upper)
 
 
 @dataclass(frozen=True)
@@ -90,7 +55,7 @@ def fit_logit(score: np.ndarray, left: np.ndarray) -> tuple[float, float]:
     feature = logit(score.clip(1e-6, 1 - 1e-6))
 
     def objective(ab: np.ndarray) -> tuple[float, np.ndarray]:
-        """按设计试验的弱正则逻辑回归拟合，截距不惩罚，斜率惩罚系数为千分之一。"""
+        """用弱正则逻辑回归拟合，截距不惩罚，斜率惩罚系数为千分之一。"""
         a, b = ab
         z = a + b * feature
         error = expit(z) - left
@@ -177,40 +142,6 @@ def evaluate(probability: np.ndarray, pilot: Pilot) -> PilotScores:
         "detailed": int(known.sum()),
     }
     return PilotScores(metrics, confusion, raw, scores, side_losses, model_losses)
-
-
-def paired_samples(labels: np.ndarray, count: int) -> np.ndarray:
-    """按病人重抽两组预测共用的行号，只抽到一侧时重新抽取以便计算 AUC。"""
-    if len(np.unique(labels)) != 2:
-        raise ValueError("比较 AUC 需要同时有左右两侧病人")
-    rng = np.random.default_rng(RESAMPLE_SEED)
-    samples = []
-    while len(samples) < count:
-        index = rng.integers(0, len(labels), len(labels))
-        y = labels[index]
-        if y.any() and not y.all():
-            samples.append(index)
-    return np.stack(samples)
-
-
-def paired_auc_interval(
-    labels: np.ndarray, main: np.ndarray, control: np.ndarray, samples: np.ndarray
-) -> tuple[float, float]:
-    """每次重抽都比较所有左右病人对的排序，平分并列者，得到两组 AUC 的差。"""
-
-    def concordance(values: np.ndarray) -> np.ndarray:
-        """左侧病人的预测分高于右侧时记一分，并列时记半分。"""
-        diff = values[labels, None] - values[~labels]
-        return (diff > 0) + 0.5 * (diff == 0)
-
-    delta = concordance(main) - concordance(control)
-    counts = np.stack([np.bincount(i, minlength=len(labels)) for i in samples])
-    left, right = counts[:, labels], counts[:, ~labels]
-    # 重抽多次的病人在所有左右配对中按出现次数加权。
-    totals = ((left @ delta) * right).sum(axis=1)
-    differences = totals / (left.sum(axis=1) * right.sum(axis=1))
-    low, high = np.quantile(differences, [0.025, 0.975])
-    return float(low), float(high)
 
 
 def compare_sinus(main: PilotScores, control: PilotScores, pilot: Pilot) -> dict:

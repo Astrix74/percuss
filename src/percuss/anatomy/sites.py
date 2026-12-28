@@ -83,7 +83,7 @@ def patches(points: np.ndarray, labels: np.ndarray, centers: np.ndarray) -> np.n
 def distances(
     points: np.ndarray, cells: np.ndarray, labels: np.ndarray, nodes: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
-    """按第 4.4 节在整个网格上找同时接触两个瓣膜的腔面，量出每个节点到两侧的距离。"""
+    """在整个网格上找同时接触两个瓣膜的腔面，量出每个节点到两侧的距离。"""
     faces = np.concatenate([np.delete(cells, i, axis=1) for i in range(4)])
     a, b, c = np.sort(faces, axis=1).T
     keys = (a.astype(np.int64) * len(points) + b) * len(points) + c
@@ -138,7 +138,7 @@ def sites(
     *,
     right_angle: float = 0,
 ) -> np.ndarray:
-    """按第 4.5 节匹配部位，只有第三阶段命名对照才偏转右侧角度。"""
+    """按心脏标志点匹配部位，只有命名对照才偏转右侧角度。"""
     h, a, d, r = plane(nodes, aortic, pulmonary)
     left = np.select(
         [

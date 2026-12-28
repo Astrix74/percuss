@@ -9,14 +9,14 @@ from time import monotonic
 
 import numpy as np
 
-from percuss.anatomy.heart import Heart, load_heart, prepare_heart, wall_path
-from percuss.anatomy.patient import Patient, alignment, patient
+from percuss.anatomy.heart import Heart, alignment, load_heart, prepare_heart, wall_path
 from percuss.anatomy.torso import load_torso
 from percuss.physics.activation import Activation, earliest
 from percuss.physics.ecg import ecg
 from percuss.physics.leadfield import Grid, cached_boundary
 from percuss.run import save
 from percuss.signal.prepare import prepare
+from percuss.simulate.patient import Patient, patient
 
 PHYSICS_VERSION = "layerspeed-v4"
 

@@ -22,7 +22,7 @@ class Check:
 
     @property
     def passed(self) -> bool | None:
-        """严格使用设计中的比较符号处理未舍入的数值。"""
+        """按检查项指定的比较符号判断原始值，避免舍入影响结果。"""
         if self.actual is None:
             return None
         if self.limit is None:
