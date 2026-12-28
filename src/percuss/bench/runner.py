@@ -15,18 +15,20 @@ from typing import cast
 import numpy as np
 import torch
 
-from percuss.audit.worlds import Fold, audit_root, folds
+from percuss.audit.worlds import audit_root
 from percuss.bench import Locator, validate
 from percuss.bench.exam import EXAMS, Saved, examine, select, verify
 from percuss.bench.models import ROUNDS, Neighbors, trainable
 from percuss.bench.scoring import score, tables
-from percuss.physics.simulation import PHYSICS_VERSION
+from percuss.infer.folds import Fold, folds
 from percuss.run import write_json
+from percuss.simulate.batch import PHYSICS_VERSION
 
 BUILTIN = ("cnn", "ensemble", *ROUNDS, "neighbors")
 
 
 def external(spec: str) -> type[Locator]:
+    """按命令行给出的模块和类名加载外接模型。"""
     module, sep, cls = spec.partition(":")
     if (
         not sep
@@ -76,6 +78,7 @@ def register(runs: Path, spec: str) -> str:
 def run_fold(
     data: Path, runs: Path, part: Fold, spec: str, name: str, rounds: int
 ) -> None:
+    """固定本折的随机种子，创建模型并逐个世界考试。"""
     torch.set_num_threads(1)
     seed = 100 + part.number
     torch.manual_seed(seed)
@@ -114,6 +117,7 @@ def fingerprint(runs: Path, parts: list[Fold], name: str) -> str:
 
 
 def assess(data: Path, runs: Path, parts: list[Fold], spec: str, jobs: int) -> None:
+    """补齐指定模型缺失的折，核对预测后生成或复用成绩单。"""
     name = register(runs, spec)
     folder = runs / "bench" / name
     selection = select(runs, parts, name) if name in ROUNDS else {}

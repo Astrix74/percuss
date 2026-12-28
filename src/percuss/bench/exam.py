@@ -1,4 +1,4 @@
-"""按折组织训练和盲测。第一批存档只读，新增概率逐个世界保存。"""
+"""按折组织训练和盲测。原始考试存档只读，新增概率逐个世界保存。"""
 
 import json
 from pathlib import Path
@@ -6,34 +6,36 @@ from time import perf_counter
 
 import numpy as np
 
-from percuss.audit.alarm import seed_files
-from percuss.audit.mismatch import test_inputs
-from percuss.audit.worlds import ANGLES, WORLDS, Fold, audit_root, inputs, predict
+from percuss.audit.exam import test_inputs
+from percuss.audit.signals import seed_files
+from percuss.audit.worlds import ANGLES, WORLDS, audit_root
 from percuss.bench import Locator, validate
 from percuss.bench.frozen import store_model
 from percuss.bench.models import ROUNDS, Network, Trees, trainable
 from percuss.data.pilot import Pilot, pilot_ids, read_pilot
-from percuss.infer.calibrate import nll
-from percuss.infer.library import assignments, current_library, load_library
-from percuss.infer.training import exam_inputs
+from percuss.infer.folds import Fold, exam_inputs, inputs, predict
+from percuss.metrics.classification import nll
 from percuss.run import save, write_json
+from percuss.simulate.library import assignments, current_library, load_library
 
 EXAMS = (*WORLDS, "pilot")
 
 
 class Saved:
-    """复用第二阶段的模型和报警实验的额外种子。"""
+    """复用原五折模型和报警实验的额外种子。"""
 
     def __init__(self, name: str, runs: Path, part: Fold):
+        """为当前折选取单模型或五个种子的权重路径。"""
         self.name = name
         self.paths = [part.weight]
         if name == "ensemble":
             self.paths.extend(seed_files(runs, part.number).values())
 
     def fit(self, x: np.ndarray, patch: np.ndarray, fold: int) -> None:
-        """权重已固定。"""
+        """沿用已保存的权重，跳过本折训练。"""
 
     def predict(self, x: np.ndarray) -> np.ndarray:
+        """用本折已训练的模型计算分块概率。"""
         return cnn_probabilities(self.paths, x)
 
 
@@ -44,7 +46,7 @@ def cnn_probabilities(paths: list[Path], x: np.ndarray) -> np.ndarray:
 
 
 def pilot_data(data: Path, runs: Path) -> Pilot:
-    """只复用第一批已分拍的试验组，防止在考试时更新波形。"""
+    """只复用已分拍的试验组，防止在考试时更新波形。"""
     for i, key in enumerate(pilot_ids()):
         cache = runs / "beats" / f"{i:02}.npz"
         csv = data / "otva" / "pilot" / f"{key}.csv"
@@ -110,7 +112,7 @@ def select(runs: Path, parts: list[Fold], name: str) -> dict:
 
 
 def verify(root: Path, world: str, fold: int, p: np.ndarray) -> None:
-    """命名世界在第一批就共用零改动的预测，只有答案不同。"""
+    """命名世界共用零改动的预测，只有答案不同。"""
     source = "base" if world in ANGLES else world
     with np.load(root / source / f"fold-{fold}.npz", allow_pickle=False) as z:
         ref = z["x2"]

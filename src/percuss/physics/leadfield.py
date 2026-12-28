@@ -1,4 +1,4 @@
-"""用常数三角形边界元求均匀躯干导联场，按第 5.2 节通过互易定理复用。"""
+"""用常数三角形边界元求均匀躯干导联场，通过互易定理复用。"""
 
 from dataclasses import dataclass
 from pathlib import Path

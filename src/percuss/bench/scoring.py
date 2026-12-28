@@ -1,21 +1,16 @@
-"""按第一批的病人顺序和重抽权重计分，先求配对差再取区间。"""
+"""沿用各世界的病人顺序和重抽权重计分，先求配对差再取区间。"""
 
 from pathlib import Path
 
 import numpy as np
 
 from percuss.anatomy.sites import DETAILED, PATCH_SITE
-from percuss.audit.mismatch import (
-    Sample,
-    cell,
-    interval,
-    model_metrics,
-    side,
-    wave_batch,
-    weights,
-)
-from percuss.audit.worlds import ANGLES, WORLDS, Fold, audit_root
+from percuss.audit.exam import wave_batch
+from percuss.audit.worlds import ANGLES, WORLDS, audit_root
 from percuss.bench.exam import EXAMS, pilot_data
+from percuss.infer.folds import Fold
+from percuss.metrics.bootstrap import Sample, cell, interval, weights
+from percuss.metrics.classification import model_metrics, side
 from percuss.run import save
 
 METRICS = {
@@ -39,7 +34,7 @@ def metrics(
     left: np.ndarray,
     target: np.ndarray,
 ) -> Scores:
-    """第一批分真实侧报告自信错，这里同时给出两侧合计占全部心跳的比例。"""
+    """分别统计左、右侧有把握却答错的比例，再计算合计占全部心跳的比例。"""
     kept = prob[np.isin(site, DETAILED)][:, np.isin(PATCH_SITE, DETAILED)]
     if np.any(kept.sum(axis=1) == 0):
         raise ValueError("有心跳在 11 个细分部位上的概率全为零，无法归一评分")
@@ -142,6 +137,7 @@ def summarize(folder: Path, rows: dict[str, Scores]) -> dict:
 
 
 def score(data: Path, runs: Path, parts: list[Fold], folder: Path) -> dict:
+    """用各折已保存的概率为一个模型计算模拟与试验组成绩。"""
     root = audit_root(runs)
     pilot = pilot_data(data, runs)
     known = pilot.site[np.isin(pilot.site, DETAILED)]

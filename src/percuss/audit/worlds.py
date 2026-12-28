@@ -1,98 +1,36 @@
-"""生成第九节的考试世界，先独立重建零改动病例并逐位核对存档。"""
+"""生成十八个考试世界，先重建零改动病例并逐位核对存档。"""
 
 from concurrent.futures import ProcessPoolExecutor, as_completed
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 from time import monotonic
 
 import numpy as np
 from scipy.spatial import KDTree
 
-from percuss.anatomy.heart import Heart, load_heart, section
-from percuss.anatomy.patient import Pose, alignment, draw, patient, position
+from percuss.anatomy.heart import Heart, alignment, load_heart, section
 from percuss.anatomy.sites import PATCH_SITE, sites
 from percuss.anatomy.torso import Torso, load_torso
-from percuss.data.fetch import heart_vtk, verified
-from percuss.infer.library import SEED, assignments, current_library, split_cases
-from percuss.infer.training import exam_inputs, training_directory
+from percuss.infer.folds import (
+    Fold,
+    exam_inputs,
+    inputs,
+    predict,
+)
 from percuss.physics.activation import Activation, Tissue, earliest
 from percuss.physics.ecg import ecg
 from percuss.physics.leadfield import Grid, cached_boundary
-from percuss.physics.simulation import PHYSICS_VERSION, Case, collect, generate, origins
 from percuss.run import save, write_json
 from percuss.signal.prepare import prepare
-
-
-@dataclass(frozen=True)
-class Fold:
-    """保留原考试顺序和分块中心，六种训练都沿用同一组编号。"""
-
-    number: int
-    folder: Path
-    training: np.ndarray
-    exam: np.ndarray
-    centers: np.ndarray
-
-    @property
-    def weight(self) -> Path:
-        """给出正式 2 倍单折权重，检查时始终以只读方式载入。"""
-        return self.folder / f"fold-{self.number}.safetensors"
+from percuss.simulate.batch import PHYSICS_VERSION, Case, collect, generate, origins
+from percuss.simulate.library import SEED, assignments
+from percuss.simulate.patient import Pose, draw, patient, position
+from percuss.sources import heart_vtk, verified
 
 
 def audit_root(runs: Path) -> Path:
     """按生成物理版本隔离波形、训练断点和统计结果。"""
     return runs / "audit" / PHYSICS_VERSION
-
-
-def folds(runs: Path) -> list[Fold]:
-    """从第二阶段读取五折名单，并按原解剖分组规则独立检查。"""
-    library, settings = current_library(runs)
-    if settings["patients"] != 4500 or not settings["use_sinus"]:
-        raise ValueError("第一批检查需要 4500 人和含正常心跳的正式模型")
-    source = training_directory(library, 4500, True)
-    cases = assignments(4500)
-    hearts = np.array([c.heart for c in cases])
-    torsos = np.array([c.torso for c in cases])
-    partitions = []
-    for f in range(5):
-        path = source / f"fold-{f}"
-        train, exam = split_cases(hearts, torsos, f)
-        with np.load(path / "exam.npz", allow_pickle=False) as z:
-            if (
-                str(z["physics_version"]) != PHYSICS_VERSION
-                or not z["use_sinus"]
-                or z["strength"] != 2
-            ):
-                raise ValueError(f"第 {f} 折版本、输入或误差档不符")
-            for name, expected in (
-                ("training", train),
-                ("exam", exam),
-                ("heart", hearts[exam]),
-                ("torso", torsos[exam]),
-            ):
-                np.testing.assert_array_equal(z[name], expected, err_msg=name)
-            partitions.append(Fold(f, path, train, exam, z["centers"]))
-    return partitions
-
-
-def inputs(ectopic: np.ndarray, sinus: np.ndarray) -> np.ndarray:
-    """每人的正常心跳只存一次，考试时再与其四十次早搏配对。"""
-    return np.concatenate(
-        (ectopic, np.broadcast_to(sinus[:, None], ectopic.shape)), axis=2
-    ).reshape(-1, 16, 40)
-
-
-def predict(weight: Path, x: np.ndarray) -> np.ndarray:
-    """按原考试批量对单个模型做前向计算，不加载真人校准。"""
-    import torch
-    from safetensors.torch import load_file
-
-    from percuss.infer.network import network, probabilities
-
-    torch.set_num_threads(1)
-    model = network()
-    model.load_state_dict(load_file(str(weight)))
-    return probabilities(model.eval(), x)
 
 
 def require_identical(actual: np.ndarray, expected: np.ndarray, fold: int) -> None:
@@ -155,7 +93,7 @@ def changes(name: str, index: int) -> frozenset[str]:
 
 
 def moved(pose: Pose, flags: frozenset[str]) -> Pose:
-    """按第 9.2 节只改变指定的姿势分量，混合世界可同时降低和转动。"""
+    """只改变指定的姿势分量，混合世界可同时降低和转动。"""
     if "low" in flags:
         pose = replace(pose, up=pose.up - 25)
     if "upright" in flags:

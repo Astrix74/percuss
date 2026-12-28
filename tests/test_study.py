@@ -7,9 +7,12 @@ import numpy as np
 import pytest
 from sklearn.metrics import roc_auc_score
 
-from percuss.audit.mismatch import Sample
+from percuss.infer.calibrate import Calibration
+from percuss.metrics.bootstrap import Sample
 from percuss.study import exam
-from percuss.study.records import labels
+from percuss.study import files as artifacts
+from percuss.study import history as attempts
+from percuss.study.records import DIAGNOSIS, WAVES, labels
 from percuss.study.scoring import binary_sample, confident, site_metrics, wall_ratio
 
 
@@ -62,34 +65,36 @@ def test_label_validation() -> None:
 def test_attempt(tmp_path: Path) -> None:
     """并发第二次不能进入，失败须附改动，开始评分后不能重试。"""
     frozen = tmp_path / "frozen.json"
-    exam.seal(frozen, {"commit": "demo"})
-    path = exam.attempt(tmp_path, "extract", "", frozen)
+    artifacts.seal(frozen, {"commit": "demo"})
+    path = attempts.attempt(tmp_path, "extract", "", frozen)
     with pytest.raises(ValueError):
-        exam.attempt(tmp_path, "extract", "再次", frozen)
-    exam.stamp(path / "failed.json", reason="格式错误")
+        attempts.attempt(tmp_path, "extract", "再次", frozen)
+    artifacts.stamp(path / "failed.json", reason="格式错误")
     with pytest.raises(ValueError):
-        exam.attempt(tmp_path, "extract", "", frozen)
-    assert exam.attempt(tmp_path, "extract", "修复格式", frozen).name == "extract-002"
-    exam.stamp(tmp_path / "extracted.json")
-    exam.attempt(tmp_path, "score", "", frozen)
-    exam.stamp(tmp_path / "scoring.json")
+        attempts.attempt(tmp_path, "extract", "", frozen)
+    assert (
+        attempts.attempt(tmp_path, "extract", "修复格式", frozen).name == "extract-002"
+    )
+    artifacts.stamp(tmp_path / "extracted.json")
+    attempts.attempt(tmp_path, "score", "", frozen)
+    artifacts.stamp(tmp_path / "scoring.json")
     for step in ("extract", "score"):
         with pytest.raises(ValueError, match="禁止"):
-            exam.attempt(tmp_path, step, "再次", frozen)
+            attempts.attempt(tmp_path, step, "再次", frozen)
 
 
 def test_exclusive_write(tmp_path: Path) -> None:
     """只读文件不覆盖，即便后来恢复为只读，内容变化仍能被发现。"""
     path = tmp_path / "test.json"
-    digest = exam.seal(path, {"value": 1})
-    exam.read_only(path, digest)
+    digest = artifacts.seal(path, {"value": 1})
+    artifacts.read_only(path, digest)
     with pytest.raises(FileExistsError):
-        exam.seal(path, {})
+        artifacts.seal(path, {})
     path.chmod(0o600)
     path.write_bytes(b"{}")
     path.chmod(0o400)
     with pytest.raises(ValueError):
-        exam.read_only(path, digest)
+        artifacts.read_only(path, digest)
 
 
 def test_marks_precede_reads_and_survive_crash(
@@ -99,15 +104,15 @@ def test_marks_precede_reads_and_survive_crash(
     history = tmp_path / "study"
     history.mkdir()
     frozen = tmp_path / "frozen.json"
-    digest = exam.seal(frozen, {"commit": "demo"})
-    checks = {exam.WAVES: "waves", exam.DIAGNOSIS: "table"}
+    digest = artifacts.seal(frozen, {"commit": "demo"})
+    checks = {WAVES: "waves", DIAGNOSIS: "table"}
     visits = []
 
     def verify(path: Path, expected: dict[str, str]) -> None:
         """以模拟读取代替磁盘输入，核对每次尝试的开始时间和顺序。"""
         assert expected == checks
         name = path.name
-        step = "extract" if name == exam.WAVES else "score"
+        step = "extract" if name == WAVES else "score"
         number = visits.count(name) + 1
         assert (history / f"{step}-{number:03}/started.json").exists()
         assert not (history / "scoring.json").exists()
@@ -136,14 +141,14 @@ def test_marks_precede_reads_and_survive_crash(
             checks,
             {"ids": np.array(["0"])},
             {},
-            exam.Calibration(0, 1, 1, np.ones(13)),
+            Calibration(0, 1, 1, np.ones(13)),
             True,
         )
 
     with pytest.raises(ValueError, match="校验失败"):
         invoke("extract")
     invoke("extract", "修复压缩包")
-    assert visits == [exam.WAVES] * 2
+    assert visits == [WAVES] * 2
     with pytest.raises(ValueError, match="校验失败"):
         invoke("score")
     with pytest.raises(RuntimeError, match="中断"):
@@ -151,7 +156,7 @@ def test_marks_precede_reads_and_survive_crash(
     assert not (history / "score-002/failed.json").exists()
     with pytest.raises(ValueError, match="禁止"):
         invoke("score", "重来")
-    assert visits == [exam.WAVES] * 2 + [exam.DIAGNOSIS] * 2
+    assert visits == [WAVES] * 2 + [DIAGNOSIS] * 2
 
 
 def test_control_coefficients() -> None:
@@ -187,10 +192,10 @@ def test_all_problems(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     history = tmp_path / "study"
     history.mkdir()
     frozen = tmp_path / "frozen.json"
-    digest = exam.seal(frozen, {"commit": "demo"})
+    digest = artifacts.seal(frozen, {"commit": "demo"})
     sample = {"ids": np.array(["91919", "88888", "77777"])}
-    target = exam.attempt(history, "extract", "", frozen)
-    exam.save_beats(history, target, sample, None)
+    target = attempts.attempt(history, "extract", "", frozen)
+    attempts.save_beats(history, target, sample, None)
     rows = [
         {"HospitalID": "91919", "LeftRight": "", "Sublocation": "陌生写法"},
         {"HospitalID": "88888", "LeftRight": "Left", "Sublocation": "LC"},
@@ -208,7 +213,7 @@ def test_all_problems(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
             {},
             {},
             {},
-            exam.Calibration(0, 1, 1, np.ones(13)),
+            Calibration(0, 1, 1, np.ones(13)),
             True,
         )
     assert all(k not in str(raised.value) for k in [*sample["ids"], "陌生写法"])
@@ -224,42 +229,42 @@ def test_refreeze_and_reextract(tmp_path: Path) -> None:
     history.mkdir()
     frozen = tmp_path / "frozen.json"
     first = tmp_path / "initial.json"
-    exam.seal(first, {"commit": "a"})
-    original = exam.seal(frozen, {"commit": "a"})
-    hashes = exam.archive(history, frozen, first)
+    artifacts.seal(first, {"commit": "a"})
+    original = artifacts.seal(frozen, {"commit": "a"})
+    hashes = attempts.archive(history, frozen, first)
     old = {
         "ids": np.array(["1", "2", "3"]),
         "x": np.zeros((3, 16, 40)),
         "has_pvc": np.ones(3, bool),
         "has_sinus": np.ones(3, bool),
     }
-    attempt = exam.attempt(history, "extract", "", frozen)
-    exam.save_beats(history, attempt, old, None)
+    attempt = attempts.attempt(history, "extract", "", frozen)
+    attempts.save_beats(history, attempt, old, None)
     with pytest.raises(ValueError, match="retry-note"):
-        exam.refreeze(history, frozen, hashes, {"commit": "b"}, " ")
-    exam.refreeze(history, frozen, hashes, {"commit": "b"}, "修改分拍")
-    new_hashes = exam.archive(history, frozen, first)
-    assert new_hashes == [original, exam.sha(frozen)]
+        attempts.refreeze(history, frozen, hashes, {"commit": "b"}, " ")
+    attempts.refreeze(history, frozen, hashes, {"commit": "b"}, "修改分拍")
+    new_hashes = attempts.archive(history, frozen, first)
+    assert new_hashes == [original, artifacts.sha(frozen)]
     with pytest.raises(ValueError, match="retry-note"):
-        exam.attempt(history, "reextract", " ", frozen)
-    previous = exam.previous_beats(history, new_hashes)
+        attempts.attempt(history, "reextract", " ", frozen)
+    previous = attempts.previous_beats(history, new_hashes)
     new = {k: v.copy() for k, v in old.items()}
     new["x"][0] = 1
     new["has_sinus"][:2] = False
-    second = exam.attempt(history, "reextract", "修正分拍", frozen)
-    exam.save_beats(history, second, new, previous)
-    record, data = exam.previous_beats(history, new_hashes)
+    second = attempts.attempt(history, "reextract", "修正分拍", frozen)
+    attempts.save_beats(history, second, new, previous)
+    record, data = attempts.previous_beats(history, new_hashes)
     assert record["changed_people"] == 2
     assert np.array_equal(data["x"], new["x"])
-    exam.read_only(attempt / "beats.npz", record["previous_sha256"])
-    assert record["frozen_sha256"] == exam.sha(second / "frozen.json")
-    assert exam.sha(attempt / "frozen.json") == original
-    exam.stamp(history / "scoring.json")
+    artifacts.read_only(attempt / "beats.npz", record["previous_sha256"])
+    assert record["frozen_sha256"] == artifacts.sha(second / "frozen.json")
+    assert artifacts.sha(attempt / "frozen.json") == original
+    artifacts.stamp(history / "scoring.json")
     with pytest.raises(ValueError, match="禁止"):
-        exam.refreeze(history, frozen, new_hashes, {"commit": "c"}, "再次更改")
+        attempts.refreeze(history, frozen, new_hashes, {"commit": "c"}, "再次更改")
     for step in ("extract", "reextract", "score"):
         with pytest.raises(ValueError, match="禁止"):
-            exam.attempt(history, step, "再试", frozen)
+            attempts.attempt(history, step, "再试", frozen)
 
 
 def test_bad_waves(tmp_path: Path) -> None:
@@ -308,7 +313,10 @@ def test_refreeze_pins_inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     train = fit_dir / "train.npz"
     calibration = fit_dir / "calibration.npz"
     sources = demo / "sources.json"
-    exam.seal(sources, {exam.WAVES: "fake", exam.DIAGNOSIS: "fake"})
+    artifacts.seal(sources, {WAVES: "fake", DIAGNOSIS: "fake"})
+    script = Path("checks/check.py")
+    script.parent.mkdir()
+    script.write_text("pass")
     files = [raw, model, train, calibration]
     for f in [*files, Path("uv.lock"), Path("pyproject.toml")]:
         f.write_bytes(b"original")
@@ -321,15 +329,18 @@ def test_refreeze_pins_inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     )
     exam.run("freeze", tmp_path, tmp_path, True, "")
     frozen = Path("study/frozen.json")
-    first = exam.sha(frozen)
+    assert json.loads(frozen.read_text())["source_sha256"][
+        str(script)
+    ] == artifacts.sha(script)
+    first = artifacts.sha(frozen)
     for f in files:
         f.write_bytes(b"changed")
         with pytest.raises(ValueError, match="首次冻结"):
             exam.run("refreeze", tmp_path, tmp_path, True, "解析修正")
-        assert exam.sha(frozen) == first
+        assert artifacts.sha(frozen) == first
         f.write_bytes(b"original")
     exam.run("refreeze", tmp_path, tmp_path, True, "解析修正")
     latest = json.loads(frozen.read_text())
     assert latest["replaces_sha256"] == first
     assert latest["commit"] == "b" * 40 and latest["fit_commit"] == "a" * 40
-    exam.read_only(demo / "locked/study/frozen-001.json", first)
+    artifacts.read_only(demo / "locked/study/frozen-001.json", first)

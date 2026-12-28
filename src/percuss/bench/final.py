@@ -8,19 +8,18 @@ import numpy as np
 import torch
 
 from percuss.anatomy.sites import DETAILED
-from percuss.audit.alarm import seed_files
-from percuss.audit.mismatch import interval
-from percuss.audit.worlds import inputs
+from percuss.audit.signals import seed_files
 from percuss.bench import validate
 from percuss.bench.exam import cnn_probabilities
 from percuss.bench.frozen import artifact, trained_probabilities
 from percuss.bench.models import ROUNDS, Neighbors
 from percuss.bench.runner import BUILTIN
 from percuss.bench.scoring import human_scores
-from percuss.infer.library import BLOCK, block_path, library_directory, load_library
-from percuss.infer.training import training_directory
-from percuss.physics.simulation import PHYSICS_VERSION
-from percuss.study.exam import load, read_only, seal, sha, stamp
+from percuss.infer.folds import inputs, training_directory
+from percuss.metrics.bootstrap import interval
+from percuss.simulate.batch import PHYSICS_VERSION
+from percuss.simulate.library import BLOCK, block_path, library_directory, load_library
+from percuss.study.files import load, read_only, seal, sha, stamp
 
 MANIFEST = Path("study/bench-models.json")
 RESULT = Path("study/bench-results.json")
@@ -32,6 +31,7 @@ def locked_directory() -> Path:
 
 
 def library(runs: Path) -> Path:
+    """按冻结的物理版本定位终考模型对应的案例库。"""
     return library_directory(runs, {"physics_version": PHYSICS_VERSION})
 
 
@@ -56,6 +56,7 @@ def manifest(runs: Path, order: np.ndarray) -> dict:
     checks = {}
 
     def register(files: list[Path]) -> list[str]:
+        """记录相对路径和文件摘要，重复使用的权重只校验一次。"""
         keys = []
         for path in files:
             key = path.relative_to(runs).as_posix()

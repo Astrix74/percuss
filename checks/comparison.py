@@ -5,11 +5,11 @@ from pathlib import Path
 import numpy as np
 
 from percuss.anatomy.sites import DETAILED
-from percuss.data.fetch import HEARTS
 from percuss.data.pilot import Pilot
-from percuss.physics.simulation import Case, collect, generate, physics_root
 from percuss.run import write_json
 from percuss.signal.prepare import duration, qrs_area
+from percuss.simulate.batch import Case, collect, generate, physics_root
+from percuss.sources import HEARTS
 
 SEED = 20261227
 GROUPS = ("right_pvc", "left_pvc", "sinus")

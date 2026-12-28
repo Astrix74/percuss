@@ -5,10 +5,10 @@ from pathlib import Path
 import numpy as np
 from safetensors.torch import load_file
 
-from percuss.infer.library import Library
+from percuss.infer.folds import exam_inputs, training_directory
 from percuss.infer.network import network, probabilities
-from percuss.infer.training import exam_inputs, training_directory
-from percuss.physics.simulation import PHYSICS_VERSION, collect
+from percuss.simulate.batch import PHYSICS_VERSION, collect
+from percuss.simulate.library import Library
 
 PREVIOUS = "endocardium-v2"
 

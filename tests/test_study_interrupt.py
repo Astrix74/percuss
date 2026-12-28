@@ -13,18 +13,23 @@ import pytest
 from typer.testing import CliRunner
 
 from percuss.cli import app
+from percuss.infer.calibrate import Calibration
 from percuss.study import exam
+from percuss.study import files as artifacts
+from percuss.study.records import DIAGNOSIS, WAVES
 
 
 def synthetic(mp: pytest.MonkeyPatch) -> None:
     """替换仓库、拟合和数值计算，文件锁、来源校验、留档、恢复、评分标记走正式入口。"""
 
     def checkout(freezing: bool) -> str:
+        """用临时文件模拟干净仓库和提交编号。"""
         if any(p.name != "frozen.json" for p in Path("study").iterdir()):
             raise ValueError("工作区不干净")
         return Path("commit").read_text()
 
     def extract(*_: object) -> dict[str, np.ndarray]:
+        """构造可区分首次提取与重取的假心跳。"""
         count = 1 + int(Path("../locked/study/extracted.json").exists())
         return {
             "ids": np.array(["1"]),
@@ -37,9 +42,7 @@ def synthetic(mp: pytest.MonkeyPatch) -> None:
     mp.setattr(exam, "model_files", lambda runs: {"seeds": [runs / "model"]})
     mp.setattr(exam, "fitting_digest", lambda *_: "fixed")
     mp.setattr(exam, "freeze_fit", lambda *_: None)
-    mp.setattr(
-        exam, "calibration_file", lambda *_: exam.Calibration(0, 1, 1, np.ones(13))
-    )
+    mp.setattr(exam, "calibration_file", lambda *_: Calibration(0, 1, 1, np.ones(13)))
     mp.setattr(exam, "extract", extract)
     mp.setattr(exam, "diagnoses", lambda *_: {"left": np.array([True])})
     mp.setattr(exam, "predictions", lambda *_: {"seed": np.array([1.0])})
@@ -50,11 +53,13 @@ def interrupt(mp: pytest.MonkeyPatch, point: str) -> None:
     """只在子进程打断写入。SIGKILL 不会执行清理代码。"""
 
     def kill(*_: object) -> None:
+        """直接终止测试子进程，模拟无法清理现场的中断。"""
         os.kill(os.getpid(), signal.SIGKILL)
 
-    seal, rename, replace = exam.seal, Path.rename, Path.replace
+    seal, rename, replace = artifacts.seal, Path.rename, Path.replace
 
     def writing(path: Path, content: dict, *, arrays: bool = False) -> str:
+        """在写凭据或评分标记时中断，区分部分写入和完整写入。"""
         if point == "mkdir" and path.parent.name == "extract-001":
             kill()
         if (point == path.name and path.parent.name == "extract-001") or (
@@ -70,6 +75,7 @@ def interrupt(mp: pytest.MonkeyPatch, point: str) -> None:
         return result
 
     def moving(source: Path, target: Path) -> Path:
+        """在移动新旧心跳或凭据后中断，检查下一次如何恢复。"""
         result = rename(source, target)
         if (
             target.name == "beats.npz"
@@ -82,11 +88,12 @@ def interrupt(mp: pytest.MonkeyPatch, point: str) -> None:
         return result
 
     def replacing(source: Path, target: Path) -> Path:
+        """在冻结记录替换后中断，检查重试是否重复归档。"""
         if point == "refreeze" and target == Path("study/frozen.json"):
             kill()
         return replace(source, target)
 
-    mp.setattr(exam, "seal", writing)
+    mp.setattr(artifacts, "seal", writing)
     mp.setattr(Path, "rename", moving)
     mp.setattr(Path, "replace", replacing)
     if point in ("extract", "diagnoses"):
@@ -115,6 +122,7 @@ def command(step: str, note: str = "", *, stop: str = "", error: str = "") -> No
 
 @pytest.fixture
 def history(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """在临时目录准备已冻结的假考试，供各中断点独立重试。"""
     demo = tmp_path / "rehearsal"
     clone = demo / "clone"
     for folder in (clone / "study", demo / "locked", demo / "fit"):
@@ -129,13 +137,13 @@ def history(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         demo / "fit/calibration.npz",
     ):
         f.write_bytes(b"demo")
-    exam.seal(demo / "fit/train.npz", {"ids": np.array(["2"])}, arrays=True)
+    artifacts.seal(demo / "fit/train.npz", {"ids": np.array(["2"])}, arrays=True)
     checks = {}
-    for name in (exam.WAVES, exam.DIAGNOSIS):
+    for name in (WAVES, DIAGNOSIS):
         path = demo / "locked" / name
-        exam.seal(path, {"demo": name})
+        artifacts.seal(path, {"demo": name})
         checks[name] = hashlib.md5(path.read_bytes()).hexdigest()
-    exam.seal(demo / "sources.json", checks)
+    artifacts.seal(demo / "sources.json", checks)
     command("freeze")
     return demo / "locked/study"
 
@@ -178,17 +186,19 @@ def test_publish_beats(history: Path, step: str, point: str) -> None:
     if step == "reextract":
         command("extract")
     command(step, "修正分拍", stop=point)
-    (history.parent / exam.WAVES).rename(history.parent / "hidden.zip")
+    (history.parent / WAVES).rename(history.parent / "hidden.zip")
     command(step, "核实中断，继续")
     assert not (history / f"{step}-002").exists()
     record = json.loads((history / "extracted.json").read_text())
-    exam.read_only(history / "beats.npz", record["sha256"])
+    artifacts.read_only(history / "beats.npz", record["sha256"])
     if step == "reextract":
         old = history / "extract-001"
-        exam.read_only(old / "beats.npz", record["previous_sha256"])
-        exam.read_only(old / "extracted.json", exam.sha(old / "succeeded.json"))
+        artifacts.read_only(old / "beats.npz", record["previous_sha256"])
+        artifacts.read_only(
+            old / "extracted.json", artifacts.sha(old / "succeeded.json")
+        )
         assert record["changed_people"] == 1
-        assert exam.load(history / "beats.npz")["x"].min() == 2
+        assert artifacts.load(history / "beats.npz")["x"].min() == 2
     command("score")
     assert (history / "completed.json").exists()
 
@@ -198,12 +208,12 @@ def test_interrupted_again(history: Path) -> None:
     command("extract")
     command("reextract", "修正分拍", stop="old-beats.npz")
     command("reextract", "继续归档", stop="old-extracted.json")
-    (history.parent / exam.WAVES).rename(history.parent / "hidden.zip")
+    (history.parent / WAVES).rename(history.parent / "hidden.zip")
     command("score")
     assert (history / "completed.json").exists()
     assert (history / "reextract-001/resumed.json").exists()
-    assert exam.load(history / "extract-001/beats.npz")["x"].min() == 1
-    assert exam.load(history / "beats.npz")["x"].min() == 2
+    assert artifacts.load(history / "extract-001/beats.npz")["x"].min() == 1
+    assert artifacts.load(history / "beats.npz")["x"].min() == 2
 
 
 def test_refreeze_interrupted(history: Path) -> None:
@@ -212,10 +222,10 @@ def test_refreeze_interrupted(history: Path) -> None:
     Path("commit").write_text("b" * 40)
     command("refreeze", "修正解析", stop="refreeze")
     frozen = Path("study/frozen.json")
-    assert exam.sha(frozen) == exam.sha(history / "frozen-001.json")
-    new = exam.sha(history / "frozen-002.json")
+    assert artifacts.sha(frozen) == artifacts.sha(history / "frozen-001.json")
+    new = artifacts.sha(history / "frozen-002.json")
     command("refreeze", "核实中断，继续")
-    exam.read_only(frozen, new)
+    artifacts.read_only(frozen, new)
     assert not (history / "frozen-003.json").exists()
     command("score")
     assert (history / "completed.json").exists()

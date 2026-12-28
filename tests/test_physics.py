@@ -6,13 +6,13 @@ from itertools import permutations
 import numpy as np
 from scipy.spatial import KDTree
 
+from checks.physics import morphology, relative, rotation_error, sphere, sphere_error
 from percuss.anatomy.heart import Coordinates, Heart, neighbours, stiffness
-from percuss.anatomy.patient import Patient
 from percuss.physics.activation import Activation, Tissue, earliest
 from percuss.physics.ecg import ecg
 from percuss.physics.leadfield import BoundaryField
 from percuss.physics.volume import volume_field
-from study.physics import morphology, relative, rotation_error, sphere, sphere_error
+from percuss.simulate.patient import Patient
 
 
 def miniature(shape: tuple[int, int, int] = (5, 9, 11), spacing: float = 1.0) -> Heart:

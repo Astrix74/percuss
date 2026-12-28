@@ -7,10 +7,11 @@ import numpy as np
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import KDTree
+from scipy.spatial.transform import Rotation
 
 from percuss.anatomy.sites import distances, sites
-from percuss.data.fetch import heart_vtk, verified
 from percuss.run import save
+from percuss.sources import heart_vtk, verified
 
 
 @dataclass(frozen=True)
@@ -79,7 +80,7 @@ def coarse_nodes(points: np.ndarray) -> np.ndarray:
 
 
 def neighbours(nodes: np.ndarray, points: np.ndarray) -> np.ndarray:
-    """按第 4.1 节检查线段三个内点，拒绝跨心腔或跨流出道间隙的边。"""
+    """检查线段三个内点，拒绝跨心腔或跨流出道间隙的边。"""
     tree = KDTree(points, leafsize=16)
     pairs = KDTree(nodes, leafsize=16).query_pairs(
         np.nextafter(5.5, 0), output_type="ndarray"
@@ -94,7 +95,7 @@ def neighbours(nodes: np.ndarray, points: np.ndarray) -> np.ndarray:
 def stiffness(
     points: np.ndarray, cells: np.ndarray, fibers: np.ndarray, nodes: np.ndarray
 ) -> csr_matrix:
-    """用线性四面体装配 -KᵢI，电导率沿用设计第 5.2 节引用的 Grandits 等。"""
+    """用线性四面体装配 -KᵢI，电导率沿用 Grandits 等人的取值（见 docs/specs/physics.md）。"""
     distance, index = KDTree(nodes, leafsize=16).query(points, k=4)
     weights = (distance + 0.05) ** -2
     weights /= weights.sum(axis=1, keepdims=True)
@@ -227,3 +228,24 @@ def load_heart(path: Path) -> Heart:
         return Heart(
             **values, coords=coords, transfer=transfer, mesh_left=original["left"]
         )
+
+
+@dataclass(frozen=True)
+class HeartFrame:
+    """分块时只读心室节点和五个标志点，无需载入传播图和有限元矩阵。"""
+
+    nodes: np.ndarray
+    marks: np.ndarray
+
+    @classmethod
+    def read(cls, runs: Path, name: str) -> "HeartFrame":
+        """从放置心脏使用的同一份解剖缓存读取对齐所需的坐标。"""
+        with np.load(runs / "hearts" / f"{name}.npz", allow_pickle=False) as mesh:
+            return cls(mesh["nodes"], mesh["marks"])
+
+
+def alignment(heart: Heart | HeartFrame, mean: Heart | HeartFrame) -> np.ndarray:
+    """围绕心室中心最小二乘对齐四瓣膜与心尖，不改变心脏大小。"""
+    reference = mean.marks - mean.nodes.mean(axis=0)
+    current = heart.marks - heart.nodes.mean(axis=0)
+    return Rotation.align_vectors(reference, current)[0].as_matrix()

@@ -1,4 +1,4 @@
-"""执行第十三节的阶段检查，任一项目未通过时返回非零退出码。"""
+"""执行指定的研究检查，任一项目未通过时返回非零退出码。"""
 
 import os
 
@@ -19,15 +19,15 @@ from physics import physical
 from plots import sheets
 from report import Check, report
 
-from percuss.data.fetch import HEARTS
 from percuss.data.pilot import read_pilot
-from percuss.physics import simulation
-from percuss.physics.simulation import prepare_models
 from percuss.run import record
+from percuss.simulate import batch
+from percuss.simulate.batch import prepare_models
+from percuss.sources import HEARTS
 
 
 def requirements(values: dict[str, float]) -> list[Check]:
-    """原样执行第 5.7 节和第 13.1 节的硬性条件。"""
+    """把物理对照和波形指标与 docs/specs/physics.md 中的阈值逐项比较。"""
     rows = [
         Check("球体对解析解", values["sphere"], "≤", 0.01, "%"),
         Check("边界元对体积法（最大）", values["volume"], "≤", 0.10, "%"),
@@ -75,7 +75,7 @@ def requirements(values: dict[str, float]) -> list[Check]:
 
 
 def physics(data: Path, runs: Path, jobs: int, timing: dict[str, float]) -> bool:
-    """物理检查保留每项原始判定，另按第 13.1 节决定能否继续和主模型输入。"""
+    """物理检查保留每项原始判定，另行决定能否继续和主模型输入。"""
     start = perf_counter()
     prepare_models(data, runs, list(HEARTS), jobs)
     timing["anatomy"] = perf_counter() - start
@@ -112,7 +112,7 @@ def physics(data: Path, runs: Path, jobs: int, timing: dict[str, float]) -> bool
         "physics",
         runs,
         rows,
-        physics_version=simulation.PHYSICS_VERSION,
+        physics_version=batch.PHYSICS_VERSION,
         eligible=eligible,
         use_sinus=sinus,
         hearts=len(HEARTS),
@@ -137,10 +137,10 @@ def main() -> int:
         args.stage,
         jobs=args.jobs,
         seed=20261227,
-        physics_version=simulation.PHYSICS_VERSION,
+        physics_version=batch.PHYSICS_VERSION,
     ) as timing:
         if args.stage == "study":
-            from rehearsal import check
+            from evidence import check
 
             return 0 if check(args.runs) else 1
         if args.stage == "alarm":
@@ -149,7 +149,7 @@ def main() -> int:
             alarm(args.data, args.runs, args.jobs, timing)
             return 0
         if args.stage == "audit":
-            from percuss.audit.mismatch import audit
+            from percuss.audit.runner import audit
 
             audit(args.data, args.runs, args.jobs, timing)
             return 0

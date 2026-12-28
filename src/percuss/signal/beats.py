@@ -1,4 +1,4 @@
-"""按设计第 6.1 节和 beats2 的固定判据从试验记录分出早搏与正常心跳。"""
+"""从真人心电记录中分出早搏与正常心跳，供试验组和终考使用。"""
 
 import csv
 from dataclasses import dataclass

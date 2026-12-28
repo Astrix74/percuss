@@ -1,4 +1,4 @@
-"""按固定病例编号生成案例库，每五十人一块，模拟考试同时留出心脏和躯干。"""
+"""按编号生成虚拟病人，按块保存心跳和起点，供训练和考试读取。"""
 
 import json
 import shutil
@@ -7,10 +7,10 @@ from pathlib import Path
 
 import numpy as np
 
-from percuss.data.fetch import HEARTS
-from percuss.physics import simulation
-from percuss.physics.simulation import Case, collect, generate
 from percuss.run import save, write_json
+from percuss.simulate import batch
+from percuss.simulate.batch import Case, collect, generate
+from percuss.sources import HEARTS
 
 SEED = 20261227
 BLOCK = 50
@@ -27,22 +27,9 @@ def assignments(size: int, single: bool = False) -> list[Case]:
     pairs.extend([(h, t) for t in range(26) for h in HEARTS[:7]] * 4)
     pairs.extend((ct[i % 20], i % 26) for i in range(41))
     pairs.extend((HEARTS[i % 7], i % 26) for i in range(51))
-    # 一次扩容的新增患者继续循环覆盖全部解剖，已有编号不变。
+    # 扩容时循环覆盖全部解剖，已有编号不变。
     pairs.extend((HEARTS[i % 27], i % 26) for i in range(size - len(pairs)))
     return [Case(i, h, t) for i, (h, t) in enumerate(pairs[:size])]
-
-
-def split_cases(
-    hearts: np.ndarray, torsos: np.ndarray, fold: int
-) -> tuple[np.ndarray, np.ndarray]:
-    """只用两种解剖都没见过的人考试，只有一种被留出的人不进本折。"""
-    held_heart = np.isin(hearts, [f"ct{i:02}" for i in range(1, 21) if i % 5 == fold])
-    held_torso = (torsos != 0) & (torsos % 5 == fold)
-    train = np.flatnonzero(~held_heart & ~held_torso)
-    test = np.flatnonzero(held_heart & held_torso)[:100]
-    if len(test) != 100:
-        raise ValueError("案例不足以组成每折一百人的考试")
-    return train, test
 
 
 class PhysicsFailed(ValueError):
@@ -53,12 +40,12 @@ def plan(runs: Path) -> dict:
     """核对物理版本和停止条件，记录倒推时是否使用正常心跳。"""
     path = runs / "check/physics.json"
     result = json.loads(path.read_text()) if path.exists() else {}
-    if result and result.get("physics_version") != simulation.PHYSICS_VERSION:
+    if result and result.get("physics_version") != batch.PHYSICS_VERSION:
         raise ValueError("物理检查来自其他版本，请重新运行物理检查")
     if result and not result["eligible"]:
         raise PhysicsFailed("物理检查未通过，不能进入第二阶段")
     return {
-        "physics_version": simulation.PHYSICS_VERSION,
+        "physics_version": batch.PHYSICS_VERSION,
         "seed": SEED,
         "use_sinus": result.get("use_sinus", True),
     }
@@ -73,7 +60,7 @@ def library_directory(runs: Path, settings: dict, single: bool = False) -> Path:
 def read_manifest(root: Path) -> dict:
     """所有模型和波形读取者都先核对物理版本，旧目录不能作新模型输入。"""
     config = json.loads((root / "manifest.json").read_text())
-    if config.get("physics_version") != simulation.PHYSICS_VERSION:
+    if config.get("physics_version") != batch.PHYSICS_VERSION:
         raise ValueError("案例库的物理版本不符，请重新生成")
     return config
 
@@ -118,7 +105,7 @@ def build(data: Path, runs: Path, size: int, jobs: int, single: bool = False) ->
             pending.extend(cases[start:end])
     if pending:
         if not single and (runs / "check/physics.json").exists():
-            source = simulation.physics_root(runs) / "cohort"
+            source = batch.physics_root(runs) / "cohort"
             for case in pending:
                 path = folder / f"{case.index}.npz"
                 original = source / path.name
