@@ -45,4 +45,4 @@ PYTHONPATH="$PWD" uv run percuss bench --model my_locator:Prior
 
 要对齐内置网络的训练条件，可用 `100 + fold` 作种子，在训练时对浮点 PyTorch 张量调用 `percuss.infer.network.augment(batch, 2, True)`。它给模拟波形加入[两倍模拟器误差](../decisions/noise.md)。预测时不调用它。
 
-考场把类的来源和源码文件校验值记在模型目录的 `model.json`。修改源码后请换一个 `name`，避免复用旧成绩。比较成绩时同时看覆盖率和平均候选数，详见[考场规格](../specs/bench.md)。外接模型只能参加公开考试，本轮真人终考已经结束。
+考场把类的来源和源码文件校验值记在模型目录的 `model.json`。修改源码后请换一个 `name`，避免复用旧成绩。比较成绩时同时看覆盖率和平均候选数，详见[考场规格](../specs/bench.md)。外接模型只能参加公开考试，本轮真人终考已经结束。大语言模型不需要训练，另有[小考场](../specs/quiz.md)的计划。
