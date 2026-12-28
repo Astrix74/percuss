@@ -19,6 +19,7 @@
 | `audit/` | 改变模拟条件，比较训练方法，检查报警与调温。 |
 | `study/` | 冻结资料，提取心跳并给终考评分。 |
 | `bench/` | 通过统一接口比较不同模型。 |
+| `viewer/` | 校验用户记录和随包模型，生成单人报告。 |
 | `cli.py` | 解析命令行参数，调用对应流程。 |
 
 依赖顺序和数据处理顺序有区别。例如 `infer/` 在选择训练参数时就要用 `metrics/` 计算损失。指标模块只需要概率和标签，不依赖具体模型。
@@ -38,7 +39,7 @@
 
 ## 对一张心电图给出答案
 
-从 `infer/locate.py` 的 `percuss.infer.locate.locate` 开始读。它需要已有模型目录和处理好的心跳。仓库还没有把任意 CSV 变成网页报告的命令。
+`percuss locate` 调用 `viewer/record.py` 校验 CSV，再由 `percuss.viewer.report` 选拍、核对随包模型，调用 `percuss.infer.locate.locate` 并生成 [JSON](specs/viewer.md)。
 
 ```mermaid
 flowchart TD
@@ -55,7 +56,7 @@ flowchart TD
 
 - `signal/beats.py` 读记录，找形状相似的心跳组，从中选出早搏和正常心跳。没有可信早搏时由调用方停止。`signal/prepare.py` 把每组的中位波形转成一个 `Beat`，每拍八路，每路 40 点。正常心跳缺失时可传 `None`。
 - `infer/locate.py` 依次加载五组权重，用 `infer/network.py` 做预测。对五组概率取平均后，调用 `infer/calibrate.py` 调整概率。`metrics/classification.py` 提供分块到部位的对应矩阵。
-- `Answer` 保留各分块概率、左侧概率、候选部位、相似的模拟波形和不下结论的原因。调用方应先看 `abstain`。详细格式见[单人推断](specs/infer.md)。
+- `Answer` 保留各分块概率、左侧概率、候选部位、相似的模拟波形和不下结论的原因。调用方应先看 `abstain`。详细格式见[单人推断](specs/infer.md)。报告的候选名单与终考一样只在 11 类内计算，不能直接使用 `Answer.region` 的 15 类名单。
 
 ## 考试与终考
 
@@ -74,4 +75,4 @@ flowchart TD
 
 - 根目录的 `data/` 是本地原始资料和试验组文件。包内的 `src/percuss/data/` 是读取代码。来源清单在 `src/percuss/sources.toml`。
 - 运行目录 `runs/` 保存缓存、案例库、模型、图表和检查结果，`runs/logs/` 记录命令配置、环境和耗时。具体位置见[运行指南](guides/run.md)。
-- 仓库提交源码、测试、文档和根目录 `study/` 中的[研究记录](../study/README.md)。逐人记录和训练产物不入库。
+- 仓库提交源码、测试、文档和根目录 `study/` 中的[研究记录](../study/README.md)。除[随包模型和模拟示例](data.md)外，不提交训练产物。逐人记录不入库。

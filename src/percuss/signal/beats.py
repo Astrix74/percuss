@@ -18,6 +18,10 @@ from scipy.signal import (
 
 from percuss.signal.prepare import INDEPENDENT, LEADS, Beat, prepare
 
+BEFORE_MS = 200
+AFTER_MS = 260
+WINDOW_MS = BEFORE_MS + AFTER_MS
+
 
 @dataclass(frozen=True)
 class Cluster:
@@ -38,7 +42,7 @@ class Cluster:
     def beat(self, kind: Literal["ectopic", "sinus"]) -> Beat:
         """在检出的 QRS 两端各放宽十毫秒，避免对齐到其他波段。"""
         return prepare(
-            self.median, kind, (max(0, self.start - 10), min(self.end + 10, 460))
+            self.median, kind, (max(0, self.start - 10), min(self.end + 10, WINDOW_MS))
         )
 
 
@@ -98,11 +102,11 @@ def split(signal: np.ndarray, fs: int = 2000) -> list[Cluster]:
         if len(intervals)
         else np.array([np.nan])
     )
-    keep = (peaks > 200) & (peaks < y.shape[1] - 260)
+    keep = (peaks > BEFORE_MS) & (peaks < y.shape[1] - AFTER_MS)
     if not keep.any():
         return []
     prev = prev[keep]
-    windows = np.stack([y[:, t - 200 : t + 260] for t in peaks[keep]])
+    windows = np.stack([y[:, t - BEFORE_MS : t + AFTER_MS] for t in peaks[keep]])
     windows -= windows[:, :, 40:80].mean(axis=2, keepdims=True)
     labels = np.ones(len(windows), dtype=int)
     if len(windows) > 1:
@@ -126,12 +130,36 @@ def split(signal: np.ndarray, fs: int = 2000) -> list[Cluster]:
     return groups
 
 
+def baseline(groups: list[Cluster]) -> int:
+    """在非空分组中确定自动选拍和人工改选共用的宽度基准。"""
+    repeated = [group.width for group in groups if group.count >= 2 and group.valid]
+    return min(repeated or [group.width for group in groups])
+
+
+def rejection(pvc: Cluster, base: int) -> str | None:
+    """说明所选组的边界或宽度为什么不符合早搏要求。"""
+    if not pvc.valid:
+        return "所选组的心跳边界不可信。"
+    if pvc.width - base < 15 and pvc.width < 110:
+        return "所选组的宽度不足 110 ms，且比基准宽不到 15 ms。"
+    return None
+
+
+def normal(groups: list[Cluster], pvc: Cluster) -> Cluster | None:
+    """按已选早搏的宽度筛选正常心跳，取出现最多的一组。"""
+    other = [
+        group
+        for group in groups
+        if group is not pvc and group.valid and group.width < min(pvc.width - 12, 125)
+    ]
+    return max(other, key=lambda group: group.count, default=None)
+
+
 def choose(groups: list[Cluster]) -> tuple[Cluster | None, Cluster | None]:
     """综合宽度、提前量和重复次数选早搏，再找最常见的窄心跳。"""
     if not groups:
         return None, None
-    repeated = [group.width for group in groups if group.count >= 2 and group.valid]
-    base = min(repeated or [group.width for group in groups])
+    base = baseline(groups)
 
     def score(group: Cluster) -> float:
         """保留 beats2 的单次早搏和边界扣分规则。"""
@@ -143,11 +171,6 @@ def choose(groups: list[Cluster]) -> tuple[Cluster | None, Cluster | None]:
         )
 
     pvc = max(groups, key=score)
-    if not pvc.valid or (pvc.width - base < 15 and pvc.width < 110):
+    if rejection(pvc, base):
         return None, None
-    other = [
-        group
-        for group in groups
-        if group is not pvc and group.valid and group.width < min(pvc.width - 12, 125)
-    ]
-    return pvc, max(other, key=lambda group: group.count, default=None)
+    return pvc, normal(groups, pvc)

@@ -17,7 +17,7 @@ LAYERS = [
     ("infer",),
     ("audit",),
     ("study",),
-    ("bench",),
+    ("bench", "viewer"),
     ("cli",),
 ]
 
