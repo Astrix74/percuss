@@ -99,63 +99,16 @@ def bench(
     runs: Path = Path("runs"),
     model: str | None = typer.Option(None, help="内置名称或 模块:类名，默认考六种模型"),
     jobs: int = typer.Option(1, min=1, max=4),
-    exam: bool = typer.Option(False, help="仅在主评分完成后，给六种模型一次终考评分"),
 ) -> None:
     """在十八个模拟世界和试验组上比较定位模型。"""
-    if exam and model is not None:
-        raise typer.BadParameter("--exam 只考固定的六种模型，不能指定 --model")
-    with record(
-        runs, "bench-exam" if exam else "bench", model=model, jobs=jobs
-    ) as timings:
+    with record(runs, "bench", model=model, jobs=jobs) as timings:
         try:
-            if exam:
-                from percuss.bench.final import run_exam
-
-                run_exam(runs)
-                return
             from percuss.bench.runner import run
 
             run(data, runs, model, jobs, timings)
         except (ImportError, OSError, TypeError, ValueError) as error:
             typer.echo(f"考试停止。{error}", err=True)
             raise typer.Exit(1) from error
-
-
-@app.command()
-def study(
-    data: Path = Path("data"),
-    runs: Path = Path("runs"),
-    freeze: bool = False,
-    refreeze: bool = False,
-    extract: bool = False,
-    reextract: bool = False,
-    score: bool = False,
-    rehearsal: bool = False,
-    retry_note: str = "",
-) -> None:
-    """依次冻结、取心跳、评分。--rehearsal 仅用于独立演练副本。"""
-    flags = {
-        "freeze": freeze,
-        "refreeze": refreeze,
-        "extract": extract,
-        "reextract": reextract,
-        "score": score,
-    }
-    if sum(flags.values()) != 1:
-        raise typer.BadParameter(
-            "必须且只能选择 --freeze、--refreeze、--extract、--reextract、--score 之一"
-        )
-    from percuss.study.exam import run
-
-    step = next(k for k, v in flags.items() if v)
-    try:
-        run(step, data.resolve(), runs.resolve(), rehearsal, retry_note)
-    except OSError:
-        typer.echo("终考停止。文件读写错误 1 处", err=True)
-        raise typer.Exit(1) from None
-    except (ValueError, ArithmeticError) as error:
-        typer.echo(f"终考停止。{error}", err=True)
-        raise typer.Exit(1) from error
 
 
 @app.command()
@@ -180,7 +133,7 @@ def fetch(
 def build(
     data: Path = Path("data"),
     runs: Path = Path("runs"),
-    patients: int = typer.Option(3000, min=1),
+    patients: int = typer.Option(4500, min=1),
     jobs: int = typer.Option(5, min=1, max=5),
     single: bool = False,
 ) -> None:

@@ -43,8 +43,8 @@ def test_pairs_ranking() -> None:
         assert pairs.auc(scaled, labels, 0, 1).item() == pytest.approx(expected)
 
 
-def test_pairs_exam(tmp_path: Path, monkeypatch) -> None:
-    """在临时假留档上核对缺拍、十人边界、先平均再校准以及两千次分层重抽。"""
+def test_pairs_people(tmp_path: Path, monkeypatch) -> None:
+    """用假的真人记录核对缺拍、十人边界、先平均再校准以及两千次分层重抽。"""
     labels = np.repeat([0, 6, 7], [11, 15, 10])
     pvc = np.ones(len(labels), bool)
     sinus = pvc.copy()
@@ -52,9 +52,10 @@ def test_pairs_exam(tmp_path: Path, monkeypatch) -> None:
     sinus[-1] = False
     rng = np.random.default_rng(13)
     seeds = rng.dirichlet(np.full(48, 0.22), size=(len(labels), 5)).astype(np.float32)
-    np.savez(tmp_path / "beats.npz", has_pvc=pvc, has_sinus=sinus)
-    np.savez(tmp_path / "labels.npz", site=labels)
-    np.savez(tmp_path / "raw.npz", seeds=seeds)
+    x = np.arange(len(labels))
+    rows = {"x": x, "has_pvc": pvc, "has_sinus": sinus, "site": labels}
+    monkeypatch.setattr(pairs, "people", lambda *_: rows)
+    monkeypatch.setattr(pairs, "predict", lambda path, x: seeds[x, int(path.stem[-1])])
     target = tmp_path / "pairs.json"
     monkeypatch.setattr(pairs, "OUTPUT", target)
     monkeypatch.setattr(
@@ -62,7 +63,7 @@ def test_pairs_exam(tmp_path: Path, monkeypatch) -> None:
         "simulations",
         lambda _root, sites: {p: 0.85 for p in combinations(sites, 2)},
     )
-    monkeypatch.setattr(sys, "argv", ["pairs", "--exam", str(tmp_path)])
+    monkeypatch.setattr(sys, "argv", ["pairs", "--archive", "a", "--diagnosis", "b"])
     pairs.main()
     data = json.loads(target.read_text())
     assert data["sites"] == ["LCC", "AC"]

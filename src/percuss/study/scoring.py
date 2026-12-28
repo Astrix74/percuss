@@ -19,7 +19,7 @@ from percuss.metrics.classification import (
     side_and_counts,
 )
 from percuss.signal.prepare import fraction, qrs_area
-from percuss.study.files import Arrays
+from percuss.study.records import Arrays
 
 C_GRID = (0.0003, 0.001, 0.003, 0.01, 0.03)
 
@@ -331,7 +331,7 @@ def learning(
 
 
 def score(train: Arrays, test: Arrays, calibration: Calibration) -> tuple[dict, Arrays]:
-    """仅返回汇总和独立保存的逐人数组。网络输出以病人为第一维。"""
+    """返回汇总和逐人数组，逐人数组不得写入仓库。没有六种训练的概率时略过那一项。"""
     if np.intersect1d(train["ids"], test["ids"]).size:
         raise ValueError("拟合与考试名单重叠")
     tr = train["has_pvc"] & train["has_sinus"]
@@ -368,7 +368,7 @@ def score(train: Arrays, test: Arrays, calibration: Calibration) -> tuple[dict, 
         k: {"pvc": int((~ok & mask).sum()), "sinus": int((ok & ~complete & mask).sum())}
         for k, mask in (("left", y), ("right", ~y))
     }
-    folds = {k: test[k][complete].astype(float) for k in TRAINING}
+    folds = {k: test[k][complete].astype(float) for k in TRAINING if k in test}
     sites, training = site_results(
         ts, site, calibrated[complete], left[complete], folds, individual
     )
@@ -382,16 +382,18 @@ def score(train: Arrays, test: Arrays, calibration: Calibration) -> tuple[dict, 
             ],
             axis=0,
         )
-    return {
+    summary = {
         "primary": main,
         "sensitivity": full,
         "wall": wall(tx, ts, tp, x[complete], site, raw[complete], individual),
         "sites": sites,
-        "training": comparison(training, "x2"),
         "rules": simple(tx, ty, x[complete], labels, individual),
         "confident_half": confident(labels, left[complete]),
         "calibration": learning(
             left_score(tp), ty, left_score(raw[complete]), labels, left[complete]
         ),
         "reference": {"Doste": 0.86, "n": 334, "note": "测试人群不同，不能直接比高低"},
-    }, individual
+    }
+    if folds:
+        summary["training"] = comparison(training, "x2")
+    return summary, individual

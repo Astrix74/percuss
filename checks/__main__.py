@@ -14,11 +14,10 @@ import argparse
 from pathlib import Path
 from time import perf_counter
 
-from comparison import GROUPS, SINUS_LEADS, cohort
-from physics import physical
-from plots import sheets
-from report import Check, report
-
+from checks.comparison import GROUPS, SINUS_LEADS, cohort
+from checks.physics import physical
+from checks.plots import sheets
+from checks.report import Check, report
 from percuss.data.pilot import read_pilot
 from percuss.run import record
 from percuss.simulate import batch
@@ -53,11 +52,7 @@ def requirements(values: dict[str, float]) -> list[Check]:
         ("左束支阻滞方向及增宽 ≥ 30 ms", "left"),
         ("右束支阻滞末段及增宽 ≥ 30 ms", "right"),
     ):
-        rows.append(
-            Check(
-                label, values[key], "≥", 0.9, "%", old_window=values.get(key + "_old")
-            )
-        )
+        rows.append(Check(label, values[key], "≥", 0.9, "%"))
     for name, key, limit in zip(
         ("右侧早搏", "左侧早搏", "正常心跳"), GROUPS, (0.85, 0.90, 0.70)
     ):
@@ -123,14 +118,16 @@ def physics(data: Path, runs: Path, jobs: int, timing: dict[str, float]) -> bool
 
 
 def main() -> int:
-    """解析检查参数并为每次命令记录运行环境。"""
+    """解析检查参数并记录运行环境，未通过时返回非零。"""
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "stage", choices=["physics", "inference", "audit", "alarm", "study"]
+        "stage", choices=["physics", "inference", "audit", "alarm", "results"]
     )
     parser.add_argument("--data", type=Path, default=Path("data"))
     parser.add_argument("--runs", type=Path, default=Path("runs"))
     parser.add_argument("--jobs", type=int, choices=range(1, 6), default=5)
+    parser.add_argument("--archive", type=Path, help="重算真人成绩用的压缩包。")
+    parser.add_argument("--diagnosis", type=Path, help="重算真人成绩用的诊断表。")
     args = parser.parse_args()
     with record(
         args.runs,
@@ -139,10 +136,13 @@ def main() -> int:
         seed=20261227,
         physics_version=batch.PHYSICS_VERSION,
     ) as timing:
-        if args.stage == "study":
-            from evidence import check
+        if args.stage == "results":
+            from checks.results import results
 
-            return 0 if check(args.runs) else 1
+            source = args.data / "otva"
+            archive = args.archive or source / "PVCVTRawECGData.zip"
+            diagnosis = args.diagnosis or source / "Diagnosis.xlsx"
+            return 0 if results(args.data, args.runs, archive, diagnosis) else 1
         if args.stage == "alarm":
             from percuss.audit.alarm import alarm
 
@@ -154,7 +154,7 @@ def main() -> int:
             audit(args.data, args.runs, args.jobs, timing)
             return 0
         if args.stage == "inference":
-            from inference import inference
+            from checks.inference import inference
 
             return 0 if inference(args.data, args.runs, timing) else 1
         return 0 if physics(args.data, args.runs, args.jobs, timing) else 1

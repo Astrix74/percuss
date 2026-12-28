@@ -1,9 +1,9 @@
-"""在内存里分拍，逐步核对压缩包和诊断表，不经过试验组的心跳缓存。"""
+"""在内存里读取公开压缩包和诊断表，核对编号和标签，不解压到磁盘。"""
 
 import csv
 import re
 import warnings
-from collections import Counter, defaultdict
+from collections import Counter
 from collections.abc import Iterable
 from io import TextIOWrapper
 from pathlib import Path, PurePosixPath
@@ -17,8 +17,9 @@ from percuss.data.otva import rows
 from percuss.data.pilot import pilot_ids
 from percuss.signal.beats import choose, split
 from percuss.signal.prepare import LEADS
-from percuss.sources import check_zip
+from percuss.sources import SOURCES, check_zip, matches
 
+Arrays = dict[str, np.ndarray]
 WAVES = "PVCVTRawECGData.zip"
 DIAGNOSIS = "Diagnosis.xlsx"
 SITES = {name: i for i, name in enumerate(NAMES[:13])}
@@ -26,7 +27,7 @@ SITES.update({"": -1, "LCC-RCC Ommisure": 2})
 
 
 def pilot_table(data: Path) -> list[dict[str, str]]:
-    """演练只接收固定 84 人的表，拒绝多出来的记录。"""
+    """读取试验组的诊断表，拒绝多出或缺少的记录。"""
     with (data / "otva/pilot_labels.csv").open(encoding="utf-8-sig") as stream:
         table = list(csv.DictReader(stream))
     if sorted(row["HospitalID"] for row in table) != sorted(pilot_ids()):
@@ -34,32 +35,17 @@ def pilot_table(data: Path) -> list[dict[str, str]]:
     return sorted(table, key=lambda row: int(row["HospitalID"]))
 
 
-def partition(table: list[dict[str, str]]) -> list[str]:
-    """演练按侧别和部位依次抽人，再按剩余编号升序补足 42 人，返回拟合名单。"""
-    strata: dict[tuple[str, int], list[str]] = defaultdict(list)
-    for row in table:
-        strata[row["LeftRight"], SITES[row["Sublocation"]]].append(row["HospitalID"])
-    rng = np.random.default_rng(20261228)
-    held = set()
-    for key in sorted(strata):
-        ids = sorted(strata[key], key=int)
-        held.update(rng.choice(ids, len(ids) // 2, replace=False))
-    rest = sorted(set(pilot_ids()) - held, key=int)
-    held.update(rng.choice(rest, 42 - len(held), replace=False))
-    return [i for i in rest if i not in held]
-
-
 class Problems(ValueError):
-    """只把分类计数放进异常消息。明细由本次尝试单独保存。"""
+    """异常消息只含分类计数，不带编号或原始内容，逐条明细另存在属性里。"""
 
     def __init__(self, details: list[dict[str, str]]):
-        """保留逐条问题供归档，向命令行只报告类别和数量。"""
+        """保留逐条问题供排查，向命令行只报告类别和数量。"""
         self.details = details
         counts = Counter(row["category"] for row in details)
         super().__init__("，".join(f"{k} {v} 处" for k, v in counts.items()))
 
 
-def labels(table: Iterable[dict[str, str]], ids: np.ndarray) -> dict[str, np.ndarray]:
+def labels(table: Iterable[dict[str, str]], ids: np.ndarray) -> Arrays:
     """一次核对所有考试病人的侧别和部位。空部位只用于左右。"""
     wanted = set(ids)
     issues = []
@@ -94,6 +80,10 @@ def labels(table: Iterable[dict[str, str]], ids: np.ndarray) -> dict[str, np.nda
     }
 
 
+class SourceError(ValueError):
+    """公开文件缺失或内容不符，消息可以直接显示给使用者。"""
+
+
 class RecordError(ValueError):
     """可公开的记录错误类别，不带文件名或原始数值。"""
 
@@ -122,30 +112,28 @@ def beats(stream: TextIO) -> tuple[np.ndarray, bool, bool]:
     return x, pvc is not None, sinus is not None
 
 
-def pack(
-    ids: list[str], records: list[tuple[np.ndarray, bool, bool]]
-) -> dict[str, np.ndarray]:
+def pack(ids: list[str], records: list[tuple[np.ndarray, bool, bool]]) -> Arrays:
     """每位病人保留同一个行号，包括没有早搏的病人。"""
     x, pvc, sinus = map(np.array, zip(*records))
     return {"ids": np.array(ids), "x": x, "has_pvc": pvc, "has_sinus": sinus}
 
 
-def cohort(data: Path, rehearsal: bool) -> dict[str, np.ndarray]:
-    """冻结时单独准备拟合组，在演练中只读取未参加假考试者的心电图。"""
+def cohort(data: Path) -> Arrays:
+    """读取试验组 84 人的心跳和标签，其中 80 人两种心跳齐全，用于校准和拟合对照。"""
     table = pilot_table(data)
-    ids = partition(table) if rehearsal else sorted(pilot_ids(), key=int)
+    ids = [row["HospitalID"] for row in table]
     records = []
     for key in ids:
         with (data / "otva/pilot" / f"{key}.csv").open(encoding="utf-8-sig") as stream:
             records.append(beats(stream))
     result = pack(ids, records)
-    if (result["has_pvc"] & result["has_sinus"]).sum() != (40 if rehearsal else 80):
-        raise ValueError("可用于拟合的试验人数与协议不符")
+    if (result["has_pvc"] & result["has_sinus"]).sum() != 80:
+        raise ValueError("两种心跳齐全的试验组人数应为 80")
     return {**result, **labels(table, result["ids"])}
 
 
-def extract(path: Path, fit_ids: np.ndarray, rehearsal: bool) -> dict[str, np.ndarray]:
-    """先核对唯一编号和人数，再依次从压缩包读心电图，不解压到磁盘。"""
+def extract(path: Path) -> Arrays:
+    """核对编号唯一，去掉试验组后应剩 250 人，再依次读出每人的心跳。"""
     with ZipFile(path) as archive:
         check_zip(archive)
         files: dict[str, ZipInfo] = {}
@@ -169,11 +157,9 @@ def extract(path: Path, fit_ids: np.ndarray, rehearsal: bool) -> dict[str, np.nd
                 )
                 continue
             files[key] = item
-        ids = sorted(set(files) - set(fit_ids), key=int)
-        if len(ids) != (42 if rehearsal else 250):
-            issues.append({"category": "去掉拟合组后人数不符", "count": str(len(ids))})
-        if rehearsal and set(ids) != set(pilot_ids()) - set(fit_ids):
-            raise Problems([*issues, {"category": "演练名单不符"}])
+        ids = sorted(set(files) - set(pilot_ids()), key=int)
+        if len(ids) != 250:
+            issues.append({"category": "去掉试验组后人数不符", "count": str(len(ids))})
         records = []
         for key in ids:
             try:
@@ -203,6 +189,10 @@ def extract(path: Path, fit_ids: np.ndarray, rehearsal: bool) -> dict[str, np.nd
     return pack(ids, records)
 
 
-def diagnoses(path: Path, ids: np.ndarray) -> dict[str, np.ndarray]:
-    """只在第二步读取工作表，把标签排成与第一步相同的顺序。"""
-    return labels(rows(path), ids)
+def people(archive: Path, diagnosis: Path) -> Arrays:
+    """先核对两份公开文件的校验值，再返回终考 250 人的心跳、左右和部位。"""
+    for path, name in ((archive, WAVES), (diagnosis, DIAGNOSIS)):
+        if not matches(path, SOURCES["otva"][name]["md5"]):
+            raise SourceError(f"{name} 缺失或校验失败，请提供原始文件。")
+    data = extract(archive)
+    return {**data, **labels(rows(diagnosis), data["ids"])}

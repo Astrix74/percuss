@@ -5,11 +5,10 @@ from pathlib import Path
 from time import perf_counter
 
 import numpy as np
-from cross_exam import cross_exam, print_cross_exam, simulation, summarize
-from report import Check, report
 from safetensors.torch import load_file
-from v2 import compare_v2, print_v2
 
+from checks.report import Check, report
+from checks.v2 import compare_v2, print_v2
 from percuss.anatomy.sites import DETAILED, NAMES
 from percuss.data.pilot import Pilot, read_pilot
 from percuss.infer.calibrate import PilotScores, compare_sinus, evaluate
@@ -17,6 +16,30 @@ from percuss.infer.folds import pilot_inputs, split_cases, training_directory
 from percuss.infer.network import network, probabilities
 from percuss.simulate import batch
 from percuss.simulate.library import PhysicsFailed, assignments, current_library
+
+
+def simulation(
+    probability: np.ndarray,
+    labels: np.ndarray,
+    centers: np.ndarray,
+    position: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """用最高概率块中心计算毫米误差，逐例统计累计八成的最小集合是否命中。"""
+    order = np.argsort(-probability, axis=1, kind="stable")
+    distance = np.linalg.norm(centers[order[:, 0]] - position, axis=1)
+    cumulative = np.cumsum(np.take_along_axis(probability, order, axis=1), axis=1)
+    sizes = (cumulative < 0.8).sum(axis=1) + 1
+    rank = (order == labels[:, None]).argmax(axis=1)
+    return distance, rank < sizes
+
+
+def summarize(distance: np.ndarray, covered: np.ndarray) -> dict[str, float]:
+    """分折、全体和独立第二十颗 CT 用同一口径汇总。"""
+    return {
+        "median_mm": float(np.median(distance)),
+        "coverage": float(np.mean(covered)),
+        "patients": len(distance) // 40,
+    }
 
 
 def exams(
@@ -137,9 +160,6 @@ def inference(data: Path, runs: Path, timing: dict[str, float]) -> bool:
     summary, groups = exams(directory, size, strength, use_sinus)
     timing["simulation"] = perf_counter() - start
     start = perf_counter()
-    cross = cross_exam(directory, size)
-    timing["cross_exam"] = perf_counter() - start
-    start = perf_counter()
     pilot = read_pilot(data, runs)
     main = score_models(directory, pilot, use_sinus, strength)
     metrics, confusion = main.metrics, main.confusion
@@ -164,7 +184,6 @@ def inference(data: Path, runs: Path, timing: dict[str, float]) -> bool:
         use_sinus=use_sinus,
         sinus_comparison=paired,
         v2_comparison=v2,
-        cross_exam=cross,
         patients=size,
         groups=groups,
         simulation=summary,
@@ -173,7 +192,6 @@ def inference(data: Path, runs: Path, timing: dict[str, float]) -> bool:
         confusion=confusion.tolist(),
         selection=selection,
     )
-    print_cross_exam(cross)
     print_v2(v2)
     print(
         f"“左右加人数”部位对数损失 {metrics['site_side_counts']:.6f}，"

@@ -81,7 +81,7 @@ def test_quiz_roundtrip() -> None:
     """只汇报试验组总人数和两位小数造成的最大偏差。"""
     try:
         make.verify()
-        cohort = records.cohort(Path("data"), False)
+        cohort = records.cohort(Path("data"))
         complete = cohort["has_pvc"] & cohort["has_sinus"]
         count = int(complete.sum())
         worst = 0.0
@@ -190,7 +190,7 @@ def fake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
         return waves, index < 242, index < 234 or index >= 242
 
     monkeypatch.setattr(records, "beats", beats)
-    monkeypatch.setattr(make, "pilot_ids", lambda: ("99887766",))
+    monkeypatch.setattr(records, "pilot_ids", lambda: ("99887766",))
     baseline = make.network(np.ones((16, 40), dtype=np.float32))
     monkeypatch.setattr(make, "network", lambda waves: baseline)
     return archive, table

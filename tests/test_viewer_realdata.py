@@ -76,7 +76,7 @@ def candidates(report: dict) -> set[str]:
 def comparison() -> Comparison:
     """从原始记录重新分拍，逐组比较处理后的全部八导联。"""
     summary = Comparison()
-    pilot = cohort(Path("data"), False)
+    pilot = cohort(Path("data"))
     keep = pilot["has_pvc"] & pilot["has_sinus"]
     ratios = fraction(pilot["x"][keep, :8].astype(float))[:, None]
     v2, _ = logistic(ratios, pilot["left"][keep], ratios, 1000, False)

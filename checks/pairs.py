@@ -1,4 +1,4 @@
-"""从五折考试和可选的终考留档生成两页共用的部位比较汇总。"""
+"""从五折模拟考试和公开的真人记录生成两页共用的部位比较汇总。"""
 
 import argparse
 import json
@@ -10,10 +10,11 @@ from scipy.stats import rankdata
 
 from percuss.anatomy.sites import DETAILED, NAMES, PATCH_SITE
 from percuss.infer.calibrate import Calibration
-from percuss.infer.folds import split_cases
+from percuss.infer.folds import predict, split_cases
 from percuss.metrics.bootstrap import RESAMPLE_SEED, RESAMPLES
 from percuss.metrics.classification import SITE_MATRIX, side
 from percuss.simulate.library import assignments
+from percuss.study.records import people
 from percuss.viewer import MODEL, verify
 
 OUTPUT = MODEL.parent / "pairs.json"
@@ -22,16 +23,20 @@ SITES = [NAMES[i] for i in DETAILED]
 GROUPS = ("一左一右", "同在左侧", "同在右侧")
 
 
-def calibrated(probability: np.ndarray) -> np.ndarray:
-    """与单人报告使用同一份校准参数，再将同部位分块的概率相加。"""
+def calibration() -> Calibration:
+    """读取随包模型的真人校准参数。"""
     with np.load(MODEL / "calibration.npz") as z:
-        calibration = Calibration(
+        return Calibration(
             float(z["intercept"]),
             float(z["slope"]),
             float(z["temperature"]),
             z["weights"],
         )
-    return calibration.apply(probability) @ SITE_MATRIX
+
+
+def calibrated(probability: np.ndarray) -> np.ndarray:
+    """与单人报告使用同一份校准参数，再将同部位分块的概率相加。"""
+    return calibration().apply(probability) @ SITE_MATRIX
 
 
 def auc(
@@ -57,33 +62,23 @@ def auc(
 
 
 def eligible(people: dict) -> list[str]:
-    """保留至少十人的部位，并沿用终考十一类的顺序。"""
+    """保留至少十人的部位，并沿用十一类的固定顺序。"""
     return [name for name in SITES if people[name] >= 10]
 
 
-def human(folder: Path) -> dict:
-    """读取两类心跳都检出的记录，先平均五个网络的答案，再计算分层重抽区间。"""
-    with (
-        np.load(folder / "beats.npz") as beats,
-        np.load(folder / "labels.npz") as labels,
-        np.load(folder / "raw.npz") as raw,
-    ):
-        pvc, sinus = beats["has_pvc"], beats["has_sinus"]
-        site, seeds = labels["site"], raw["seeds"]
-    if (
-        site.ndim != 1
-        or pvc.shape != site.shape
-        or sinus.shape != site.shape
-        or seeds.shape != (len(site), 5, 48)
-    ):
-        raise ValueError("终考留档的心跳、部位和五个网络的预测形状不符。")
-    keep = pvc.astype(bool) & sinus.astype(bool)
-    site = site[keep]
-    prob = calibrated(seeds[keep].mean(axis=1, dtype=float))
-    people = {NAMES[i]: int(np.sum(site == i)) for i in DETAILED}
+def human(archive: Path, diagnosis: Path) -> dict:
+    """取两类心跳都检出的人，先平均五个网络的答案，再计算分层重抽区间。"""
+    rows = people(archive, diagnosis)
+    keep = rows["has_pvc"] & rows["has_sinus"]
+    site = rows["site"][keep]
+    seeds = [
+        predict(MODEL / f"model-{i}.safetensors", rows["x"][keep]) for i in range(5)
+    ]
+    prob = calibrated(np.mean(seeds, axis=0, dtype=float))
+    counts = {NAMES[i]: int(np.sum(site == i)) for i in DETAILED}
     pairs = []
     rng = np.random.default_rng(RESAMPLE_SEED)
-    for a, b in combinations(eligible(people), 2):
+    for a, b in combinations(eligible(counts), 2):
         scores = auc(prob, site, NAMES.index(a), NAMES.index(b), rng)
         low, high = np.quantile(scores[1:], [0.025, 0.975])
         pairs.append(
@@ -95,7 +90,7 @@ def human(folder: Path) -> dict:
                 "high": round(float(high), 4),
             }
         )
-    return {"people": people, "pairs": pairs}
+    return {"people": counts, "pairs": pairs}
 
 
 def simulations(root: Path, sites: list[str]) -> dict:
@@ -188,14 +183,19 @@ def generate(source: dict, root: Path) -> dict:
 
 
 def main() -> None:
-    """默认只更新模拟结果，只有显式给出留档目录时才重算真人汇总。"""
+    """默认只更新模拟结果，同时给出两份公开文件时才重算真人汇总。"""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--exam", type=Path, help="从指定的终考留档目录重新计算真人汇总。"
-    )
+    parser.add_argument("--archive", type=Path, help="指定原始心电图压缩包。")
+    parser.add_argument("--diagnosis", type=Path, help="指定原始诊断表。")
     args = parser.parse_args()
+    if bool(args.archive) != bool(args.diagnosis):
+        parser.error("请同时指定 --archive 和 --diagnosis。")
     verify()
-    source = human(args.exam) if args.exam else json.loads(OUTPUT.read_text())
+    source = (
+        human(args.archive, args.diagnosis)
+        if args.archive
+        else json.loads(OUTPUT.read_text())
+    )
     data = generate(source, TRAIN)
     validate(data)
     OUTPUT.write_text(

@@ -15,7 +15,7 @@ from percuss.physics.ecg import ecg
 from percuss.physics.leadfield import BoundaryField, Grid, cached_boundary
 from percuss.physics.volume import volume_field
 from percuss.run import save, write_json
-from percuss.signal.prepare import INDEPENDENT, duration, prepare, qrs_area
+from percuss.signal.prepare import duration, prepare, qrs_area
 from percuss.simulate.batch import physics_root
 from percuss.simulate.patient import Patient, Pose, patient, position
 from percuss.sources import HEARTS
@@ -157,7 +157,6 @@ def morphology(person: Patient) -> dict[str, int | float | bool]:
 
     records = [waveform(t) for t in graph.pace(origins)]
     area = np.stack([qrs_area(prepare(record).signal) for record in records])
-    old = np.stack([record[INDEPENDENT, 30:170].sum(axis=1) for record in records])
     fraction = []
     for record in records:
         peak = max(0.0, float(record[6].max()))
@@ -168,12 +167,10 @@ def morphology(person: Patient) -> dict[str, int | float | bool]:
     prepared = [prepare(e, "sinus").signal for e in ecgs]
     base, lb, rb = [duration(wave) for wave in prepared]
     net = qrs_area(prepared[1])
-    old_net = ecgs[1][INDEPENDENT, 30:170].sum(axis=1)
     end = int(np.quantile(right, 0.98))
     tail = ecgs[2][6, 30 + int(end * 0.6) : 30 + end].sum()
     return {
         **pacing_directions(area),
-        **{key + "_old": value for key, value in pacing_directions(old).items()},
         "rv_ratio": float(np.median(fraction[:24])),
         "lcc_ratio": float(np.median(fraction[24:28])),
         "lcc": bool(np.median(fraction[24:28]) > np.median(fraction[:24])),
@@ -181,7 +178,6 @@ def morphology(person: Patient) -> dict[str, int | float | bool]:
         "left_width": lb,
         "right_width": rb,
         "left": bool(net[2] < 0 and net[7] > 0 and lb - base >= 30),
-        "left_old": bool(old_net[2] < 0 and old_net[7] > 0 and lb - base >= 30),
         "right": bool(tail > 0 and rb - base >= 30),
     }
 
@@ -233,10 +229,6 @@ def physical(data: Path, runs: Path) -> dict[str, float]:
             "apex",
             "left",
             "right",
-            "rv_down_old",
-            "rv_up_old",
-            "apex_old",
-            "left_old",
         )
     }
     return dict(

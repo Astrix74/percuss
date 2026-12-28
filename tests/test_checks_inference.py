@@ -1,4 +1,4 @@
-"""检查 V2 留一预测、两版互考和物理不合格时的停止条件。"""
+"""检查 V2 留一预测和物理不合格时的停止条件。"""
 
 from pathlib import Path
 
@@ -25,78 +25,6 @@ def test_v2_withheld_label() -> None:
         alternative = v2_probabilities(raw, changed)
         assert baseline[i] == alternative[i]
         assert np.any(alternative != baseline)
-
-
-def test_cross_exam(tmp_path: Path) -> None:
-    """用两份合成试题和两套权重检查互考的行列，并拒绝起点不配对的比较。"""
-    import pytest
-    import torch
-    from safetensors.torch import save_file
-
-    from checks.cross_exam import PREVIOUS, compare_fold
-    from percuss.infer.folds import exam_inputs
-    from percuss.infer.network import network, probabilities
-    from percuss.run import save
-    from percuss.simulate.batch import PHYSICS_VERSION
-
-    torch.set_num_threads(1)
-    rng = np.random.default_rng(3)
-    centers = rng.normal(size=(48, 3))
-    labels = np.arange(40)
-    exam = np.array([9])
-    directories = [tmp_path / name / "train" for name in (PREVIOUS, PHYSICS_VERSION)]
-    inputs = []
-    models = []
-    for i, directory in enumerate(directories):
-        folder = directory / "fold-0"
-        folder.mkdir(parents=True)
-        beats = rng.normal(size=(40, 8, 40)).astype(np.float32)
-        sinus = rng.normal(size=(8, 40)).astype(np.float32)
-        heart, torso = np.array("ct05"), np.array(5)
-        save(
-            directory.parent / "people/9.npz",
-            ectopic=beats,
-            sinus=sinus,
-            site=labels,
-            source=labels,
-            position=centers[labels],
-            heart=heart,
-            torso=torso,
-        )
-        torch.manual_seed(i)
-        model = network().eval()
-        models.append(model)
-        save_file(model.state_dict(), str(folder / "fold-0.safetensors"))
-        rows = np.concatenate((beats, np.broadcast_to(sinus, beats.shape)), axis=1)
-        inputs.append(rows)
-        save(
-            folder / "exam.npz",
-            physics_version=np.array(directory.parent.name),
-            use_sinus=np.array(i == 0),
-            heart=heart[None],
-            torso=torso[None],
-            centers=centers,
-            labels=labels,
-            exam=exam,
-            training=np.array([1]),
-            position=centers[labels],
-            probability=probabilities(model, exam_inputs(rows, 0, i == 0)),
-        )
-    results = compare_fold(directories[0], directories[1], 0)
-    assert set(results) == {"old_on_old", "old_on_new", "new_on_old", "new_on_new"}
-    for key, i, j in (("old_on_new", 0, 1), ("new_on_old", 1, 0)):
-        predicted = probabilities(models[i], exam_inputs(inputs[j], 0, i == 0))
-        expected = np.linalg.norm(
-            centers[predicted.argmax(1)] - centers[labels], axis=1
-        )
-        np.testing.assert_array_equal(results[key][0], expected)
-    file = directories[1] / "fold-0/exam.npz"
-    with np.load(file, allow_pickle=False) as data:
-        fields = dict(data)
-    fields["position"] += 0.1
-    save(file, **fields)
-    with pytest.raises(ValueError, match="position"):
-        compare_fold(directories[0], directories[1], 0)
 
 
 def test_blocked_inference(tmp_path: Path, monkeypatch) -> None:

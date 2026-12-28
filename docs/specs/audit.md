@@ -15,9 +15,9 @@
 
 | 编号 | 规则 | 验证 |
 |---|---|---|
-| AUD-01 | 零改动世界的分块概率必须和原五折存档形状、数据类型和每一位都相同，否则停止。 | `test_strict_zero_and_paths`、`uv run python checks/check.py audit` |
+| AUD-01 | 零改动世界的分块概率必须和原五折存档形状、数据类型和每一位都相同，否则停止。 | `test_strict_zero_and_paths`、`uv run python -m checks audit` |
 | AUD-02 | 移动 V1 和 V2 不得改变其他电极和原躯干，随机混合三项的选择不能受调用顺序影响。 | `test_mixed_and_electrodes` |
-| AUD-03 | 命名世界只偏转右侧界线，零偏转时全节点部位与原标签一致。 | `test_names_only_right`、`uv run python checks/check.py audit` |
+| AUD-03 | 命名世界只偏转右侧界线，零偏转时全节点部位与原标签一致。 | `test_names_only_right`、`uv run python -m checks audit` |
 | AUD-04 | 重抽时一个病人的全部心跳一起抽，AUC 对并列分数各计半分。 | `test_sample_and_auc` |
 | AUD-05 | 按真实侧别统计有八成把握却判错左右的比例，分母取该侧全部心跳。 | `test_nearest_and_wrong_side` |
 | AUD-06 | 五种子分歧对完全相同的分布为零，对五个互斥的等权答案为 log 5。 | `test_disagreement_and_seeds` |

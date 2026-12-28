@@ -56,7 +56,7 @@ uv run percuss locate src/percuss/viewer/simulated-outflow.csv --fs 2000
 uv run percuss fetch hearts torsos
 ```
 
-如果还没有试验组文件，先按[运行指南](docs/guides/run.md)准备。只有在全新的公开复现环境才运行 `uv run percuss fetch otva`，它会下载整批记录。已有试验组或持有锁定资料的工作区跳过下载。
+训练后的评分要用真人试验组，用 `uv run percuss fetch otva` 下载，来源和许可见[数据说明](docs/data.md)。
 
 ```sh
 uv run percuss build --single --patients 24 --jobs 1

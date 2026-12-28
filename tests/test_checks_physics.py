@@ -53,8 +53,7 @@ def test_gate(
     """分别核对全项通过、允许继续和主模型输入，宽度超限必须如实记为未通过。"""
     import json
 
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "checks"))
-    check = importlib.import_module("check")
+    check = importlib.import_module("checks.__main__")
     fixed = {
         "sphere": 0,
         "volume": 0,
@@ -91,13 +90,3 @@ def test_gate(
         if row["name"].endswith("宽度差"):
             assert row["limit"] == 12
     assert record["eligible"] is eligible and record["use_sinus"] is use_sinus
-
-
-def test_window_is_descriptive_only(tmp_path: Path) -> None:
-    """两个方向窗一过一败时，只能由能量对齐窗决定是否通过。"""
-    from checks.report import Check, report
-
-    row = Check("右室流出道 V1 向下", 0.91, "≥", 0.90, "%", old_window=0.75)
-    assert report("physics", tmp_path, [row])
-    assert "75.00%" in (tmp_path / "check/physics.json").read_text()
-    assert not Check("右室流出道 V1 向下", 0.75, "≥", 0.90, "%", old_window=0.91).passed

@@ -8,9 +8,9 @@
 
 ## 输入和输出
 
-在仓库根目录运行 `uv run python -m checks.pairs`，由 `checks/pairs.py` 生成随包的 `src/percuss/viewer/pairs.json`，内容是部位次序、真人各部位人数、模拟和真人的两张 AUC 表，以及真人的 95% 区间。模拟部分读取[五折考试](infer.md)保存的概率。真人部分读取终考留档，只由项目负责人运行。没有留档时保留文件里原有的真人数字，只重算模拟部分。
+在仓库根目录运行 `uv run python -m checks.pairs`，由 `checks/pairs.py` 生成随包的 `src/percuss/viewer/pairs.json`，内容是部位次序、真人各部位人数、模拟和真人的两张 AUC 表，以及真人的 95% 区间。模拟部分读取[五折考试](infer.md)保存的概率。真人部分从两份公开文件重算，不给文件时保留原有的真人数字，只重算模拟部分。
 
-模拟输入为 `runs/library-layerspeed-v4/train-4500-paired/fold-{0..4}/exam.npz` 的分块概率和分块标签。可选参数 `--exam 目录` 从该目录读取 `beats.npz` 的 has_pvc、has_sinus，`labels.npz` 的 site 和 `raw.npz` 的 seeds（人数 × 5 × 48），仅用两类心跳齐备者。五个网络先求平均再校准。
+模拟输入为 `runs/library-layerspeed-v4/train-4500-paired/fold-{0..4}/exam.npz` 的分块概率和分块标签。重算真人部分时用 `--archive` 和 `--diagnosis` 指定[公开的压缩包和诊断表](../data.md)，只用两类心跳齐备的人。随包的五个网络先求平均再校准。
 
 输出的 `people` 保留 11 类人数，`sites` 按 `DETAILED` 顺序列出至少有 10 人的部位。`pairs` 每行保存两个部位（`a`、`b`）、模拟和真人 AUC（`simulated`、`real`）及真人区间（`low`、`high`）。`groups` 按一左一右、同在左侧、同在右侧给出各有多少对及两种中位数。文件里的 AUC 和区间保留四位小数，页面取整到百分之一。用 `pnpm --dir viewer build` 把同一份汇总写入两个页面。
 
@@ -22,8 +22,8 @@
 |---|---|---|
 | MAP-01 | 比较部位 A 和 B 时，用两者概率之比的对数排序，只计算真实部位是 A 或 B 的心跳。把任一部位的概率整体乘以常数，结果不变。 | `test_pairs_ranking` |
 | MAP-02 | 模拟只用没参加该折训练的心脏和躯干，先逐折计算再平均。 | `test_pairs_folds` |
-| MAP-03 | 真人只统计终考中至少有 10 人的部位，其余部位写明人数太少，没有统计。 | `test_pairs_exam`、`test_pairs_grid` |
-| MAP-04 | 真人每对都给出 95% 区间。区间下端高于 50% 写“看得出能分开”，否则写“没有看出能分开”，不写成“不能分开”。 | `test_pairs_exam`、`test_pairs_grid`、`test_pairs_keyboard` |
+| MAP-03 | 真人只统计终考中至少有 10 人的部位，其余部位写明人数太少，没有统计。 | `test_pairs_people`、`test_pairs_grid` |
+| MAP-04 | 真人每对都给出 95% 区间。区间下端高于 50% 写“看得出能分开”，否则写“没有看出能分开”，不写成“不能分开”。 | `test_pairs_people`、`test_pairs_grid`、`test_pairs_keyboard` |
 | MAP-05 | 文件和页面只含汇总数字，不含任何一个人的概率、标签或编号。 | `test_pairs_publication` |
 | MAP-06 | 单人报告标出当前名单里的部位，并写明这些数字来自一批病人，不是对这个人的判断。 | `test_pairs_candidates` |
 | MAP-07 | 先给一左一右、同在左侧、同在右侧三组的中位数，模拟和真人并排，再给逐对的表。 | `test_pairs_groups`、`test_pairs_grid` |

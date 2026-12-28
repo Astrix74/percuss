@@ -71,7 +71,7 @@ def compare(
     pilot: Pilot, samples: dict[str, np.ndarray], folder: Path
 ) -> dict[str, float]:
     """比较中位波形与 QRS 宽度，额外保存实际间距和每组宽度以便解释。"""
-    from plots import traces
+    from checks.plots import traces
 
     simulation = match_sites(pilot, samples)
     real = wave_inputs(pilot)

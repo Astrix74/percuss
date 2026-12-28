@@ -17,7 +17,7 @@
 | `metrics/` | 按部位或左右打分，按病人重抽并估计区间。 |
 | `infer/` | 划分五折、训练网络、预测、校准和生成单人答案。 |
 | `audit/` | 改变模拟条件，比较训练方法，检查报警与调温。 |
-| `study/` | 冻结资料，提取心跳并给终考评分。 |
+| `study/` | 从公开原始记录读取真人心跳和标签，按事先定好的细则评分。 |
 | `bench/` | 通过统一接口比较不同模型。 |
 | `viewer/` | 校验用户记录和随包模型，生成单人报告。 |
 | `quiz/` | 把两种心跳写成文字，按题号读取大语言模型的回复，复用终考指标比较对照。 |
@@ -73,12 +73,12 @@ flowchart TD
 
 | 任务 | 读代码的次序 |
 |---|---|
-| 检查物理和推断 | 仓库根目录的 `checks/check.py` 调用 `checks/physics.py` 或 `checks/inference.py`，由 `checks/report.py` 记录每项标准、实测值和结论。 |
+| 检查物理和推断 | 仓库根目录的 `checks/__main__.py` 调用 `checks/physics.py` 或 `checks/inference.py`，由 `checks/report.py` 记录每项标准、实测值和结论。 |
 | 检查模拟误差 | `audit/runner.py` 组织流程。`audit/worlds.py` 改变同一批人的模拟条件，`audit/controls.py` 准备对照权重，`audit/exam.py` 预测，`audit/scoring.py` 评分。`audit/signals.py`、`audit/temperature.py` 和 `audit/alarm.py` 检查报警和调温。 |
 | 比较模型 | `bench/runner.py` 注册模型，`bench/exam.py` 经 `bench/__init__.py` 中的接口交付训练数据并收回概率，`bench/scoring.py` 用相同试题比较成绩。[外接模型](guides/add-a-model.md)不需要改考场。 |
-| 真人终考 | `study/exam.py` 控制冻结、取心跳和评分。`study/files.py` 封存文件，`study/history.py` 记录尝试。`study/records.py` 分开读波形和标签，`study/scoring.py` 返回汇总和逐人结果。`bench/final.py` 负责冻结的六模型补充评分。 |
+| 重算真人成绩 | `study/records.py` 核对两份公开文件，取出心跳和标签，`study/scoring.py` 打分。`bench/replay.py` 用已训练的六种内置模型预测。`checks/results.py` 把结果与 `study/` 里公布的汇总逐项比较。 |
 
-左右与部位的共用评分在 `metrics/classification.py`。`metrics/bootstrap.py` 以病人为单位抽样，比较两种模型时使用同一批病人。一次终考的限制见[终考规格](specs/study.md)。
+左右与部位的共用评分在 `metrics/classification.py`。`metrics/bootstrap.py` 以病人为单位抽样，比较两种模型时使用同一批病人。评分细则见[真人成绩规格](specs/study.md)。
 
 ## 文件放在哪里
 

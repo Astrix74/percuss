@@ -11,7 +11,7 @@
 - 遵守[模块依赖方向](docs/architecture.md)。同一条规则只在负责的模块完整说明，重要决定另记背景、决定、理由和代价。实验过程与结果放在 [research](docs/research/README.md)。
 - 随机抽样基于种子和病例编号，续跑要能复现一次跑完的结果。记录设置、环境、计算机型号和各步耗时。物理改动涉及波形时隔离新旧版本，不能混用案例库和权重。
 - 默认测试用合成数据，离线、CPU 运行，目标在 3 分钟内完成。真实网格与试验组另测。除[随包模型和示例](docs/data.md)、离线页面及其参考数据外，不提交模型和运行产物。不得提交病人记录、逐人标签、逐人预测或本机研究底稿。
-- [终考资料](study/README.md)按原样保留。不要重开评分，也不要用这批病人验证下一版。
+- [真人检验的记录](study/README.md)按原样保留。这批病人的答案已经公开，不能再用来证明新模型更好。
 
 ## 运行检查
 
@@ -26,15 +26,15 @@ uv run pyright
 uv run pytest
 ```
 
-本地已备齐对应数据和产物后，按需运行以下检查。准备顺序见[运行指南](docs/guides/run.md)。最后一项只核对演练记录。
+本地已备齐对应数据和产物后，按需运行以下检查。准备顺序见[运行指南](docs/guides/run.md)。最后一项从公开的原始记录重算真人成绩，与 `study/` 里的汇总逐项比较。
 
 ```sh
 uv run pytest -m realdata
-uv run python checks/check.py physics
-uv run python checks/check.py inference
-uv run python checks/check.py audit
-uv run python checks/check.py alarm
-uv run python checks/check.py study
+uv run python -m checks physics
+uv run python -m checks inference
+uv run python -m checks audit
+uv run python -m checks alarm
+uv run python -m checks results
 ```
 
 物理和推断检查有不通过项时返回非零。是否允许继续看[物理规格](docs/specs/physics.md)。研究成绩未达标必须保留原值和原标准。错误分析与报警检查报告比较结果，不设成绩门槛。

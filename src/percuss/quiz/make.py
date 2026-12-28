@@ -9,10 +9,8 @@ import numpy as np
 from scipy.special import expit
 
 from percuss.anatomy.sites import DETAILED, NAMES
-from percuss.data.pilot import pilot_ids
 from percuss.infer.locate import locate
 from percuss.signal.prepare import INDEPENDENT, LEADS, Beat, fraction
-from percuss.sources import SOURCES, matches
 from percuss.study import records
 from percuss.viewer import MODEL, sites, verify
 
@@ -85,16 +83,15 @@ def item(
 
 def clinical(archive: Path, diagnosis: Path) -> list[tuple[np.ndarray, dict]]:
     """先核对两个文件，再在内存里排除试验组和心跳不全者。"""
-    for path, name in ((archive, records.WAVES), (diagnosis, records.DIAGNOSIS)):
-        if not matches(path, SOURCES["otva"][name]["md5"]):
-            raise QuizError(f"{name} 缺失或校验失败，请提供原始文件。")
+    try:
+        data = records.people(archive, diagnosis)
+    except records.SourceError as error:
+        raise QuizError(str(error)) from None
     params = verify()
-    data = records.extract(archive, np.asarray(pilot_ids()), False)
-    truth = records.diagnoses(diagnosis, data["ids"])
     selected = []
     for i in np.flatnonzero(data["has_pvc"] & data["has_sinus"]):
         x = data["x"][i]
-        key = item(x, bool(truth["left"][i]), int(truth["site"][i]), network(x), params)
+        key = item(x, bool(data["left"][i]), int(data["site"][i]), network(x), params)
         selected.append((x, key))
     return selected
 

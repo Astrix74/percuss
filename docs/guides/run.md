@@ -1,6 +1,6 @@
 # 从源码运行
 
-在仓库根目录执行命令。需要 Python 3.12 或更高版本、uv 和 Git。下面用 macOS 的终端和 CPU。只想确认环境可用时，完成前两节即可。真人终考已经结束，最后一节只介绍独立演练。
+在仓库根目录执行命令。需要 Python 3.12 或更高版本、uv 和 Git。下面用 macOS 的终端和 CPU。只想确认环境可用时，完成前两节即可。只想核对真人成绩时，准备好数据后直接看最后一节。
 
 ## 安装和准备数据
 
@@ -13,7 +13,7 @@ uv run percuss fetch hearts torsos
 
 **训练命令也需要真人试验组。** 它用真人评价模型，网络参数只从模拟波形学习。先检查是否已有 `data/otva/pilot/` 下的 84 份 CSV 和 `data/otva/pilot_labels.csv`，合计约 140 MB。有这两项即可跳过真人下载。
 
-仅在没有锁定资料的全新复现环境中，确认[来源与许可](../data.md)后，才用以下命令准备试验组。它会下载完整的心电图压缩包和诊断表，再按固定名单提取。还要给原始文件留空间，140 MB 只包括提取结果。持有锁定资料的工作区不要运行这条命令。
+确认[来源与许可](../data.md)后，用以下命令准备试验组。它会下载完整的心电图压缩包和诊断表，再按固定名单提取。140 MB 只包括提取结果，还要给原始文件留空间。
 
 ```sh
 uv run percuss fetch otva
@@ -37,7 +37,7 @@ uv run percuss train --single --jobs 1
 ### 1. 检查模拟器
 
 ```sh
-uv run python checks/check.py physics
+uv run python -m checks physics
 ```
 
 查看 `runs/check/physics.json`。`passed` 表示全部通过，任一项失败都返回非零。`eligible` 决定是否继续建库。若为假，先查失败原因。`use_sinus` 决定主模型是否使用正常心跳。各项标准见[物理规格](../specs/physics.md)。
@@ -47,12 +47,12 @@ uv run python checks/check.py physics
 ### 2. 建库、训练、检查推断
 
 ```sh
-uv run percuss build --patients 4500
+uv run percuss build
 uv run percuss train
-uv run python checks/check.py inference
+uv run python -m checks inference
 ```
 
-- 建库约 56 分钟。必须显式指定 4500 人才能复现这轮研究，默认只有 3000 人。`runs/library-layerspeed-v4/` 含 18 万次早搏，连同训练结果约 585 MB。
+- 建库约 56 分钟。默认生成 4500 位虚拟病人，与这轮研究相同。`runs/library-layerspeed-v4/` 含 18 万次早搏，连同训练结果约 585 MB。
 - 训练约 35 分钟。库内 `train-4500-paired/` 约 79 MB。`ensemble/` 放主模型和校准参数，`pvc-only/ensemble/` 放只看早搏的对照。若物理检查决定主模型只看早搏，目录改为 `train-4500-pvc/`。后面的错误分析需要本轮双心跳模型和两倍误差设置。
 - 推断检查只需几秒，汇总在 `runs/check/inference.json`。**本轮应看到五项通过四项，退出码为 1。** 模拟定位误差中位数为 12.2982 mm，要求不超过 12 mm。其余四项及对照见[推断规格](../specs/infer.md)。核对失败原因后，本轮保留该模型继续分析。
 
@@ -61,8 +61,8 @@ uv run python checks/check.py inference
 ### 3. 分析错误，检查报警和调温
 
 ```sh
-uv run python checks/check.py audit
-uv run python checks/check.py alarm
+uv run python -m checks audit
+uv run python -m checks alarm
 ```
 
 第一条先核对五折原始概率，再改变模拟条件，约 82 分钟。第二条用额外种子训练模型并检查报警，训练约 34 分钟，计算信号与统计量另需约 4 分钟。两步共用 `runs/audit/layerspeed-v4/`，合计约 1.1 GB。调温参数在其中的 `alarm/coefficients.json`。
@@ -79,38 +79,12 @@ uv run percuss bench --jobs 1
 
 逐模型查看各目录的 `card.json`，汇总见 `runs/check/bench-tables.md`。另见[接入自己的模型](add-a-model.md)。本机首次运行其中的示例约 43 秒，另占 132 MB，复用成绩约 4 秒。
 
-## 可选的终考演练
-
-演练只使用试验组和已生成的正式权重，模拟资料损坏、中断和重试。脚本会修改并提交副本中的代码，必须使用独立的 Git 仓库，且 Git 已配置提交身份。正式仓库带有 `study/results.json` 和 `study/frozen.json`，直接复制会触发已有成绩或冻结记录保护。
-
-在完成错误分析后，从根目录执行下列命令。它只导出当前提交的文件，在导出时排除上述两项。原仓库的记录不变。`runs/rehearsal/` 必须不存在，若目录已存在则停止，保留原演练记录。
+### 5. 重算真人成绩
 
 ```sh
-(
-  set -eu
-  root="$PWD"
-  demo="$root/runs/rehearsal/clone"
-  mkdir "$root/runs/rehearsal"
-  mkdir "$demo"
-  git archive HEAD -- . ':(exclude)study/frozen.json' ':(exclude)study/results.json' | tar -x -C "$demo"
-  cd "$demo"
-  test -f checks/rehearsal.py
-  test ! -e study/frozen.json
-  test ! -e study/results.json
-  git init -q
-  git add .
-  git commit -qm 'test(study): 准备独立演练副本'
-  uv sync --locked --python 3.12
-  test -z "$(git status --porcelain)"
-)
+uv run python -m checks results
 ```
 
-确认上一步成功后，在同一个根目录启动演练，再核对凭据。
+从公开的压缩包和诊断表读出 250 位病人的心跳，用随包模型预测、评分，再与 `study/results.json` 和 `study/bench-results.json` 逐项比较。文件不在 `data/otva/` 时，用 `--archive` 和 `--diagnosis` 指定位置。本机约 77 秒，764 项全部一致。
 
-```sh
-root="$PWD"
-(cd "$root/runs/rehearsal/clone" && uv run python checks/rehearsal.py --data "$root/data" --runs "$root/runs")
-uv run python checks/check.py study
-```
-
-演练凭据在 `runs/rehearsal/evidence.json`，核对结果在 `runs/check/study.json`。缺凭据或校验失败时检查返回非零。副本需要另建运行环境。演练还会写入试验组构造的记录、逐人预测和评分凭据。没有独立的演练耗时记录。演练不改变[正式研究记录](../../study/README.md)。
+不需要先跑前面的步骤。没有第 3、4 步的权重时，会略过六种训练方法和六种模型的比较，并在终端写明。重新训练得到的权重可能与公布的略有不同，这两部分的数字也会随之变化。

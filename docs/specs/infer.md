@@ -22,8 +22,8 @@
 | INF-05 | 按种子 0 的试验组留一左右对数损失从 0、1、2 倍中选最小者，并列选较低倍数。 | `test_select_strength_by_held_out_side_loss` |
 | INF-06 | 校准后各块概率之和为 1，部位评分只纳入有明确细分记录的人。 | `test_calibration` |
 | INF-07 | “左右加人数”按其余人的计数加一分配每侧概率，用有细分记录的人配对重抽损失差。 | `test_side_and_counts_comparison` |
-| INF-08 | 模拟定位误差中位数不得超过 12 mm，真实分块进入八成范围的比例不得低于 75%。 | `uv run python checks/check.py inference` |
-| INF-09 | 试验组留一左右 AUC 至少为 0.80，左右和部位对数损失都须低于各自的人数对照。 | `uv run python checks/check.py inference` |
+| INF-08 | 模拟定位误差中位数不得超过 12 mm，真实分块进入八成范围的比例不得低于 75%。 | `uv run python -m checks inference` |
+| INF-09 | 试验组留一左右 AUC 至少为 0.80，左右和部位对数损失都须低于各自的人数对照。 | `uv run python -m checks inference` |
 | INF-10 | 物理检查不允许继续时，推断检查要列出五个未运行项且不能读取旧模型。 | `test_blocked_inference` |
 | INF-11 | 八成范围按概率降序取首次累计达到 0.8 的最短前缀。 | `test_candidates` |
 | INF-12 | 单人早搏与代表波形差异超限或左右最大概率低于 0.8 时，保留概率和候选并给出不下结论的原因。 | `test_abstention_keeps_predictions` |
