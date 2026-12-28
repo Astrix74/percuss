@@ -12,6 +12,24 @@ app = typer.Typer(no_args_is_help=True, help="从心肌激动模拟心电图，�
 
 
 @app.command()
+def bench(
+    data: Path = Path("data"),
+    runs: Path = Path("runs"),
+    model: str | None = typer.Option(None, help="内置名称或 模块:类名，默认考六种模型"),
+    jobs: int = typer.Option(1, min=1, max=4),
+) -> None:
+    """在第三阶段第一批的十八个世界和试验组上比较定位模型。"""
+    from percuss.bench.runner import run
+
+    with record(runs, "bench", model=model, jobs=jobs) as timings:
+        try:
+            run(data, runs, model, jobs, timings)
+        except (ImportError, OSError, TypeError, ValueError) as error:
+            typer.echo(f"考试停止。{error}", err=True)
+            raise typer.Exit(1) from error
+
+
+@app.command()
 def study(
     data: Path = Path("data"),
     runs: Path = Path("runs"),
