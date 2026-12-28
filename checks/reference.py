@@ -13,10 +13,16 @@ from percuss.physics.activation import Activation
 from percuss.physics.ecg import ecg
 from percuss.physics.leadfield import Grid, cached_boundary
 from percuss.signal.prepare import INDEPENDENT, LEADS
-from percuss.simulate.patient import patient
+from percuss.simulate.patient import Pose, patient, position
 from percuss.sources import heart_vtk, verified
 
 TARGET = Path("viewer/reference.json")
+
+
+def waveform(weights: np.ndarray, at: np.ndarray, slope: float) -> np.ndarray:
+    """把动作电位上升到一半的时刻对齐到节点变色时刻。"""
+    # ecg 在起搏前留出 30 ms，17 个采样点的上升段中点还要向后移 8 ms。
+    return ecg(weights, at, slope)[INDEPENDENT, 30 + 8 :]
 
 
 def valve(points: np.ndarray) -> dict:
@@ -47,15 +53,18 @@ def valve(points: np.ndarray) -> dict:
     return {"ring": ring.round(3).tolist(), "normal": normal.round(6).tolist()}
 
 
-def surface(data: Path, heart: Heart) -> dict:
-    """从原网格取心室连接关系和瓣膜，简化缓存细网格，标回最近的传导节点。"""
+def surface(data: Path, heart: Heart, rotation: np.ndarray, offset: np.ndarray) -> dict:
+    """简化平均心室，把表面和瓣膜都放到计算波形用的躯干坐标系里。"""
     import pyvista as pv
 
     raw = heart_vtk(verified(data, "hearts", "average.tar.gz"))
     points = section(raw, "POINTS", 3)
     cells = section(raw, "CELLS", 5, dtype=np.int32)[:, 1:]
     tags = section(raw, "SCALARS ID", count=len(cells), dtype=np.int32)
-    valves = [valve(points[np.unique(cells[tags == tag])]) for tag in (9, 10, 7, 8)]
+    valves = [
+        valve(points[np.unique(cells[tags == tag])] @ rotation.T + offset)
+        for tag in (9, 10, 7, 8)
+    ]
     indices, inverse = np.unique(cells[np.isin(tags, (1, 2))], return_inverse=True)
     if not np.array_equal(points[indices], heart.fine):
         raise ValueError("平均心脏缓存与原网格不一致。")
@@ -64,8 +73,8 @@ def surface(data: Path, heart: Heart) -> dict:
         algorithm="dataset_surface", pass_pointid=False, pass_cellid=False
     )
     simple = wall.decimate(1 - 5000 / wall.n_cells, volume_preservation=True)
-    xyz = np.asarray(simple.points).round(3)
-    nodes = KDTree(heart.nodes).query(xyz)[1]
+    xyz = (np.asarray(simple.points) @ rotation.T + offset).round(3)
+    nodes = KDTree(heart.nodes @ rotation.T + offset).query(xyz)[1]
     labels = heart.site[nodes]
     return {
         "positions": xyz.tolist(),
@@ -79,10 +88,12 @@ def surface(data: Path, heart: Heart) -> dict:
 def generate(data: Path = Path("data"), runs: Path = Path("runs")) -> dict:
     """每个部位选离中心最近的同部位节点，在典型姿势下共用一份导联场。"""
     heart = load_heart(runs / "hearts/average.npz")
-    mesh = surface(data, heart)
     torso = load_torso(data, 0)
+    align = alignment(heart, heart)
+    rotation, offset, _ = position(heart, torso, align, Pose())
+    mesh = surface(data, heart, rotation, offset)
     grid = Grid(cached_boundary(torso, runs / "fields/0.npz"))
-    person = patient(heart, torso, grid, alignment(heart, heart))
+    person = patient(heart, torso, grid, align)
     sources = []
     for i in range(len(NAMES)):
         selected = np.flatnonzero(heart.site == i)
@@ -93,13 +104,12 @@ def generate(data: Path = Path("data"), runs: Path = Path("runs")) -> dict:
     times = Activation(heart, person.tissue).pace(np.array(sources))
     cases = []
     for name, source, at in zip(NAMES, sources, times, strict=True):
-        # 模拟心电图有 30 ms 前置基线。截去基线后，波形和激动都从起搏时刻计时。
-        wave = ecg(person.weights, at, person.tissue.slope)[INDEPENDENT, 30:]
+        wave = waveform(person.weights, at, person.tissue.slope)
         cases.append(
             {
                 "name": name,
                 "node": source,
-                "origin": heart.nodes[source].round(3).tolist(),
+                "origin": (heart.nodes[source] @ rotation.T + offset).round(3).tolist(),
                 "times": at[mesh["nodes"]].round(3).tolist(),
                 "wave": wave.round(8).tolist(),
             }

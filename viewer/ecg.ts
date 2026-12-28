@@ -25,7 +25,9 @@ export function chart(
   const left = 48,
     width = 384,
     row = 41,
-    height = row * names.length;
+    amplitude = 0.85 * row,
+    margin = amplitude - row / 2 + 3,
+    height = row * names.length + 2 * margin;
   const x = (t: number) => left + (width * (t - ms[0])) / (ms[ms.length - 1] - ms[0]);
   const graph = svg("svg", {
     viewBox: `0 0 450 ${height + 34}`,
@@ -42,12 +44,12 @@ export function chart(
   }
   graph.append(svg("text", { x: 0, y: height + 20 }, "ms"));
   names.forEach((name, i) => {
-    const mid = (i + 0.5) * row;
+    const mid = margin + (i + 0.5) * row;
     graph.append(svg("text", { x: 2, y: mid + 5 }, name));
     graph.append(svg("line", { x1: left, x2: left + width, y1: mid, y2: mid, class: "major" }));
     waves.forEach((wave, k) => {
       const points = wave[i].map(
-        (v, j) => `${x(ms[j]).toFixed(2)},${(mid - (v * row * 0.47) / peak).toFixed(2)}`,
+        (v, j) => `${x(ms[j]).toFixed(2)},${(mid - (v * amplitude) / peak).toFixed(2)}`,
       );
       graph.append(
         svg("polyline", {

@@ -3,13 +3,28 @@
 import json
 from pathlib import Path
 
+import numpy as np
 from typer.testing import CliRunner
 
+from checks.reference import waveform
 from percuss import viewer
 from percuss.cli import app
+from percuss.physics.activation import Tissue
 
 PACKAGE = Path(viewer.__file__).parent
 EXAMPLE = PACKAGE / "simulated-outflow.csv"
+
+
+def test_activation_midpoint() -> None:
+    """只给左臂一个节点的权重，I 导联升到一半时应正好轮到该节点变色。"""
+    weights = np.zeros((9, 1))
+    weights[1, 0] = 1
+    activation = np.array([50.0])
+    lead = waveform(weights, activation, Tissue().slope)[0]
+    midpoint = np.interp(
+        lead.max() / 2, lead[: lead.argmax() + 1], np.arange(lead.argmax() + 1)
+    )
+    assert abs(midpoint - activation[0]) <= 1
 
 
 def embedded(page: str, key: str) -> str:

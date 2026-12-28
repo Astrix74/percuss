@@ -23,7 +23,10 @@
     <article><h3>神经网络模型</h3><div class="reading">左侧概率 <strong id="model-left"></strong></div><meter id="model-meter" aria-label="模型的左侧概率"></meter><p>模型综合比较八个导联的波形。</p></article>
     <article><h3>V2 规则</h3><div class="reading">左侧概率 <strong id="rule-left"></strong></div><meter id="rule-meter" aria-label="V2 规则的左侧概率"></meter><p id="ratio"></p></article>
   </div>
-  <p>左侧概率达到 50% 时，方向偏左。我们用未参与开发的真人记录做了最后一次检验，称为终考。两种方法各判对了 234 人中的 215 人。</p>
+  <div id="accuracy">
+    <p>左侧概率达到 50% 时，方向偏左。我们用未参与开发的真人记录做了最后一次检验，称为终考。两种方法各判对了 234 人中的 215 人。</p>
+    <p id="confidence"></p>
+  </div>
 </section>
 <section>
   <h2>选中的心跳</h2>
@@ -40,6 +43,7 @@
 </section>
 <section id="locations">
   <h2>候选部位</h2>
+  <p class="caution" id="view-only" hidden>模型对这份记录不下结论，名单只供查看，不能当作判断。</p>
   <p>假定起点属于终考比较的 11 个部位，按概率从高到低列入名单，直到累计达到 80%。终考中，202 人里有 86% 的真实部位在名单内，平均每人列出 5.0 个部位。</p>
   <p id="outside"></p>
   <p>选择部位可查看心脏上的位置。初始演示固定选用肺动脉瓣前窦，与概率排名无关。</p>
@@ -48,8 +52,8 @@
     <figure>
       <figcaption id="selection" aria-live="polite"></figcaption>
       <div class="heart" id="map"></div>
-      <p>颜色越深，部位的整体概率越高。绿色标出所选部位，圆点标出模拟起点。可拖动心脏查看不同角度。</p>
-      <p>红色短管是主动脉，蓝色短管是肺动脉。四个圆环标示瓣膜的位置。</p>
+      <p>颜色越深，部位的整体概率越高。绿色标出所选部位，圆点标出模拟起点。默认从正面看，病人左侧在图的右边。可拖动心脏改变视角。</p>
+      <p>红色短管是主动脉，蓝色短管是肺动脉。切换到上方，可看清标示四个瓣膜位置的圆环。</p>
     </figure>
   </div>
 </section>
@@ -70,7 +74,7 @@
 </section>
 <section>
   <h2>相似的模拟早搏</h2>
-  <p>相关系数越接近 1，两次早搏的波形越相似。波形相似不能证明起点相同。</p>
+  <p>模型先选出概率最高的五个分块，再从每块取一个与这次早搏最相似的模拟早搏。这里按相关系数从高到低排列。相关系数越接近 1，波形越相似。波形相似不能证明起点相同。</p>
   <div class="pair compare">
     <div id="matches"></div>
     <article><h3 class="legend"><span class="pvc">选中的早搏</span><span class="sinus">模拟早搏</span></h3><div id="overlay"></div></article>

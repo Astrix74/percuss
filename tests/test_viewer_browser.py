@@ -127,6 +127,11 @@ def test_report_layout(
     assert page.locator("#beats").evaluate(
         "e=>getComputedStyle(e).gridTemplateColumns.split(' ').length"
     ) == (1 if width == 390 else 2)
+    if width == 390:
+        assert page.evaluate(
+            "document.querySelector('#map').getBoundingClientRect().bottom <= "
+            "document.querySelector('#sites').getBoundingClientRect().top"
+        )
     if directory := os.getenv("PERCUSS_SCREENSHOTS"):
         page.screenshot(path=Path(directory) / f"{theme}-{width}.png", full_page=True)
 
@@ -166,6 +171,14 @@ def test_report_variants(page: Page, example: Path, tmp_path: Path, case: str) -
             and "更可能" not in decision
         )
         assert page.locator("#model-left").inner_text() == "49.0%"
+        assert "57 人，判对 42 人" in page.locator("#direction").inner_text()
+        assert "177 人" not in page.locator("#direction").inner_text()
+        caution = page.locator("#locations > p").first
+        assert caution.is_visible()
+        assert (
+            caution.inner_text()
+            == "模型对这份记录不下结论，名单只供查看，不能当作判断。"
+        )
     if case == "no_sinus":
         assert "未找到正常心跳" in page.locator("#sinus-chart").inner_text()
         assert page.locator("#sinus-chart svg").count() == 0
@@ -180,6 +193,136 @@ def test_report_variants(page: Page, example: Path, tmp_path: Path, case: str) -
             assert "WebGL" in page.locator(target).inner_text()
         assert page.locator("#timeline polyline").count() == 8
         assert page.locator("#overlay polyline").count() == 16
+
+
+@pytest.mark.parametrize("left", [0.2, 0.8, 0.99999, None])
+def test_confidence(
+    page: Page, example: Path, tmp_path: Path, left: float | None
+) -> None:
+    """边界两侧都算八成把握，模拟心跳差别过大时不套用终考正确人数。"""
+    data = json.loads(example.with_suffix(".json").read_text())
+    if left is None:
+        data.update(left=0.98, abstain="与最接近的模拟心跳差别过大")
+    else:
+        data["left"] = left
+    path = tmp_path / "confidence.html"
+    path.write_text(html(json.dumps(data)))
+    page.goto(path.as_uri())
+    section = page.locator("#direction").inner_text()
+    if left is None:
+        assert data["abstain"] in section
+        assert "终考" not in section and "判对" not in section
+        assert "名单只供查看" in page.locator("#locations").inner_text()
+    else:
+        assert "177 人，判对 173 人" in section and "57 人" not in section
+        assert "234 人中的 215 人" in section
+        assert "概率接近 0 或 100% 也不代表确定" in section
+        assert "名单只供查看" not in page.locator("#locations").inner_text()
+
+
+def test_duration_display(page: Page, example: Path, tmp_path: Path) -> None:
+    """小数秒只在页面四舍五入到一位。"""
+    data = json.loads(example.with_suffix(".json").read_text())
+    data["record"]["duration"] = 59.321
+    path = tmp_path / "duration.html"
+    path.write_text(html(json.dumps(data)))
+    page.goto(path.as_uri())
+    assert "59.3 秒" in page.locator("#metadata").inner_text()
+    assert (
+        page.evaluate(
+            "JSON.parse(document.getElementById('report').textContent).record.duration"
+        )
+        == 59.321
+    )
+
+
+def test_match_order(page: Page, example: Path) -> None:
+    """JSON 保留分块概率顺序，页面单独按相关系数降序编号并对应正确波形。"""
+    page.goto(example.as_uri())
+    data = json.loads(example.with_suffix(".json").read_text())
+    matches = data["matches"]
+    assert [round(m["correlation"], 3) for m in matches] == [
+        0.927,
+        0.904,
+        0.886,
+        0.882,
+        0.894,
+    ]
+    ordered = sorted(matches, key=lambda m: -m["correlation"])
+    assert page.locator("#matches strong").all_text_contents() == [
+        f"{m['correlation']:.3f}" for m in ordered
+    ]
+    assert "概率最高的五个分块" in page.locator(".compare").locator("..").inner_text()
+    button = page.locator("#matches button").nth(2)
+    button.press("Enter")
+    assert button.inner_text().startswith("3.")
+    check_scale(page, "overlay", [data["leads"]["pvc"], ordered[2]["wave"]])
+
+
+def check_scale(page: Page, chart_id: str, waves: list[list[list[float]]]) -> None:
+    """逐个样本比较绘制位置，叠放的两组波形也须共用一个比例。"""
+    chart = page.locator(f"#{chart_id} svg")
+    mids = chart.locator("line").evaluate_all(
+        "lines=>lines.filter(l=>l.y1.baseVal.value===l.y2.baseVal.value).map(l=>l.y1.baseVal.value)"
+    )
+    height = chart.locator("line").first.evaluate("l=>l.y2.baseVal.value")
+    peak = max(abs(v) for wave in waves for row in wave for v in row)
+    gain = 0.85 * (mids[1] - mids[0]) / peak
+    values = chart.locator("polyline").evaluate_all(
+        "lines=>lines.map(l=>Array.from(l.points,p=>p.y))"
+    )
+    for k, wave in enumerate(waves):
+        for row, mid, ys in zip(wave, mids, values[k :: len(waves)], strict=True):
+            assert min(ys) > 0 and max(ys) < height
+            assert ys == pytest.approx([mid - v * gain for v in row], abs=0.006)
+
+
+def test_lead_scale(page: Page, example: Path, tmp_path: Path) -> None:
+    """逐点核对导联共用的幅度比例，并检查首尾导联没有越过绘图区。"""
+    data = json.loads(example.with_suffix(".json").read_text())
+    data["leads"]["pvc"][0][15] = 10
+    data["leads"]["pvc"][-1][15] = -10
+    path = tmp_path / "peaks.html"
+    path.write_text(html(json.dumps(data)))
+    page.goto(path.as_uri())
+    for kind in ["pvc", "sinus"]:
+        check_scale(page, kind + "-chart", [data["leads"][kind]])
+
+
+def test_heart_views(page: Page, example: Path) -> None:
+    """两幅心脏都从正面看，键盘切换和拖动后图像、方向标记同时变化。"""
+    page.goto(example.as_uri())
+    for selector in ("#map", "#spread"):
+        host = page.locator(selector)
+        assert host.locator("button").all_text_contents() == [
+            "正面",
+            "上方",
+            "左侧",
+            "背面",
+        ]
+        front = drawing(page, selector)
+        assert host.get_by_text("病人左侧", exact=True).evaluate(
+            "el=>el.getBoundingClientRect().left > el.parentElement.getBoundingClientRect().left + el.parentElement.clientWidth / 2"
+        )
+        for view, right, top in [
+            ("背面", "病人右侧", "上"),
+            ("左侧", "后", "上"),
+            ("上方", "病人左侧", "后"),
+            ("正面", "病人左侧", "上"),
+        ]:
+            host.get_by_role("button", name=view).press("Enter")
+            assert host.locator(".right").inner_text() == right
+            assert host.locator(".top").inner_text() == top
+            assert (front == drawing(page, selector)) == (view == "正面")
+        box = host.locator("canvas").bounding_box()
+        assert box
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + box["height"] / 4, y, steps=3)
+        page.mouse.up()
+        assert host.locator(".right").inner_text() in ["前", "后"]
+        assert front != drawing(page, selector)
 
 
 def test_site_keyboard(page: Page, example: Path) -> None:

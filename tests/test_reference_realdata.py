@@ -5,11 +5,37 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from scipy.spatial import KDTree
 
 from checks.reference import TARGET, generate
-from percuss.anatomy.heart import load_heart
+from percuss.anatomy.heart import alignment, load_heart
 from percuss.anatomy.sites import NAMES
+from percuss.anatomy.torso import load_torso
 from percuss.physics.activation import Activation, Tissue
+from percuss.simulate.patient import Pose, position
+
+
+@pytest.mark.realdata
+def test_reference_pose() -> None:
+    """核对躯干里的起点和心室表面。心尖相对主动脉瓣应朝病人左前下方。"""
+    data = json.loads(TARGET.read_text())
+    heart = load_heart(Path("runs/hearts/average.npz"))
+    rotation, offset, _ = position(
+        heart, load_torso(Path("data"), 0), alignment(heart, heart), Pose()
+    )
+    nodes = heart.nodes @ rotation.T + offset
+    origins = [case["node"] for case in data["cases"]]
+    np.testing.assert_allclose(
+        [case["origin"] for case in data["cases"]], nodes[origins], atol=0.00051, rtol=0
+    )
+    surface = np.array(data["positions"])
+    indices = np.array(data["nodes"])
+    np.testing.assert_array_equal(KDTree(nodes).query(surface)[1], indices)
+    z = heart.coords.z[indices]
+    apex = surface[(z >= 0) & (z < 0.05)].mean(axis=0)
+    valve = np.mean(data["valves"][0]["ring"], axis=0)
+    left, back, up = apex - valve
+    assert left > 0 and back < 0 and up < 0
 
 
 @pytest.mark.realdata

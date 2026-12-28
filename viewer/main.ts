@@ -76,7 +76,8 @@ const { record, leads } = report;
 
 // 不下结论时只展示原因和概率。按终考采用的五成门槛比较方向。
 function summary() {
-  byId("metadata").textContent = `${record.fs} Hz　·　${record.duration} 秒　·　十二导联`;
+  const seconds = Math.round(record.duration * 10) / 10;
+  byId("metadata").textContent = `${record.fs} Hz　·　${seconds} 秒　·　十二导联`;
   byId("simulated").hidden = !record.simulated;
   for (const warning of record.warnings) {
     if (warning !== "这是模拟数据。" && warning !== "仅供研究和教学，不能用于诊断。") {
@@ -93,7 +94,17 @@ function summary() {
   } else {
     message.append(text("strong", `模型判断起点更可能在${left ? "左" : "右"}侧。`));
   }
-  if (disagree) message.append(text("span", "模型与 V2 规则的方向不一致。"));
+  byId("view-only").hidden = !report.abstain;
+  // 只有左右把握不足和正常判断可引用同一组终考统计。
+  if (report.abstain && report.abstain !== "左右两侧的概率都低于八成") {
+    byId("accuracy").hidden = true;
+  } else {
+    if (disagree) message.append(text("span", "模型与 V2 规则的方向不一致。"));
+    const group = Math.max(report.left, 1 - report.left) >= 0.8
+      ? "不低于八成，终考里这样的有 177 人，判对 173 人。"
+      : "不到八成，终考里这样的有 57 人，判对 42 人。";
+    byId("confidence").textContent = `这次模型对左右判断的把握${group}概率接近 0 或 100% 也不代表确定。`;
+  }
   for (const [id, p] of [
     ["model", report.left],
     ["rule", report.v2.left],
@@ -136,11 +147,12 @@ function beats() {
     `percuss locate RECORD.csv --fs ${record.fs} --beat 编号 --out report.html`;
 }
 
-// 统一鼠标和键盘选择状态。相关系数按原顺序显示，不作为部位概率。
+// JSON 按分块概率排列，页面按波形相似程度给副本排序。
 function comparisons() {
   const container = byId("matches");
   container.append(text("h3", "模拟起点与相关系数"));
-  const options = report.matches.map((match, i) => {
+  const ranked = [...report.matches].sort((a, b) => b.correlation - a.correlation);
+  const options = ranked.map((match, i) => {
     const option = document.createElement("button");
     option.append(
       text("span", `${i + 1}. ${names[match.site]} ${match.site}`),
