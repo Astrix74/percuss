@@ -375,6 +375,17 @@ def test_quiz_controls(human: Path) -> None:
     assert "没有看出差别" in text
 
 
+def test_quiz_people(human: Path) -> None:
+    """有人缺少细分部位时，左右加人数仍要使用同一个人的左侧概率。"""
+    key = human / "key.json"
+    meta = json.loads(key.read_text())
+    for item in meta["items"].values():
+        item["network"]["left"] = float(item["left"])
+    key.write_text(json.dumps(meta))
+    _, result = run_score(human, [json.dumps({"no_answer": True})] * 234)
+    assert result["sites"]["counts"]["first"] == 202
+
+
 def test_quiz_reference(
     fake: tuple[Path, Path],
     capsys: pytest.CaptureFixture,

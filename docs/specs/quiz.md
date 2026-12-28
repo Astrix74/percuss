@@ -29,7 +29,7 @@
 | QUI-05 | 答案文件的编号重复、编号不认识或某行不是合法 JSON 时拒绝评分，并指出行号。题目文件与 `key.json` 的校验值不符时也拒绝。 | `test_quiz_integrity` |
 | QUI-06 | 模型回复无法读出合格答案时算未作答，不中断评分。左右和部位分别判断是否合格。缺少的题也算未作答。三种情况分别报数。 | `test_quiz_replies` |
 | QUI-07 | 未作答按试验组的左侧比例和部位比例计分，不从总数中去掉。 | `test_quiz_fallback` |
-| QUI-08 | 成绩与对照同时显示。左右的对照是全部猜右、只看 V2 和随包模型，部位的对照是左右加人数和随包模型。 | `test_quiz_controls` |
+| QUI-08 | 成绩与对照同时显示。左右的对照是全部猜右、只看 V2 和随包模型，部位的对照是左右加人数和随包模型。 | `test_quiz_controls`、`test_quiz_people` |
 | QUI-09 | 把随包模型的回答写成答案文件，评分结果须与[终考](../../study/results.md)公布的数字一致。只看 V2 和全部猜右也要一致。 | `test_quiz_reference` 和下方核对命令 |
 | QUI-10 | 模拟题的成绩注明只检查格式，不与真人成绩合并，也不显示区间。 | `test_quiz_simulated`、`test_quiz_examples` |
 | QUI-11 | 评分只输出汇总，不列出任何一题的对错。 | `test_quiz_summary` |
