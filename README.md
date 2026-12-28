@@ -65,6 +65,44 @@ uv run python study/check.py audit
 
 每轮训练可续跑，六个信号按折和世界保存。逐项检查表在 `runs/check/alarm-tables.md`，完整结果在 `runs/check/alarm.json`，调温系数在 `runs/audit/layerspeed-v4/alarm/coefficients.json`。所有差值都用同一批病人配对重抽 2000 次。
 
+## 通用考场
+
+先完成第三阶段第一批。默认考六种模型，另需报警实验留存的每折四个种子。可单独指定 `cnn`、`ensemble`、`resnet`、`transformer`、`trees` 或 `neighbors`。任何一次考试都先核对原模型 cnn 与第一批存档，概率逐位相同才继续。见[事前约定](study/bench.md)。
+
+```sh
+uv run percuss bench --jobs 4
+uv run percuss bench --model neighbors
+```
+
+接入自己的模型时，把下面的例子保存为当前目录的 `my_locator.py`。它只按训练集的分块频率猜，每块加一，适合检查接口。
+
+```python
+import numpy as np
+
+
+class Prior:
+    name = "prior"
+
+    def fit(self, x, patch, fold):
+        counts = np.bincount(patch, minlength=48) + 1
+        self.prob = counts / counts.sum()
+
+    def predict(self, x):
+        return np.tile(self.prob, (len(x), 1))
+```
+
+```sh
+PYTHONPATH="$PWD" uv run percuss bench --model my_locator:Prior
+```
+
+考场按 `模块:类名` 导入无参类，每折新建一个实例。`fit` 收到本折模拟训练波形 `[n, 16, 40]`、分块编号 `[n]`（0 至 47）和折号（0 至 4）。前八路是早搏，后八路是同一人的正常心跳，缺失时填零。要按本批规则训练，可在每批调用 `percuss.infer.network.augment(batch, 2, True)`，种子用 `100 + fold`。
+
+`predict` 只收到同样形状的波形。按输入顺序返回 `[n, 48]` 的有限非负概率，每行和为 1。模型不能根据调用顺序猜世界。四个命名世界和零改动共用预测。分块编号的含义随折变化，不要跨折混用。
+
+`--data` 和 `--runs` 可指定已有目录。`--jobs` 默认 1，最多 4。每折每个世界的概率保存在 `runs/bench/<name>/fold-<折号>/`，成绩单在 `runs/bench/<name>/card.json`，总表在 `runs/check/bench-tables.md`。中断后重跑原命令，未完成的折可能需要重新训练，已有预测会复用。请保持输入与模型不变，更换外接实现或参数时给 `name` 换个独立的名字。
+
+正式终考主评分完成后，负责人可以从仓库根目录单独运行一次 `uv run percuss bench --exam`。这一步只用 [模型清单](study/bench-models.json) 里的六种模型。程序先核对主评分完成记录和模型文件，独占写入开始标记后才校验并读取心跳与标签。**写标记后不能重开**。逐人概率只读保存在锁定目录的 `bench/`，仓库内的 `study/bench-results.json` 只含汇总。等宽对照的常见部位次序固定来自试验组，判断规则见[追加约定](study/bench.md#看过结果以后加的)。
+
 ## 真人终考
 
 先按[评分细则](study/protocol.md)用试验组演练。在 `runs/rehearsal/clone` 准备一份已提交、干净的本地副本，保留原工作区的模型和试验数据。以下从原工作区根目录运行，演练目录除副本外应为空。
