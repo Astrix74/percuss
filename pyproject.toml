@@ -23,7 +23,8 @@ percuss = "percuss.cli:app"
 dev = ["pytest>=8", "ruff", "pyright", "playwright", "pyvista", "matplotlib"]
 
 [tool.ruff]
-extend-exclude = ["docs/reference", "docs/archive", "data/*", "runs"]
+# study/recheck 的内容在终考以前登记了校验值，不能改动，包括排版。
+extend-exclude = ["docs/reference", "docs/archive", "data/*", "runs", "study/recheck"]
 cache-dir = "runs/cache/ruff"
 
 [tool.ruff.format]
@@ -34,6 +35,7 @@ exclude = ["docs/design.md"]
 typeCheckingMode = "standard"
 pythonVersion = "3.12"
 include = ["src","tests","study"]
+exclude = ["study/recheck", "**/__pycache__"]
 venvPath = "."
 venv = ".venv"
 
