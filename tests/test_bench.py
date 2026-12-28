@@ -112,12 +112,12 @@ def test_pilot_average() -> None:
     np.testing.assert_allclose(result["site_size"], 1)
 
 
-def test_readme_cli_and_resume(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """直接加载 README 的最小模型，跑完整命令。再次运行禁止训练、预测和重抽。"""
-    doc = (Path(__file__).parents[1] / "README.md").read_text()
-    example = (
-        doc.split("## 通用考场", 1)[1].split("```python\n", 1)[1].split("```", 1)[0]
-    )
+def test_model_guide_cli_and_resume(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """加载接入指南的最小模型并运行命令，确认续跑时跳过训练、预测和重抽。"""
+    doc = (Path(__file__).parents[1] / "docs/guides/add-a-model.md").read_text()
+    example = doc.split("```python\n", 1)[1].split("```", 1)[0]
     (tmp_path / "my_locator.py").write_text(example)
     monkeypatch.syspath_prepend(str(tmp_path))
     spec = "my_locator:Prior"

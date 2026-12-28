@@ -51,7 +51,7 @@ def pilot_data(data: Path, runs: Path) -> Pilot:
         cache = runs / "beats" / f"{i:02}.npz"
         csv = data / "otva" / "pilot" / f"{key}.csv"
         if not cache.exists() or cache.stat().st_mtime_ns < csv.stat().st_mtime_ns:
-            raise ValueError("第一批试验组分拍缓存缺失或已过期")
+            raise ValueError("试验组分拍缓存缺失或已过期")
     pilot = read_pilot(data, runs)
     if len(pilot.ids) != 80:
         raise ValueError("试验组应有 80 人")
@@ -117,7 +117,7 @@ def verify(root: Path, world: str, fold: int, p: np.ndarray) -> None:
     with np.load(root / source / f"fold-{fold}.npz", allow_pickle=False) as z:
         ref = z["x2"]
     if p.shape != ref.shape or p.dtype != ref.dtype or p.tobytes() != ref.tobytes():
-        raise ValueError(f"cnn 第 {fold} 折 {world} 未能逐位复现第一批概率，停止考试")
+        raise ValueError(f"cnn 第 {fold} 折 {world} 概率与错误分析存档不符，停止考试")
 
 
 def examine(data: Path, runs: Path, part: Fold, model: Locator) -> None:

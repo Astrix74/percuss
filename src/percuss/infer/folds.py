@@ -57,7 +57,7 @@ def folds(runs: Path) -> list[Fold]:
     """从训练结果读取五折名单，并按原解剖分组规则独立检查。"""
     library, settings = current_library(runs)
     if settings["patients"] != 4500 or not settings["use_sinus"]:
-        raise ValueError("第一批检查需要 4500 人和含正常心跳的正式模型")
+        raise ValueError("五折结果须用 4500 位虚拟病人，并输入早搏和正常心跳")
     source = training_directory(library, 4500, True)
     cases = assignments(4500)
     hearts = np.array([c.heart for c in cases])

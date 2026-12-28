@@ -46,7 +46,7 @@ def network() -> nn.Sequential:
 def augment(inputs: torch.Tensor, strength: int, use_sinus: bool) -> torch.Tensor:
     """加入测量和模拟偏差，每人两类波形共用同一次导联混合。"""
     if strength not in (0, 1, 2, 3):
-        raise ValueError("模拟器误差须为 0、1、2 或 3 倍，3 倍只用于第三阶段对照")
+        raise ValueError("模拟器误差须为 0、1、2 或 3 倍，3 倍只用于对照训练")
     n = len(inputs)
     signal = inputs
     if strength:
