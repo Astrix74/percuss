@@ -97,6 +97,25 @@ def check_archives(dist: Path) -> None:
         "viewer/explore.bin",
         "checks/clinical/literature.py",
         "tests/test_papers.py",
+        "checks/origin/split_unit.py",
+        "docs/research/split-unit.json",
+        "tests/test_split_unit.py",
+        "checks/pages/paper.py",
+        "checks/pages/paper_figures.py",
+        "checks/pages/paper_labels.py",
+        "checks/pages/style.py",
+        "tests/test_paper.py",
+        "paper/paper.zh.tex",
+        "paper/paper.en.tex",
+        "paper/preamble.tex",
+        "paper/numbers.tex",
+        "paper/references.bib",
+        "paper/README.md",
+        *{
+            f"paper/figures/{lang}/{name}.pdf"
+            for lang in ("zh", "en")
+            for name in ("design", "coverage", "differences", "pairs", "gap")
+        },
         "docs/specs/benchmark.md",
         "docs/guides/benchmark.md",
         "docs/research/bench-v1.json",

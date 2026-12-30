@@ -21,6 +21,7 @@ from scipy.stats import binomtest
 
 from checks.pages.explore import ATLAS, correlation, select, waveform
 from checks.pages.reference import valve
+from checks.pages.style import DASH, FAINT, INK, REAL, SIMULATED, SOFT, STYLE
 from checks.published import NUMBERS
 from percuss.anatomy.heart import alignment, load_heart, section
 from percuss.anatomy.sites import NAMES
@@ -33,27 +34,12 @@ from percuss.simulate.patient import Pose, patient, position
 from percuss.sources import heart_vtk, verified
 
 TARGET = Path("docs/figures")
-INK, SOFT, FAINT = "#1a1a19", "#6b6a65", "#c9c8c2"
-REAL, SIMULATED = "#eb6834", "#2a78d6"
 # A 与 B 波形几乎重合，粗线在下、细线在上才能同时看见。
 ORIGINS = {"A": ("#eb6834", 3.0), "B": (INK, 1.0), "C": ("#1baf7a", 1.2)}
 STEPS = np.arange(0, 201, 20)
 EARLY = LinearSegmentedColormap.from_list(
     "激动时间", ["#0d366b", "#256abf", "#6da7ec", "#cde2fb", "#f4f8fe"]
 ).resampled(len(STEPS) - 1)
-DASH = (0, (4, 3))
-STYLE: dict = {
-    "font.family": ["Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei"],
-    "font.size": 9,
-    "axes.linewidth": 0.7,
-    "axes.spines.top": False,
-    "axes.spines.right": False,
-    "axes.unicode_minus": False,
-    "xtick.major.width": 0.7,
-    "ytick.major.width": 0.7,
-    "xtick.major.size": 3,
-    "ytick.major.size": 3,
-}
 
 
 def head(ax: Axes, letter: str, title: str) -> None:

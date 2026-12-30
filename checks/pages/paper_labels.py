@@ -1,0 +1,72 @@
+"""把论文插图的同一组标签译成两种语言。uv run python -m checks paper 输出到 paper/figures/。"""
+
+TEXT = {
+    "stage1": (
+        "第一阶段　只用虚拟病人训练",
+        "Stage 1    Training on virtual patients only",
+    ),
+    "stage2": (
+        "第二阶段　重复使用第一阶段的真人记录",
+        "Stage 2    Reusing patient records from stage 1",
+    ),
+    "train": ("虚拟病人\n训练模型", "Virtual patients\nModel training"),
+    "pilot": (
+        "试验组 {pilot} 人\n校准概率",
+        "Development, n = {pilot}\nProbability calibration",
+    ),
+    "once": ("检验组 {once} 人\n只评一次", "Test group, n = {once}\nEvaluated once"),
+    "fixed": (
+        "试验组 {pilot} 人\n始终参与训练",
+        "Development, n = {pilot}\nAlways in training",
+    ),
+    "outer": (
+        "检验组 {test} 人\n{folds} 折轮流留出，换 {repeats} 种分法",
+        "Test group, n = {test}\n{folds} outer folds, {repeats} repeats",
+    ),
+    "inner": (
+        "只用训练折\n再分 {folds} 折挑选方法",
+        "Training folds only\nSelect in {folds} inner folds",
+    ),
+    "package": ("随包模型", "Released model"),
+    "procedure": ("整套挑选流程", "Full selection"),
+    "linear": ("线性模型", "Linear model"),
+    "linear_calibrated": ("调温后的线性模型", "Calibrated linear model"),
+    "control_mean": ("最好两种对照的平均", "Best two controls averaged"),
+    "published_v4": ("公布的 v4", "Published v4"),
+    "claim": ("名单自称的把握（%）", "Claimed coverage (%)"),
+    "covered": ("实际覆盖率（%）", "Observed coverage (%)"),
+    "size": ("平均长度（个部位）", "Mean list length (sites)"),
+    "planned": ("事先写定", "Prespecified"),
+    "posthoc": ("看到结果以后加的", "Post hoc"),
+    "difference": ("部位损失之差及 95% 区间", "Site loss difference and 95% interval"),
+    "v4": ("公布的 v4，{n} 对部位", "Published v4, {n} pairs"),
+    "right": ("真人，同在右侧的 {n} 对", "Patients, {n} right-sided pairs"),
+    "both": ("一左一右", "Opposite"),
+    "both_left": ("同在左侧", "Both left"),
+    "both_right": ("同在右侧", "Both right"),
+    "auc": ("分辨力（AUC）", "AUC"),
+    "mean": ("平均 AUC 和 95% 区间", "Mean AUC and 95% interval"),
+    "虚拟病人": ("虚拟病人", "Virtual patients"),
+    "真人": ("真人", "Patients"),
+    "打乱标签": ("真人，打乱部位名", "Patients, labels\nshuffled"),
+    "learn": ("同样 {n} 人能学到多少", "Learning from {n} patients"),
+    "variability": ("右侧早搏的差别", "Right-sided beat variation"),
+    "gain": ("比只按人数猜降低的损失", "Loss reduction vs. frequency"),
+    "fraction": ("真人的方差占模拟的比例（%）", "Patient / simulated variance (%)"),
+    "same": ("与模拟相同", "Equal variance"),
+    "整个波形": ("整个波形", "Whole waveform"),
+    "右室外壁和前窦对间隔侧": (
+        "右室外壁和前窦对间隔侧",
+        "Free wall and anterior cusp\nvs. septal side",
+    ),
+    "左窦和前间隔对右窦和后间隔": (
+        "左窦和前间隔对右窦和后间隔",
+        "Left cusp and anterior septum\nvs. right cusp and posterior septum",
+    ),
+    "左右窦对瓣下前后间隔": (
+        "左右窦对瓣下前后间隔",
+        "Left and right cusps\nvs. subvalvular septum",
+    ),
+    "前窦对游离壁": ("前窦对游离壁", "Anterior cusp vs. free wall"),
+    "部位之间": ("各部位平均波形之间", "Between mean site waveforms"),
+}

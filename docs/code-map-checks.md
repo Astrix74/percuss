@@ -123,7 +123,11 @@
 | [`__init__.py`](../checks/pages/__init__.py) | 网页和插图的数据从哪里来？见 docs/report.md，用 uv run python -m checks figures 复算。 | — |
 | [`explore.py`](../checks/pages/explore.py) | 生成互动页面的模拟起点、五种条件下的波形和预先计算的模型答案。 | — |
 | [`figures.py`](../checks/pages/figures.py) | 生成技术报告的插图。成绩只取自仓库里公布的汇总，心脏图由平均心脏重新计算。 | — |
+| [`paper.py`](../checks/pages/paper.py) | 论文里每个数字来自哪项汇总？uv run python -m checks paper 生成 paper/numbers.tex 和双语矢量图。 | [`Request`](../checks/pages/paper.py#L23)　同一路径用不同命令或精度排印时，分别生成定义。 |
+| [`paper_figures.py`](../checks/pages/paper_figures.py) | 从已公布的汇总重画两阶段设计及四项结果。uv run python -m checks paper 写入 paper/figures/。 | — |
+| [`paper_labels.py`](../checks/pages/paper_labels.py) | 把论文插图的同一组标签译成两种语言。uv run python -m checks paper 输出到 paper/figures/。 | — |
 | [`reference.py`](../checks/pages/reference.py) | 从平均心脏和平均躯干生成两页共用的心室网格、瓣膜和部位标签。 | — |
+| [`style.py`](../checks/pages/style.py) | 技术报告和论文共用的颜色、字体和坐标轴。checks figures 和 checks paper 分别输出到 docs/figures/ 和 paper/figures/。 | — |
 
 ## 测试
 
@@ -162,6 +166,7 @@
 | [`test_origin_selection.py`](../tests/test_origin_selection.py) | 用已知答案检查内折挑选、并列次序、联合概率平均和外折隔离。 | — |
 | [`test_pairs.py`](../tests/test_pairs.py) | 用模拟记录和公开汇总独立核对部位比较，不读取真人留档。 | — |
 | [`test_pairs_browser.py`](../tests/test_pairs_browser.py) | 在断网浏览器中核对两个页面的部位表、区间、候选标记和可读性。 | — |
+| [`test_paper.py`](../tests/test_paper.py) | 用 uv run pytest tests/test_paper.py 离线核对两版正文、汇总路径和排印，不需要 TeX。 | — |
 | [`test_papers.py`](../tests/test_papers.py) | 用合成波形独立核对两条文献公式、配对比较与缺测处理。 | — |
 | [`test_patient_value.py`](../tests/test_patient_value.py) | 检查学习曲线的拟合、分组、换算和对照，全部使用人工数据。 | — |
 | [`test_physics.py`](../tests/test_physics.py) | 用自动生成的心肌块和球面检查传播图、有限元、两种导联场和信号合成。 | — |

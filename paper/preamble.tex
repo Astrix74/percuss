@@ -1,0 +1,23 @@
+% 两版共用版心、参考文献和取数命令。区间连接词随正文语言变化。
+\usepackage[a4paper,textwidth=16cm,top=22mm,bottom=23mm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[numbers,sort&compress]{natbib}
+\bibliographystyle{plainnat}
+\setlength{\emergencystretch}{1em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\renewcommand{\topfraction}{0.86}
+\renewcommand{\textfraction}{0.10}
+\raggedbottom
+\newcommand{\lookupnumber}[3]{%
+  \ifcsname paper@#1@#2@#3\endcsname
+    \csname paper@#1@#2@#3\endcsname
+  \else
+    \PackageError{paper}{Missing number}{Run python -m checks paper}%
+  \fi}
+\newcommand{\val}[2]{\lookupnumber{val}{#1}{#2}}
+\newcommand{\pct}[2]{\lookupnumber{pct}{#1}{#2}}
+\newcommand{\ci}[2]{\lookupnumber{ci}{#1}{#2}}
+\newcommand{\cipct}[2]{\lookupnumber{cipct}{#1}{#2}}
+\input{numbers.tex}

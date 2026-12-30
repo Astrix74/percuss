@@ -366,6 +366,16 @@ def figures(args: argparse.Namespace) -> None:
         figures(args.data, args.runs)
 
 
+def paper(args: argparse.Namespace) -> None:
+    """从已有汇总生成两版论文使用的数字和插图。"""
+    from checks.pages.paper import generate
+
+    try:
+        generate()
+    except ValueError as error:
+        args.parser.error(str(error))
+
+
 def catalog(args: argparse.Namespace) -> None:
     """重建两份源码速查。"""
     from checks.catalog import write_catalog
@@ -455,6 +465,7 @@ COMMANDS = (
     Command("reference", "生成两张网页共用的参考心脏。", reference),
     Command("explore", "生成互动页的波形和定位答案。", explore),
     Command("figures", "重画技术报告的插图。", figures, (data, runs)),
+    Command("paper", "从已有汇总生成双语论文的数字和插图。", paper),
     Command("catalog", "从源码说明更新两份文件与类速查。", catalog),
     Command(
         "distribution", "核对源码包、安装资源和仓库外示例。", distribution, (archives,)
