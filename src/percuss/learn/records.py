@@ -7,7 +7,8 @@ import numpy as np
 
 from percuss.data.otva import rows
 from percuss.data.pilot import pilot_ids
-from percuss.learn.data import Dataset, Waves
+from percuss.infer.waves import Waves
+from percuss.learn.data import Dataset
 from percuss.signal.beats import Windows, paired_windows
 from percuss.study.records import (
     SourceError,

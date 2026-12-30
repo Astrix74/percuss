@@ -45,7 +45,7 @@
 | 文件 | 职责 | 主要类型及用途 |
 |---|---|---|
 | [`__init__.py`](../src/percuss/signal/__init__.py) | 从真人记录中挑出早搏和正常心跳。模拟和真人波形按同一规则对齐，供模型和波形检查使用。 | — |
-| [`beats.py`](../src/percuss/signal/beats.py) | 从真人心电记录中分出早搏与正常心跳，供试验组和终考使用。 | [`Cluster`](../src/percuss/signal/beats.py#L27)　保存一类心跳的中位波形、间期和可信边界，供选择和逐例复核。<br>[`Windows`](../src/percuss/signal/beats.py#L146)　保存原来的双拍输入、未归一的逐次早搏与正常中位波形，标记早搏回退。 |
+| [`beats.py`](../src/percuss/signal/beats.py) | 从真人心电记录中分出早搏与正常心跳，供试验组和终考使用。 | [`Cluster`](../src/percuss/signal/beats.py#L27)　保存一类心跳的中位波形、间期和可信边界，供选择和逐例复核。<br>[`Windows`](../src/percuss/signal/beats.py#L146)　保存原来的双拍输入、未归一的逐次早搏与正常中位波形，标记早搏回退。<br>[`Segmentation`](../src/percuss/signal/beats.py#L215)　一次分拍得到的各组、连续波形和逐组峰位置。 |
 | [`prepare.py`](../src/percuss/signal/prepare.py) | 对齐模拟与真人心跳，提取方向、宽度和波形检索所需的特征。 | [`Beat`](../src/percuss/signal/prepare.py#L15)　网络和波形检查都接收八导联、四十点的心跳。 |
 
 ## 四、构建虚拟病人和案例库
@@ -78,10 +78,14 @@
 | [`__init__.py`](../src/percuss/infer/__init__.py) | 用模拟心跳训练分块分类器，用试验组校准概率并给出候选部位。各考场复用这里的五折划分和单模型预测。 | — |
 | [`bundle.py`](../src/percuss/infer/bundle.py) | 定位随包模型，验证冻结文件，供单人报告、外接比较与复算共用。 | — |
 | [`calibrate.py`](../src/percuss/infer/calibrate.py) | 用试验组校准左右和部位概率，逐人留一比较预测损失。 | [`Calibration`](../src/percuss/infer/calibrate.py#L32)　仅保存左右回归系数、温度与十三个部位的相对权重。<br>[`PilotScores`](../src/percuss/infer/calibrate.py#L88)　保存留一评分及每人对应的预测和损失，供同批病人配对比较。 |
+| [`ensemble.py`](../src/percuss/infer/ensemble.py) | 读取小网络各个种子的权重，按人平均联合概率并分别校准左右和部位。 | [`Origin`](../src/percuss/infer/ensemble.py#L18)　沿用随包网络的卷积层，将可选的幅度信息和卷积输出一起交给全连接层。<br>[`Ensemble`](../src/percuss/infer/ensemble.py#L97)　同一输入上的多个起点网络。先对种子取平均，再按两个温度校准。 |
 | [`folds.py`](../src/percuss/infer/folds.py) | 按心脏和躯干划分训练与考试病人，供各考场复用输入和单折预测。 | [`Fold`](../src/percuss/infer/folds.py#L14)　保留原考试顺序和分块中心，六种训练都沿用同一组编号。 |
-| [`locate.py`](../src/percuss/infer/locate.py) | 将已处理的早搏和可选正常心跳变成分块概率与候选波形，供后续报告调用。 | [`Match`](../src/percuss/infer/locate.py#L15)　保留一个候选分块中相关最高的合成心跳。<br>[`Answer`](../src/percuss/infer/locate.py#L24)　汇总概率地图、左右、八成部位集合和不确定时的原因。 |
+| [`locate.py`](../src/percuss/infer/locate.py) | 将已处理的早搏和可选正常心跳变成分块概率与候选波形，供后续报告调用。 | [`Match`](../src/percuss/infer/locate.py#L14)　保留一个候选分块中相关最高的合成心跳。<br>[`Answer`](../src/percuss/infer/locate.py#L23)　汇总概率地图、左右、八成部位集合和不确定时的原因。 |
 | [`network.py`](../src/percuss/infer/network.py) | 用 CPU 训练三层一维卷积分类器，为每个心跳给出四十八块的概率。 | — |
+| [`origin.py`](../src/percuss/infer/origin.py) | 校验并运行单人模型，从五个首选部位各找一拍模拟波形作示意。 | — |
+| [`structure.py`](../src/percuss/infer/structure.py) | 推断与训练共用的卷积网络结构，不加载训练工具。 | — |
 | [`training.py`](../src/percuss/infer/training.py) | 先在三档误差中选一档，再训练五个正式模型和五个独立的模拟考试模型。 | — |
+| [`waves.py`](../src/percuss/infer/waves.py) | 把同一人的双拍短窗或逐拍长窗整理成网络输入。 | [`Waves`](../src/percuss/infer/waves.py#L11)　每人连续存放若干对心跳，起止下标由累计拍数确定。 |
 
 ## 七、计算指标
 
@@ -128,11 +132,11 @@
 | 文件 | 职责 | 主要类型及用途 |
 |---|---|---|
 | [`__init__.py`](../src/percuss/learn/__init__.py) | 用真人波形和消融部位学习，在训练折内选择设置并校准。 | — |
-| [`data.py`](../src/percuss/learn/data.py) | 将两种长度的心跳按人排列，标签与波形分开传递。 | [`Labels`](../src/percuss/learn/data.py#L12)　左右分别记作零和一。部位按十一类的列号编码，未知为负一。<br>[`Waves`](../src/percuss/learn/data.py#L24)　每人连续存放若干对心跳，起止下标由累计拍数确定。<br>[`Dataset`](../src/percuss/learn/data.py#L87)　按相同行号保存两种输入、学习标签、检验组标记与使用中位早搏的人数。 |
-| [`final.py`](../src/percuss/learn/final.py) | 用全部双拍记录拟合已选网络，保存推断所需的张量和数值参数。 | [`Ensemble`](../src/percuss/learn/final.py#L29)　同一输入上的多个起点网络。先对种子取平均，再按两个温度校准。 |
-| [`network.py`](../src/percuss/learn/network.py) | 用两类心跳学习左右和同侧部位，每轮每人只贡献一次损失。 | [`Setting`](../src/percuss/learn/network.py#L15)　一次小网络训练的扰动倍数、轮数和单周期峰值学习率。<br>[`Origin`](../src/percuss/learn/network.py#L23)　沿用随包网络的卷积层，将可选的幅度信息和卷积输出一起交给全连接层。 |
+| [`data.py`](../src/percuss/learn/data.py) | 将两种长度的心跳按人排列，标签与波形分开传递。 | [`Labels`](../src/percuss/learn/data.py#L13)　左右分别记作零和一。部位按十一类的列号编码，未知为负一。<br>[`Dataset`](../src/percuss/learn/data.py#L25)　按相同行号保存两种输入、学习标签、检验组标记与使用中位早搏的人数。 |
+| [`final.py`](../src/percuss/learn/final.py) | 用全部双拍记录拟合已选网络，保存推断所需的张量和数值参数。 | [`Trained`](../src/percuss/learn/final.py#L28)　保留拟合设置和种子，导出时与推断参数一起记录。 |
+| [`network.py`](../src/percuss/learn/network.py) | 用两类心跳学习左右和同侧部位，每轮每人只贡献一次损失。 | [`Setting`](../src/percuss/learn/network.py#L15)　一次小网络训练的扰动倍数、轮数和单周期峰值学习率。 |
 | [`records.py`](../src/percuss/learn/records.py) | 从两份公开原件生成同一批人的短窗、逐拍长窗和分层标签。 | — |
-| [`validation.py`](../src/percuss/learn/validation.py) | 按人分内外折，训练折内选择网络设置、温度与判左右的分界线。 | [`Fold`](../src/percuss/learn/validation.py#L19)　外折用总表行号，内折只用训练表的局部行号。<br>[`Fit`](../src/percuss/learn/validation.py#L53)　保存按内折顺序的留出概率、外折概率和选定的训练设置。<br>[`Method`](../src/percuss/learn/validation.py#L61)　模型只能接收外折训练标签，输出十一列联合概率。<br>[`Neural`](../src/percuss/learn/validation.py#L123)　内折用同一个随机起点比较各设置，外折用多个独立种子平均。<br>[`Prediction`](../src/percuss/learn/validation.py#L202)　保留内外折联合概率、训练折学到的分界与设置。 |
+| [`validation.py`](../src/percuss/learn/validation.py) | 按人分内外折，训练折内选择网络设置、温度与判左右的分界线。 | [`Fold`](../src/percuss/learn/validation.py#L21)　外折用总表行号，内折只用训练表的局部行号。<br>[`Fit`](../src/percuss/learn/validation.py#L55)　保存按内折顺序的留出概率、外折概率和选定的训练设置。<br>[`Method`](../src/percuss/learn/validation.py#L63)　模型只能接收外折训练标签，输出十一列联合概率。<br>[`Neural`](../src/percuss/learn/validation.py#L102)　内折用同一个随机起点比较各设置，外折用多个独立种子平均。<br>[`Prediction`](../src/percuss/learn/validation.py#L181)　保留内外折联合概率、训练折学到的分界与设置。 |
 
 ## 十一、接入和比较模型
 

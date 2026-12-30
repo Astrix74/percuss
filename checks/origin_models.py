@@ -6,9 +6,11 @@ import numpy as np
 
 from checks.patient_groups import embedding, formula, packaged, untrained
 from checks.patient_value import PENALTIES, TRUST, Basis, fit, frequency, predict
-from percuss.learn.data import Dataset, Labels, Waves
+from percuss.infer.ensemble import combine
+from percuss.infer.waves import Waves
+from percuss.learn.data import Dataset, Labels
 from percuss.learn.network import Setting
-from percuss.learn.validation import Fit, Fold, Method, Neural, combine
+from percuss.learn.validation import Fit, Fold, Method, Neural
 from percuss.metrics.classification import nll
 
 OPTIONS = tuple(Setting(s, n) for s in (0, 1, 2) for n in (30, 90))

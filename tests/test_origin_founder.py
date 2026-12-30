@@ -10,9 +10,11 @@ from torch import nn
 
 from checks.origin_founder import install, preprocess
 from checks.origin_transfer import FeatureChoice, raw_segments, repeated
+from percuss.infer.ensemble import Origin
 from percuss.infer.network import network
-from percuss.learn.data import Labels, Waves
-from percuss.learn.network import Origin, Setting
+from percuss.infer.waves import Waves
+from percuss.learn.data import Labels
+from percuss.learn.network import Setting
 from percuss.learn.validation import Neural, evaluate, folds
 
 

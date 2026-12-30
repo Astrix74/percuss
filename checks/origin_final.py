@@ -9,8 +9,9 @@ import torch
 from checks.origin_models import OPTIONS, SEEDS, methods
 from checks.origin_selection import PACKAGE, choose
 from checks.origin_transfer import additional, prepare_features
-from percuss.learn.data import Dataset, Waves
-from percuss.learn.final import Ensemble, fit_all, full_fold
+from percuss.infer.ensemble import replay
+from percuss.learn.data import Dataset
+from percuss.learn.final import fit_all, full_fold
 from percuss.learn.records import dataset
 from percuss.learn.validation import Neural
 from percuss.run import write_json
@@ -20,18 +21,6 @@ def eligible(summary: dict) -> bool:
     """损失差必须为负，且配对区间整体低于零。"""
     loss = summary["minus_linear"]["package"]["loss"]
     return loss["estimate"] < 0 and loss["ci95"][1] < 0
-
-
-def replay(folder: Path, inputs: dict[str, Waves]) -> np.ndarray:
-    """按清单重载各方法，平均各自已校准的联合概率。"""
-    meta = json.loads((folder / "model.json").read_text(encoding="utf-8"))
-    return np.mean(
-        [
-            Ensemble.read(folder / name).predict(inputs[name])
-            for name in meta["methods"]
-        ],
-        axis=0,
-    )
 
 
 def fit_package(data: Dataset, features: Path, out: Path) -> None:

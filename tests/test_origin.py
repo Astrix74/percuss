@@ -6,7 +6,8 @@ import torch
 
 from checks.origin_models import Regression
 from checks.origin_scores import metrics
-from percuss.learn.data import Labels, Waves
+from percuss.infer.waves import Waves
+from percuss.learn.data import Labels
 from percuss.learn.network import Setting, loss, train
 from percuss.learn.validation import Neural, evaluate, folds
 from percuss.signal.beats import Windows
@@ -65,7 +66,7 @@ def test_holdout() -> None:
 
 def test_amplitudes_and_averaging() -> None:
     """对数幅度与幅度比可以手算，多拍者的预测是每拍联合概率的平均。"""
-    from percuss.learn.network import Origin, joint, predict
+    from percuss.infer.ensemble import Origin, joint, predict
 
     wave = np.ones((8, 125))
     pairs = [
@@ -136,7 +137,7 @@ def test_choose_calibrated() -> None:
     """过度自信但可调温的一组，原始损失更高，调温后胜出。"""
     from unittest.mock import patch
 
-    from percuss.learn.validation import combine
+    from percuss.infer.ensemble import combine
 
     waves, y, test = synthetic()
     fold = next(folds(test, 0))
@@ -161,7 +162,8 @@ def test_ensemble_temperature() -> None:
     """每折第一份预测只算一次，最终用五份未调温概率的均值确定温度和分界。"""
     from unittest.mock import patch
 
-    from percuss.learn.validation import calibrate, temperatures, threshold
+    from percuss.infer.ensemble import calibrate
+    from percuss.learn.validation import temperatures, threshold
 
     waves, y, test = synthetic()
     fold = next(folds(test, 0))
@@ -197,7 +199,7 @@ def test_batches_and_amplitude(n: int) -> None:
     """内外折都平均分四批，幅度只按训练者计算尺度，留出者的极端值不影响训练。"""
     from unittest.mock import patch
 
-    from percuss.learn.network import Origin
+    from percuss.infer.ensemble import Origin
 
     x = np.zeros((n + 1, 16, 40), np.float32)
     amp = np.column_stack((np.arange(n + 1), np.ones(n + 1))).astype(np.float32)

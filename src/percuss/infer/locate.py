@@ -6,7 +6,6 @@ from pathlib import Path
 import numpy as np
 
 from percuss.anatomy.sites import NAMES, PATCH_LEFT
-from percuss.infer.calibrate import Calibration
 from percuss.metrics.classification import SITE_MATRIX
 from percuss.signal.prepare import Beat
 
@@ -67,6 +66,7 @@ def locate(directory: Path, pvc: Beat, sinus: Beat | None = None) -> Answer:
     """对单人取五个模型的平均，校准后查找候选，未检出早搏由上游分拍处理。"""
     from safetensors.torch import load_file
 
+    from percuss.infer.calibrate import Calibration
     from percuss.infer.network import network, probabilities
 
     if pvc.kind != "ectopic" or (sinus is not None and sinus.kind != "sinus"):

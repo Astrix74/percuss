@@ -5,8 +5,9 @@ from pathlib import Path
 
 import numpy as np
 
+from percuss.infer.ensemble import calibrate
 from percuss.learn.data import Dataset, Labels
-from percuss.learn.validation import Fold, calibrate, folds, temperatures, threshold
+from percuss.learn.validation import Fold, folds, temperatures, threshold
 from percuss.metrics.classification import nll
 from percuss.run import save
 

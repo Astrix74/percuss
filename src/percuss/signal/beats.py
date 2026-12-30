@@ -204,16 +204,41 @@ def paired_windows(
     signal: np.ndarray, fs: int = 2000, *, compact: bool = False
 ) -> Windows | None:
     """从同一次分组中提取两种输入，缺任意一类心跳时不纳入学习。"""
-    groups, y, positions = _groups(signal, fs)
-    pvc, normal = choose(groups)
+    result = segment(signal, fs)
+    pvc, normal = choose(result.groups)
     if pvc is None or normal is None:
         return None
-    filtered = sosfiltfilt(LOW, y[INDEPENDENT], axis=1)
-    peaks = {id(group): times for group, times in zip(groups, positions, strict=True)}
-    beats, fallback = _segments(y, filtered, peaks[id(pvc)], pvc, compact)
-    sinus, _ = _segments(y, filtered, peaks[id(normal)], normal, compact)
-    short = np.concatenate((pvc.beat("ectopic").signal, normal.beat("sinus").signal))
-    return Windows(short, beats, np.median(sinus, axis=0), fallback)
+    return result.windows(pvc, normal, compact=compact)
+
+
+@dataclass(frozen=True)
+class Segmentation:
+    """一次分拍得到的各组、连续波形和逐组峰位置。"""
+
+    groups: list[Cluster]
+    signal: np.ndarray
+    positions: list[np.ndarray]
+
+    def windows(
+        self, pvc: Cluster, normal: Cluster, *, compact: bool = False
+    ) -> Windows:
+        """按自动或人工指定的组提取短窗中位拍和逐次早搏。"""
+        groups, y, positions = self.groups, self.signal, self.positions
+        filtered = sosfiltfilt(LOW, y[INDEPENDENT], axis=1)
+        peaks = {
+            id(group): times for group, times in zip(groups, positions, strict=True)
+        }
+        beats, fallback = _segments(y, filtered, peaks[id(pvc)], pvc, compact)
+        sinus, _ = _segments(y, filtered, peaks[id(normal)], normal, compact)
+        short = np.concatenate(
+            (pvc.beat("ectopic").signal, normal.beat("sinus").signal)
+        )
+        return Windows(short, beats, np.median(sinus, axis=0), fallback)
+
+
+def segment(signal: np.ndarray, fs: int = 2000) -> Segmentation:
+    """保留提取两种输入所需的完整分拍结果。"""
+    return Segmentation(*_groups(signal, fs))
 
 
 def baseline(groups: list[Cluster]) -> int:

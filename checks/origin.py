@@ -26,7 +26,8 @@ from checks.origin_transfer import additional, prepare_features
 from percuss.anatomy.sites import PATCH_LEFT
 from percuss.infer.bundle import MODEL, calibration, verify
 from percuss.infer.folds import predict
-from percuss.learn.data import Dataset, Labels, Waves
+from percuss.infer.waves import Waves
+from percuss.learn.data import Dataset, Labels
 from percuss.learn.records import alternatives, records
 from percuss.learn.validation import Method, Neural, evaluate, folds
 from percuss.metrics.classification import binary_loss, detailed, nll
@@ -112,6 +113,9 @@ def cache(root: Path, data: Dataset, features: Path | None) -> Path:
         "src/percuss/learn/network.py",
         "src/percuss/learn/validation.py",
         "src/percuss/infer/network.py",
+        "src/percuss/infer/structure.py",
+        "src/percuss/infer/ensemble.py",
+        "src/percuss/infer/waves.py",
         "uv.lock",
     ):
         digest.update(Path(path).read_bytes())

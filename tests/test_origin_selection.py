@@ -9,7 +9,8 @@ from checks import origin
 from checks.origin_models import Regression
 from checks.origin_scores import REPEATS, collect, verify_previous
 from checks.origin_selection import ORDER, PACKAGE, choose, select_fold
-from percuss.learn.data import Dataset, Labels, Waves
+from percuss.infer.waves import Waves
+from percuss.learn.data import Dataset, Labels
 from percuss.learn.validation import folds, threshold
 from percuss.run import save
 

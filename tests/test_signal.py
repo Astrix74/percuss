@@ -72,7 +72,7 @@ def test_edge_beats() -> None:
 
 def test_unitless_windows() -> None:
     """整段换单位后，随包输入的波形、幅度比和拍数不变。"""
-    from percuss.learn.data import Waves
+    from percuss.infer.waves import Waves
     from percuss.signal.beats import paired_windows
 
     x = sequence(2, True, 0.04)

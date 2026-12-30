@@ -10,7 +10,9 @@ from scipy.optimize import minimize_scalar
 from scipy.special import softmax
 from sklearn.model_selection import KFold
 
-from percuss.learn.data import Labels, Waves
+from percuss.infer.ensemble import calibrate, heads
+from percuss.infer.waves import Waves
+from percuss.learn.data import Labels
 from percuss.learn.network import Setting, train
 from percuss.metrics.classification import nll
 
@@ -64,29 +66,6 @@ class Method(Protocol):
     def fit(self, fold: Fold, y: Labels) -> Fit:
         """用训练折拟合，返回内外两批留出预测。"""
         ...
-
-
-def heads(prob: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """从联合概率分解出左右、给定左侧和给定右侧的三个分布。"""
-    left, right = prob[:, :5], prob[:, 5:]
-    side = np.column_stack((left.sum(1), right.sum(1)))
-    return side, left / side[:, :1], right / side[:, 1:]
-
-
-def combine(side: np.ndarray, left: np.ndarray, right: np.ndarray) -> np.ndarray:
-    """分别乘上所属侧的概率。"""
-    return np.column_stack((side[:, :1] * left, side[:, 1:] * right))
-
-
-def calibrate(prob: np.ndarray, temperatures: tuple[float, float]) -> np.ndarray:
-    """对分解后的左右与同侧部位分别调温。"""
-    a, b = temperatures
-    side, left, right = heads(prob)
-    return combine(
-        softmax(np.log(side) / a, axis=1),
-        softmax(np.log(left) / b, axis=1),
-        softmax(np.log(right) / b, axis=1),
-    )
 
 
 def temperatures(prob: np.ndarray, y: Labels) -> tuple[float, float]:

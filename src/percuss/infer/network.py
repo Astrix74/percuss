@@ -11,36 +11,13 @@ from safetensors import safe_open
 from safetensors.torch import load_file, save_file
 from torch import nn
 
-BATCH = 256
+from percuss.infer.structure import BATCH, network
+
 EPOCHS = 10
 TIME = torch.linspace(-1.0, 1.0, 40)
 BUMPS = torch.exp(
     -0.5 * ((torch.arange(40)[None] - torch.linspace(0, 39, 9)[:, None]) / 3.5) ** 2
 )
-
-
-def network() -> nn.Sequential:
-    """接受十六路输入，经两次时间减半输出四十八个分块分数。"""
-    layers = []
-    for incoming, outgoing in ((16, 64), (64, 96), (96, 96)):
-        layers.extend(
-            [
-                nn.Conv1d(incoming, outgoing, 5, padding=2),
-                nn.BatchNorm1d(outgoing),
-                nn.GELU(),
-            ]
-        )
-        if outgoing == 96:
-            layers.append(nn.MaxPool1d(2))
-    return nn.Sequential(
-        *layers,
-        nn.Flatten(),
-        nn.Dropout(0.2),
-        nn.Linear(960, 192),
-        nn.GELU(),
-        nn.Dropout(0.2),
-        nn.Linear(192, 48),
-    )
 
 
 def augment(inputs: torch.Tensor, strength: int, use_sinus: bool) -> torch.Tensor:

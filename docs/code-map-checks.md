@@ -27,7 +27,7 @@
 | [`origin.py`](../checks/origin.py) | 从公开原件重建双拍人群，核对随包模型，再按折运行可续算的训练。 | — |
 | [`origin_final.py`](../checks/origin_final.py) | 按预定的随包流程在全部双拍记录上选方法、训练并核对保存的模型。 | — |
 | [`origin_founder.py`](../checks/origin_founder.py) | 按 ECGFounder 的十二导联实现提取分类前特征，原作者为 Shenda Hong 等。 | [`Conv`](../checks/origin_founder.py#L40)　两端补零，使卷积后时间长度等于原长除以步长向上取整。<br>[`Block`](../checks/origin_founder.py#L62)　每个残差块有三层卷积和通道门控。按作者设置，保留归一化参数但前向不用。<br>[`Stage`](../checks/origin_founder.py#L90)　一段包含若干同宽残差块。<br>[`Founder`](../checks/origin_founder.py#L108)　固定十二导联的七段网络，直接输出分类层之前的 1024 个数。 |
-| [`origin_models.py`](../checks/origin_models.py) | 给同一批训练者拟合频率、公式、线性对照和两种小网络。 | [`Regression`](../checks/origin_models.py#L19)　按三个输出分别拟合，未提供特征时只看人数。公式只拟合左右。<br>[`Average`](../checks/origin_models.py#L89)　对独立拟合的五组随机特征取联合概率平均。 |
+| [`origin_models.py`](../checks/origin_models.py) | 给同一批训练者拟合频率、公式、线性对照和两种小网络。 | [`Regression`](../checks/origin_models.py#L21)　按三个输出分别拟合，未提供特征时只看人数。公式只拟合左右。<br>[`Average`](../checks/origin_models.py#L91)　对独立拟合的五组随机特征取联合概率平均。 |
 | [`origin_scores.py`](../checks/origin_scores.py) | 汇总留出概率，在每人五次损失取平均后按人配对重抽。 | — |
 | [`origin_selection.py`](../checks/origin_selection.py) | 只按训练折内的留出概率挑选方法，再把所选规则应用到外折。 | — |
 | [`origin_transfer.py`](../checks/origin_transfer.py) | 从选中的早搏构造两种十秒输入，为固定网络和五个随机网络缓存无标签特征。 | [`FeatureChoice`](../checks/origin_transfer.py#L113)　两个输入形式在相同内折上竞争，随机网络先平均概率再选形式。 |

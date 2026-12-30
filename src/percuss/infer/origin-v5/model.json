@@ -1,0 +1,29 @@
+{
+  "fold_seed": 20270101,
+  "patients": 314,
+  "winner": "candidate6",
+  "methods": [
+    "per-beat",
+    "transfer"
+  ],
+  "side_cut": 0.5,
+  "coverage": 0.8,
+  "evidence": {
+    "patients": 234,
+    "named": 202,
+    "left": 52,
+    "right": 182,
+    "repeats": 5,
+    "left_correct": 42.4,
+    "right_correct": 178.2,
+    "confident": 203.8,
+    "confident_correct": 196.6,
+    "uncertain": 30.2,
+    "uncertain_correct": 24.0,
+    "covered": 173.4,
+    "coverage": 0.8584158415841584,
+    "size": 4.307920792079208,
+    "claim": 0.8510535999568124,
+    "v2_correct": 215
+  }
+}

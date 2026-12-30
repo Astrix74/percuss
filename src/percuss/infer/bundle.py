@@ -3,10 +3,12 @@
 import hashlib
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 
-from percuss.infer.calibrate import Calibration
+if TYPE_CHECKING:
+    from percuss.infer.calibrate import Calibration
 from percuss.metrics.classification import SITE_MATRIX
 
 MODEL = Path(__file__).with_name("layerspeed-v4")
@@ -35,8 +37,10 @@ def verify() -> dict:
     return json.loads((MODEL / "v2.json").read_text(encoding="utf-8"))
 
 
-def calibration() -> Calibration:
+def calibration() -> "Calibration":
     """读取随包模型的真人校准参数。"""
+    from percuss.infer.calibrate import Calibration
+
     with np.load(MODEL / "calibration.npz") as z:
         return Calibration(
             float(z["intercept"]),
@@ -47,5 +51,5 @@ def calibration() -> Calibration:
 
 
 def calibrated(probability: np.ndarray) -> np.ndarray:
-    """与单人报告使用同一份校准参数，再将同部位分块的概率相加。"""
+    """使用 v4 的校准参数，再将同部位分块的概率相加。"""
     return calibration().apply(probability) @ SITE_MATRIX

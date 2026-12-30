@@ -5,7 +5,8 @@ from pathlib import Path
 import numpy as np
 
 from checks.origin_scores import report_counts
-from percuss.learn.data import Labels, Waves
+from percuss.infer.waves import Waves
+from percuss.learn.data import Labels
 
 
 def test_report_counts() -> None:
@@ -32,7 +33,8 @@ def test_final_replay(tmp_path: Path) -> None:
     """短窗和无单位长窗都能从参数精确复原，固定种子重训的每个张量相同。"""
     import torch
 
-    from percuss.learn.final import Ensemble, fit_all, full_fold
+    from percuss.infer.ensemble import Ensemble
+    from percuss.learn.final import fit_all, full_fold
     from percuss.learn.network import Setting
     from percuss.learn.validation import Neural
 

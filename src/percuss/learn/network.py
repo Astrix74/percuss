@@ -4,11 +4,11 @@ from dataclasses import dataclass
 
 import numpy as np
 import torch
-from torch import nn
 from torch.nn import functional as F
 
-from percuss.infer.network import BATCH, network
-from percuss.learn.data import Labels, Waves
+from percuss.infer.ensemble import Origin, predict
+from percuss.infer.waves import Waves
+from percuss.learn.data import Labels
 
 
 @dataclass(frozen=True)
@@ -18,34 +18,6 @@ class Setting:
     strength: int
     epochs: int
     rate: float = 0.004
-
-
-class Origin(nn.Module):
-    """沿用随包网络的卷积层，将可选的幅度信息和卷积输出一起交给全连接层。"""
-
-    def __init__(
-        self, length: int, extra: int, initial: dict[str, torch.Tensor] | None = None
-    ):
-        """两次池化后向下取整，最后十三列分别给出二、五、六类分数。"""
-        super().__init__()
-        self.body = network()[:-6]
-        self.head = nn.Sequential(
-            nn.Dropout(0.2),
-            nn.Linear(96 * (length // 4) + extra, 192),
-            nn.GELU(),
-            nn.Dropout(0.2),
-            nn.Linear(192, 13),
-        )
-        if initial is not None:
-            # 由原结构严格检查全部起始权重，再拷贝卷积主干和 192 维隐层。
-            base = network()
-            base.load_state_dict(initial, strict=True)
-            self.body.load_state_dict(base[:-6].state_dict())
-            self.head[1].load_state_dict(base[-4].state_dict())
-
-    def forward(self, x: torch.Tensor, amplitude: torch.Tensor) -> torch.Tensor:
-        """将同一次早搏的两类特征拼在一起。"""
-        return self.head(torch.cat((self.body(x).flatten(1), amplitude), 1))
 
 
 def loss(scores: torch.Tensor, side: torch.Tensor, site: torch.Tensor) -> torch.Tensor:
@@ -65,13 +37,6 @@ def loss(scores: torch.Tensor, side: torch.Tensor, site: torch.Tensor) -> torch.
     return value.mean()
 
 
-def joint(scores: torch.Tensor) -> torch.Tensor:
-    """将左右概率分配给对应的五个和六个部位。"""
-    binary, left, right = scores.double().split((2, 5, 6), 1)
-    p = binary.softmax(1)
-    return torch.cat((p[:, :1] * left.softmax(1), p[:, 1:] * right.softmax(1)), 1)
-
-
 def perturb(x: torch.Tensor, strength: int) -> torch.Tensor:
     """零倍保留原波形，另外两档按随包网络的导联混合和钟形波系数扰动。"""
     if not strength:
@@ -85,26 +50,6 @@ def perturb(x: torch.Tensor, strength: int) -> torch.Tensor:
     mix = torch.eye(8) + 0.2 * strength * torch.randn(n, 8, 8)
     paired = torch.cat((mix @ x[:, :8], mix @ x[:, 8:]), dim=1)
     return paired + 0.3 * strength * (torch.randn(n, 16, 9) @ bumps)
-
-
-@torch.no_grad()
-def predict(model: Origin, waves: Waves, people: np.ndarray) -> np.ndarray:
-    """先逐拍算联合概率，再对每人所有早搏做算术平均。"""
-    model.eval()
-    offsets = waves.offsets
-    rows = np.concatenate(
-        [np.arange(int(offsets[i]), int(offsets[i + 1])) for i in people]
-    )
-    x = torch.from_numpy(waves.x[rows])
-    amp = torch.from_numpy(waves.amplitude[rows])
-    prob = torch.cat(
-        [
-            joint(model(a, b))
-            for a, b in zip(x.split(BATCH), amp.split(BATCH), strict=True)
-        ]
-    ).numpy()
-    counts = np.diff(offsets)[people]
-    return np.add.reduceat(prob, np.cumsum(counts) - counts, axis=0) / counts[:, None]
 
 
 def fit_network(
