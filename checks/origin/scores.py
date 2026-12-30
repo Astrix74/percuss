@@ -80,6 +80,47 @@ def shuffled(root: Path, data: Dataset) -> dict:
     }
 
 
+def list_counts(
+    probabilities: np.ndarray, labels: np.ndarray, level: float
+) -> dict[str, float]:
+    """只在部位明确者中逐次生成最短名单，汇总覆盖率、长度和所列部位的概率之和。"""
+    repeats = len(probabilities) // len(labels)
+    site = np.tile(labels, repeats)
+    prob = probabilities[site >= 0]
+    lists = [region(p, level) for p in prob]
+    covered = [t in group for t, group in zip(site[site >= 0], lists, strict=True)]
+    claim = [p[group].sum() for p, group in zip(prob, lists, strict=True)]
+    return {
+        "covered": sum(covered) / repeats,
+        "coverage": float(np.mean(covered)),
+        "size": float(np.mean([len(group) for group in lists])),
+        "claim": float(np.mean(claim)),
+    }
+
+
+def side_rates(probabilities: np.ndarray, labels: np.ndarray) -> dict:
+    """每次用左侧概率至少一半判左。先逐人平均命中，再按人重抽，两侧等权求平衡准确率。"""
+    left = labels == 0
+    correct = ((probabilities[:, 0].reshape(-1, len(left)) >= 0.5) == left).mean(0)
+    sample = Sample(weights(len(left)), np.arange(len(left)))
+    a = sample.subset(left).mean(correct[left])
+    b = sample.subset(~left).mean(correct[~left])
+    return {
+        "left": interval(a),
+        "right": interval(b),
+        "balanced_accuracy": interval((a + b) / 2),
+    }
+
+
+def site_counts(labels: np.ndarray) -> dict:
+    """按十一类的正式顺序列出部位人数，只知道左右者另列。"""
+    return {
+        "total": len(labels),
+        "side_only": int((labels < 0).sum()),
+        "sites": {name: int((labels == i).sum()) for i, name in enumerate(SITES)},
+    }
+
+
 def report_counts(values: dict[str, np.ndarray], y: Labels) -> dict[str, float]:
     """按 0.5 判侧，取累计达到八成的最短名单，再平均各分法。
 
@@ -90,11 +131,6 @@ def report_counts(values: dict[str, np.ndarray], y: Labels) -> dict[str, float]:
     side = values["side"]
     correct = (side[:, 0] >= 0.5) == left
     sure = side.max(1) >= 0.8
-    site = np.tile(y.site, repeats)
-    prob = values["site"][site >= 0]
-    lists = [region(p) for p in prob]
-    covered = [t in group for t, group in zip(site[site >= 0], lists, strict=True)]
-    claim = [p[group].sum() for p, group in zip(prob, lists, strict=True)]
     return {
         "left_correct": int((correct & left).sum()) / repeats,
         "right_correct": int((correct & ~left).sum()) / repeats,
@@ -102,10 +138,7 @@ def report_counts(values: dict[str, np.ndarray], y: Labels) -> dict[str, float]:
         "confident_correct": int((correct & sure).sum()) / repeats,
         "uncertain": int((~sure).sum()) / repeats,
         "uncertain_correct": int((correct & ~sure).sum()) / repeats,
-        "covered": sum(covered) / repeats,
-        "coverage": float(np.mean(covered)),
-        "size": float(np.mean([len(group) for group in lists])),
-        "claim": float(np.mean(claim)),
+        **list_counts(values["site"], y.site, 0.8),
     }
 
 
@@ -288,7 +321,7 @@ def summarize(
     """写出复算所需的数值数组，只返回汇总数字。"""
     y = data.labels.take(np.flatnonzero(data.test))
     results = {}
-    counts = {}
+    reports = {"published_v4": published_v4}
     known = y.site >= 0
     predictions = {"published_v4": published_v4["site"][None, known]}
     held_out = None
@@ -308,12 +341,15 @@ def summarize(
             p = values["site"].reshape(REPEATS, len(known), 11)
             predictions[name] = p[:, known]
         if name in ("linear", "package"):
-            counts[name] = report_counts(values, y)
+            reports[name] = values
             split = values["fold"].reshape(REPEATS, len(known))[:, known]
             if held_out is not None and not np.array_equal(split, held_out):
                 raise ValueError("随包流程和线性模型的外折不一致。")
             held_out = split
-    counts["published_v4"] = report_counts(published_v4, y)
+    counts = {
+        name: report_counts(reports[name], y)
+        for name in ("linear", "package", "published_v4")
+    }
     if held_out is None:
         raise ValueError("缺少随包流程的外折。")
 
@@ -347,6 +383,20 @@ def summarize(
         },
         "minus_linear": compare(results, "linear"),
         "report_counts": counts,
+        "coverage_curve": {
+            name: {
+                str(level): list_counts(values["site"], y.site, level / 100)
+                for level in (50, 60, 70, 80, 90, 95)
+            }
+            for name, values in reports.items()
+        },
+        "report_sides": {
+            name: side_rates(values["side"], y.side) for name, values in reports.items()
+        },
+        "site_counts": {
+            "pilot": site_counts(data.labels.site[~data.test]),
+            "test": site_counts(y.site),
+        },
         "minus_candidate2": {name: paired(name, "candidate2") for name in VARIANTS},
         "procedure_minus_posthoc": posthoc(predictions, y.site[known], "procedure"),
         "package_posthoc": posthoc(predictions, y.site[known], "package"),

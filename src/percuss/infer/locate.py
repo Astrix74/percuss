@@ -30,10 +30,10 @@ class Answer:
     matches: list[Match]
 
 
-def region(probability: np.ndarray) -> np.ndarray:
-    """从大到小取累计概率首次达到八成的最小前缀。"""
+def region(probability: np.ndarray, level: float = 0.8) -> np.ndarray:
+    """从大到小取累计概率首次达到指定比例的最短名单，默认八成。"""
     order = np.argsort(-probability, kind="stable")
-    return order[: int(np.searchsorted(np.cumsum(probability[order]), 0.8)) + 1]
+    return order[: int(np.searchsorted(np.cumsum(probability[order]), level)) + 1]
 
 
 def representatives(waves: np.ndarray, patch: np.ndarray) -> np.ndarray:

@@ -26,6 +26,7 @@ from checks.origin.scores import REPEATS, shuffled, summarize, verify_previous
 from checks.origin.selection import selection
 from checks.origin.transfer import additional, prepare_features
 from percuss.anatomy.sites import PATCH_LEFT
+from percuss.data.otva import rows
 from percuss.infer.bundle import MODEL, calibration, verify
 from percuss.infer.folds import predict
 from percuss.infer.waves import Waves
@@ -294,6 +295,9 @@ def origin(
     previous = [k for k in names if (out / f"{k}.npz").exists()]
     verify_previous(directory, out, data, previous)
     summary = summarize(directory, out, data, names, published_v4)
+    summary["site_counts"]["recordings"] = sum(
+        bool(row["HospitalID"]) for row in rows(diagnosis)
+    )
     target = Path("docs/research/origin-network.json")
     control = shuffle_check(root, data, jobs)
     write_json(

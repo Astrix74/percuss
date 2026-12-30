@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from checks.origin.scores import report_counts
+from checks.origin.scores import list_counts, report_counts, side_rates, site_counts
 from percuss.infer.waves import Waves
 from percuss.learn.data import Labels
 
@@ -105,3 +105,29 @@ def test_gate() -> None:
     for upper in (-0.001, 0.0, 0.001):
         result = {"estimate": -0.05, "ci95": [-0.1, upper]}
         assert eligible({"minus_linear": {"package": {"loss": result}}}) == (upper < 0)
+
+
+def test_paper_coverage() -> None:
+    """达到阈值就停，同概率按原列顺序。未知部位不计入名单，八成与报告相同。"""
+    labels = Labels(np.array([0, 1, 1]), np.array([0, 1, -1]))
+    p = np.tile([[0.6, 0.4], [0.5, 0.5], [1.0, 0]], (2, 1))
+    assert list_counts(p, labels.site, 0.5) == pytest.approx(
+        {"coverage": 0.5, "covered": 1, "size": 1, "claim": 0.55}
+    )
+    assert list_counts(p, labels.site, 0.6)["size"] == 1.5
+    report = report_counts({"site": p, "side": p}, labels)
+    for key, value in list_counts(p, labels.site, 0.8).items():
+        assert report[key] == value
+    counts = site_counts(labels.site)
+    assert counts["side_only"] == 1 and sum(counts["sites"].values()) == 2
+    assert len(counts["sites"]) == 11
+
+
+def test_paper_side_rates() -> None:
+    """左侧一人两次答对一次，右侧两人始终答对。按人重抽后有效的平衡准确率恒为四分之三。"""
+    p = np.array([0.5, 0.1, 0.1, 0.4, 0.1, 0.1])
+    rates = side_rates(np.column_stack([p, 1 - p]), np.array([0, 1, 1]))
+    assert rates["left"]["estimate"] == 0.5
+    assert rates["right"]["estimate"] == 1.0
+    assert rates["balanced_accuracy"]["ci95"] == [0.75, 0.75]
+    assert rates["balanced_accuracy"]["valid"] < 2000
