@@ -134,6 +134,8 @@ def main() -> int:
             "figures",
             "literature",
             "literature-svm",
+            "value-rehearsal",
+            "value",
         ],
     )
     parser.add_argument("--data", type=Path, default=Path("data"))
@@ -154,10 +156,21 @@ def main() -> int:
 
             figures(args.data, args.runs)
             return 0
-        if args.stage in ("results", "gap", "literature", "literature-svm"):
+        if args.stage == "value-rehearsal":
+            from checks.patient_groups import rehearse
+
+            rehearse(args.runs, args.runs / "check/patient-rehearsal.json", args.jobs)
+            return 0
+        if args.stage in ("results", "gap", "literature", "literature-svm", "value"):
             source = args.data / "otva"
             archive = args.archive or source / "PVCVTRawECGData.zip"
             diagnosis = args.diagnosis or source / "Diagnosis.xlsx"
+            if args.stage == "value":
+                from checks.patient_groups import value
+
+                out = args.runs / "check/patient-value.json"
+                value(archive, diagnosis, out, args.jobs)
+                return 0
             if args.stage in ("literature", "literature-svm"):
                 from checks.literature import literature
 

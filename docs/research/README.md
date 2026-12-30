@@ -4,6 +4,7 @@
 
 | 想追查的问题 | 记录 |
 |---|---|
+| 一批虚拟病人顶得上多少位真人？ | [事前写定的方案](patient-value-plan.md) |
 | 同样的 11 类卷，外部定位方法和我们的网络各擅长什么？ | [实测结果](external-sites.md) · [事前写定的移植方案](external-sites-plan.md) |
 | 换成 15 个可选答案会怎样？怎么复核 Bench？ | [独立答卷与同批实测](bench-v2.md) |
 | 论文方法和本模型在同一批人上各错了多少？ | [实测比较](comparisons.md) · [公式方案](comparison-plan.md) · [支持向量机方案](svm-plan.md) |

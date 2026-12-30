@@ -25,6 +25,8 @@
 | [`inference.py`](../checks/inference.py) | 只读五折模拟考试与五个正式网络，复核分组、误差、覆盖和真人留一成绩。 | — |
 | [`literature.py`](../checks/literature.py) | 按两份事后方案，在相同病例上比较公开公式和模拟训练的左右分类器。 | — |
 | [`pairs.py`](../checks/pairs.py) | 从模拟检验和公开的真人记录生成两页共用的部位比较汇总。 | — |
+| [`patient_groups.py`](../checks/patient_groups.py) | 为“虚拟病人值多少真人”组好彩排卷和真人卷，运行后只保存汇总。 | — |
+| [`patient_value.py`](../checks/patient_value.py) | 回答一批虚拟病人顶得上多少位真人，规则见 docs/research/patient-value-plan.md。 | [`Group`](../checks/patient_value.py#L23)　一道考题的全部病人。scores 和 features 按名称存放不同来源，行号与病人一致。<br>[`Arm`](../checks/patient_value.py#L38)　一种做法打开哪一份网络答案、哪一份波形，None 表示关闭。<br>[`Basis`](../checks/patient_value.py#L55)　把波形标准化后换到训练样本张成的空间，结果相同而未知数更少。 |
 | [`physics.py`](../checks/physics.py) | 复核解析解、两种独立场算法、刚体旋转和全部心脏的起搏形态。 | — |
 | [`plots.py`](../checks/plots.py) | 生成本地逐例分拍核查图和模拟、真人中位波形对照。 | — |
 | [`published.py`](../checks/published.py) | 把重算的汇总与仓库里公布的数字逐项比较，供真人成绩、文献对照和部位差别检查共用。 | — |
@@ -75,6 +77,7 @@
 | [`test_pairs.py`](../tests/test_pairs.py) | 用模拟记录和公开汇总独立核对部位比较，不读取真人留档。 | — |
 | [`test_pairs_browser.py`](../tests/test_pairs_browser.py) | 在断网浏览器中核对两个页面的部位表、区间、候选标记和可读性。 | — |
 | [`test_papers.py`](../tests/test_papers.py) | 用合成波形独立核对两条文献公式、配对比较与缺测处理。 | — |
+| [`test_patient_value.py`](../tests/test_patient_value.py) | 检查学习曲线的拟合、分组、换算和对照，全部使用人工数据。 | — |
 | [`test_physics.py`](../tests/test_physics.py) | 用自动生成的心肌块和球面检查传播图、有限元、两种导联场和信号合成。 | — |
 | [`test_quiz.py`](../tests/test_quiz.py) | 用模拟波形和临时制作的压缩包检查出题、答卷和汇总，不连接网络。 | — |
 | [`test_reference_realdata.py`](../tests/test_reference_realdata.py) | 重新计算平均心脏，逐顶点核对内嵌的参考数据。 | — |
