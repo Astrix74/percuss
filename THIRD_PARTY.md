@@ -9,7 +9,7 @@ The MIT license covers the project code. It does not replace the terms of other 
 
 ## Reference models and measurements
 
-The five networks were trained on simulations. Settings, calibration, the V2 comparator and aggregate scores use the [Zheng et al. dataset](https://doi.org/10.6084/m9.figshare.c.4668086.v2). See the [data paper](https://doi.org/10.1038/s41597-020-0440-8). The package includes a fixed list of public record keys to reproduce the development split. It does not distribute the clinical archives, ECGs, individual labels or predictions. The [waveform](https://api.figshare.com/v2/articles/9249308) and [diagnosis](https://api.figshare.com/v2/articles/9248786) entries did not state a file license at review. Check current terms and permissions before use or redistribution.
+The five layerspeed-v4 networks were trained on simulations. The ten origin-v5 networks were trained on ECGs and ablation sites of 314 patients in the [Zheng et al. dataset](https://doi.org/10.6084/m9.figshare.c.4668086.v2), and five of them start from weights learned on simulations. Settings, calibration, the V2 comparator and aggregate scores also use the same dataset. See the [data paper](https://doi.org/10.1038/s41597-020-0440-8). The package includes a fixed list of public record keys to reproduce the development split. It does not distribute the clinical archives, ECGs, individual labels or predictions. The [waveform](https://api.figshare.com/v2/articles/9249308) and [diagnosis](https://api.figshare.com/v2/articles/9248786) entries did not state a file license at review. Check current terms and permissions before use or redistribution.
 
 ## ECGFounder research comparison
 

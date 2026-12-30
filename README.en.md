@@ -2,7 +2,35 @@
 
 [中文版](README.md)
 
-Percuss studies how much a 12-lead ECG can tell us about the origin of a premature ventricular contraction (PVC). It generates labelled beats from ventricular and torso geometries, trains a neural network on simulated signals and evaluates its probability estimates on clinical recordings. **For research and education only. Do not use for diagnosis or treatment.**
+Percuss asks how well a neural network can tell, from a 12-lead ECG, where a premature ventricular contraction (PVC) starts. Given a recording that contains both PVCs and normal beats, it returns the probability that the origin is on the left side and a probability for each of 11 outflow tract sites. It does not need cardiac imaging. **For research and education only. Do not use for diagnosis or treatment.**
+
+## Results
+
+The networks are trained on real ECGs from 314 patients. One of the two groups of networks is first trained on simulated patients. Scores below are averages over five repeats of nested cross-validation on 234 patients, so every patient is scored by networks that never saw them. The linear model is trained in the same folds and is the strongest baseline. The shipped weights were refitted on all 314 patients, and no further patients are available to test them.
+
+| | Shipped procedure | Linear model | First-stage network |
+|---|---:|---:|---:|
+| Site log loss, lower is better (202 patients) | **1.673** | 1.736 | 1.782 |
+| Top site is the true site (202 patients) | 80.0 | 73.8 | 74 |
+| Candidate list contains the true site (202 patients) | 85.8% | 85.0% | 85.6% |
+| Average length of the list | 4.3 | 4.4 | 5.0 |
+| Left side correct (52 patients) | 42.4 | 42.2 | 35 |
+| Right side correct (182 patients) | 178.2 | 177.6 | 180 |
+
+The first two columns are averages over five repeats. The first-stage network learned only from simulated patients and was calibrated on 80 real patients. It never trained on these 234 patients, so it is scored once.
+
+- **Site probabilities are more accurate, by a small margin.** The difference in log loss is −0.063 (95% interval −0.116 to −0.011). When the linear model is also calibrated, the difference shrinks to −0.049 (−0.104 to 0.002) and is no longer conclusive.
+- **We found no evidence that the network is better at telling left from right.** Both models are correct in about 220 patients. The network is at least 80% confident in about 204 patients and correct in about 197 of them.
+- **Right-sided sites remain hard to separate.** The top site is wrong in about 60% of patients, so read the whole list. We found no evidence that the network separates these sites better than the linear model.
+
+All patients come from one hospital and their labels had been used in earlier analyses, so this is not an independent validation. The [result page](docs/research/origin-network.md) lists every comparison and limitation. The interface and study records are in Chinese.
+
+| Model | Trained on | Used by |
+|---|---|---|
+| origin-v5 | 314 real patients, with one group of networks first trained on simulated patients | `percuss locate` |
+| layerspeed-v4 | 180,000 PVCs from 4,500 simulated patients, calibrated on 80 real patients | `percuss explore`, the text quiz and the 48-patch benchmark |
+
+The layerspeed-v4 study fixed its model and rules first and then tested them on 250 patients who took no part in development. See the [technical report](docs/report.md) and the [study record](study/README.md).
 
 ## Run an offline example
 
@@ -15,22 +43,13 @@ uv run percuss explore
 uv run percuss quiz make --out runs/quiz
 ```
 
-Open `report.html` and `explore.html` locally. The first file and `report.json` contain ECG samples, so keep them private. An input CSV needs columns I, II, III, aVR, aVL, aVF and V1 through V6. Supply its sampling rate in Hz. The interface and study records are in Chinese.
-
-## What was measured
-
-- 4,500 simulated patients provided 180,000 labelled PVCs. Five networks produce probabilities over 48 reference patches. The 84-person development split influenced simulation and training choices. The 80 people with both beat types provided calibration data.
-- An additional 250 people came from the same single-centre outflow tract dataset. Both beat types were detected in 234 people. The model classified the side correctly in 35/52 left and 180/182 right cases. Accuracy was 91.9% and balanced accuracy was 83.1%. A fitted single-lead rule matched the count.
-- For 202 people with detailed labels, the top site was correct in 74 cases. The calibrated candidate set covered 86% while listing 5.0 out of 11 sites on average. That percentage measures set coverage. It does not measure point accuracy.
-- Clinical labels lack coordinates. Median simulated distance was 12.2982 mm, above the 12 mm target. The original study is complete. Further comparisons on these people are exploratory and improvements need fresh validation.
-
-A [post-hoc comparison](docs/research/comparisons.md) on the same 234 people found balanced accuracy of 92.0% for an automated Yoshida index and 84.6% for a locally trained simulation-based SVM. These implementations differ from the papers in case selection and measurement. The original networks of other research groups were not evaluated.
+Open `report.html` and `explore.html` locally. The first file and `report.json` contain ECG samples, so keep them private. An input CSV needs columns I, II, III, aVR, aVL, aVF and V1 through V6. Supply its sampling rate in Hz. The program stops with an explanation if it cannot find both a PVC and a normal beat.
 
 ## Reproduce and extend
 
-See the [study record](study/README.md), [technical report](docs/report.md), [comparison protocols](docs/research/comparison-plan.md) and [run guide](docs/guides/run.md). The [architecture](docs/architecture.md) and [source index](docs/code-map.md) link to the implementation.
+See the [experiment plan](docs/research/origin-network-plan.md), [comparison protocols](docs/research/comparison-plan.md) and [run guide](docs/guides/run.md). The [architecture](docs/architecture.md) and [source index](docs/code-map.md) link to the implementation.
 
-With permission to use the original [dataset](https://doi.org/10.6084/m9.figshare.c.4668086.v2), place the unmodified waveform archive and diagnosis spreadsheet in `data/otva/`. The first command checks published scores, reporting skipped comparisons when trained artifacts are absent. The second compares fixed thresholds from two papers on the same records. The SVM variant additionally needs the full simulation library.
+With permission to use the original [dataset](https://doi.org/10.6084/m9.figshare.c.4668086.v2), place the unmodified waveform archive and diagnosis spreadsheet in `data/otva/`. The first command checks the published scores of the layerspeed-v4 study, reporting skipped comparisons when trained artifacts are absent. The second compares fixed thresholds from two papers on the same records. The SVM variant additionally needs the full simulation library.
 
 ```sh
 uv run python -m checks results

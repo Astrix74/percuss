@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "percuss"
 version = "0.1.0"
-description = "用心室激动和躯干导联场模拟早搏，研究起点的概率分布。"
+description = "用神经网络根据十二导联心电图估计室性早搏的起点。"
 requires-python = ">=3.12"
 readme = "README.md"
 license = "MIT"
