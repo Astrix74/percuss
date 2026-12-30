@@ -169,8 +169,7 @@ def main() -> int:
                 from checks.patient_groups import value
 
                 out = args.runs / "check/patient-value.json"
-                value(archive, diagnosis, out, args.jobs)
-                return 0
+                return 0 if value(archive, diagnosis, out, args.jobs) else 1
             if args.stage in ("literature", "literature-svm"):
                 from checks.literature import literature
 

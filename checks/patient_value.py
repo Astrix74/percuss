@@ -342,8 +342,7 @@ def measure(
 
 
 def save(path: Path, value: dict) -> None:
-    """只保存汇总，拒绝覆盖已有结果。"""
+    """只保存汇总，不写逐人数值。"""
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("x", encoding="utf-8") as stream:
-        json.dump(value, stream, ensure_ascii=False, indent=2, allow_nan=False)
-        stream.write("\n")
+    text = json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False)
+    path.write_text(text + "\n", encoding="utf-8")

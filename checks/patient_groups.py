@@ -1,5 +1,6 @@
 """为“虚拟病人值多少真人”组好彩排卷和真人卷，运行后只保存汇总。"""
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +16,7 @@ from checks.patient_value import (
     measure,
     save,
 )
+from checks.published import check, rounded
 from percuss.anatomy.sites import DETAILED, NAMES, PATCH_LEFT, PATCH_SITE
 from percuss.bench.datasets import simulation
 from percuss.infer.bundle import MODEL, verify
@@ -24,6 +26,7 @@ from percuss.metrics.classification import SITE_MATRIX, detailed
 from percuss.metrics.formulas import rules
 from percuss.study.records import Arrays, cohorts
 
+PUBLISHED = Path("docs/research/patient-value.json")
 RIGHT = DETAILED[DETAILED >= 6]
 LEARNERS = [6, 18, 6, 7, 7, 7]
 EXAMINEES = [20, 52, 18, 20, 24, 17]
@@ -182,10 +185,8 @@ def rehearse(runs: Path, out: Path, jobs: int) -> dict:
     return result
 
 
-def value(archive: Path, diagnosis: Path, out: Path, jobs: int) -> dict:
-    """彩排通过后对真人评分，输出文件已存在时拒绝重跑。"""
-    if out.exists():
-        raise FileExistsError(f"已有结果 {out}，不能覆盖")
+def value(archive: Path, diagnosis: Path, out: Path, jobs: int) -> bool:
+    """重算真人成绩并与公布的汇总逐项比较，全部一致时返回真。"""
     groups = real_groups(archive, diagnosis)
     inner = {"trained": Arm(feature="trained"), "untrained": Arm(feature="untrained")}
     result = {
@@ -198,5 +199,6 @@ def value(archive: Path, diagnosis: Path, out: Path, jobs: int) -> dict:
             jobs,
         ),
     }
-    save(out, result)
-    return result
+    computed = rounded(result)
+    save(out, computed)
+    return check("虚拟病人的价值", json.loads(PUBLISHED.read_text()), computed)

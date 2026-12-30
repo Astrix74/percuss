@@ -120,6 +120,48 @@ def scores(numbers: dict) -> None:
     save(figure, "scores")
 
 
+def worth() -> None:
+    """真人数量变化时三种做法的损失，两道考题各用自己的纵轴。"""
+    source = json.loads(Path("docs/research/patient-value.json").read_text())
+    rows = {
+        "real": ("只用真人", REAL),
+        "both": ("真人加虚拟病人", SIMULATED),
+        "untrained": ("真人加没训练过的网络", "#1baf7a"),
+    }
+    titles = {
+        "site": ("a", "右侧六个部位：加虚拟病人几乎不变", "151 人"),
+        "side": ("b", "左右：约 50 位真人后不再有好处", "234 人"),
+    }
+    figure, axes = plt.subplots(1, 2, figsize=(9.2, 3.5), gridspec_kw={"wspace": 0.3})
+    for ax, (task, (letter, title, people)) in zip(axes, titles.items(), strict=True):
+        curve = source[task]["curve"]
+        n = [row["n"] for row in curve]
+        if task == "site":
+            y = [row["arms"]["frequency"]["loss"] for row in curve]
+            ax.plot(n, y, color=SOFT, lw=1.2, ls=DASH, label="只按常见程度猜")
+        for name, (text, color) in rows.items():
+            y = [row["arms"][name]["loss"] for row in curve]
+            ax.plot(
+                n, y, color=color, lw=1.6, marker="o", ms=5, mec="white", label=text
+            )
+        ax.set_xscale("log")
+        ax.set_xticks(n, [f"{v:.0f}" for v in n], fontsize=7.5)
+        ax.minorticks_off()
+        ax.set_xlabel("用来学习的真人数量（对数刻度）")
+        ax.set_ylabel(f"平均损失，越低越好（{people}）")
+        head(ax, letter, title)
+    handles, names = axes[0].get_legend_handles_labels()
+    figure.legend(
+        handles,
+        names,
+        loc="lower center",
+        bbox_to_anchor=(0.5, -0.12),
+        ncol=4,
+        frameon=False,
+    )
+    save(figure, "worth")
+
+
 def pairs() -> None:
     """并列展示模拟五折与真人五种子集成的逐对排序成绩。"""
     source = json.loads(Path("src/percuss/viewer/pairs.json").read_text())
@@ -487,10 +529,11 @@ def leads(figure: Figure, waves: dict[str, np.ndarray]) -> None:
 
 
 def figures(data: Path, runs: Path) -> None:
-    """依次写出报告的四幅图。"""
+    """依次写出报告和专题记录的插图。"""
     numbers = json.loads(NUMBERS.read_text())
     with plt.rc_context(STYLE):
         scores(numbers)
         pairs()
         gap(numbers)
+        worth()
         heart(data, runs)

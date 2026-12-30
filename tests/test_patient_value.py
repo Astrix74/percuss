@@ -1,6 +1,8 @@
 """检查学习曲线的拟合、分组、换算和对照，全部使用人工数据。"""
 
+import json
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -142,3 +144,27 @@ def test_scores_and_formula() -> None:
     f = formula(x)
     assert f[0, 0] == pytest.approx(0)
     assert f[1, 0] > 0 > f[2, 0]
+
+
+def test_published_result_follows_the_rule() -> None:
+    """公布的结论与区间一致，汇总里没有逐人的数组。"""
+    path = Path(__file__).resolve().parents[1] / "docs/research/patient-value.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for task, people in (("site", 151), ("side", 234)):
+        result = data[task]
+        main = result["primary"]
+        assert (result["people"], main["n"]) == (people, pv.PRIMARY)
+        assert main["helps"] == (main["ci"][0] > 0)
+        assert main["below_50_more_real"] == (
+            main["ci"][1] < main["gain_of_50_more_real"]
+        )
+
+    def longest(value: object) -> int:
+        """最长的一个列表有多少项。"""
+        if isinstance(value, dict):
+            return max(map(longest, value.values()), default=0)
+        if isinstance(value, list):
+            return max([len(value), *map(longest, value)])
+        return 0
+
+    assert longest(data) <= 6
