@@ -174,28 +174,35 @@ def selected_ectopics(
     return pvc.median, _centers(y, peaks, pvc)
 
 
-def _long(
-    y: np.ndarray, filtered: np.ndarray, peaks: np.ndarray, group: Cluster
+def _segments(
+    y: np.ndarray,
+    filtered: np.ndarray,
+    peaks: np.ndarray,
+    group: Cluster,
+    compact: bool,
 ) -> tuple[np.ndarray, bool]:
-    """逐拍对齐后取前 100 至后 400 ms。全组不够长时用中位波形，缺失的尾部延用端点。"""
+    """逐拍对齐后按长窗或现有短窗取样。全组不够长时用中位波形，缺失的尾部延用端点。"""
+    before, after, step = (90, 110, 5) if compact else (100, 400, 4)
     beats = []
     for zero in _centers(y, peaks, group):
-        if zero >= 100 and zero + 400 <= y.shape[1]:
-            beats.append(filtered[:, zero - 100 : zero + 400])
+        if zero >= before and zero + after <= y.shape[1]:
+            beats.append(filtered[:, zero - before : zero + after])
     fallback = not beats
     if fallback:
         wave, center = aligned(group.median, group.window)
         beats.append(
             np.pad(wave, ((0, 0), (0, 400)), mode="edge")[
-                :, center - 100 : center + 400
+                :, center - before : center + after
             ]
         )
     segments = np.stack(beats)
     segments -= segments[:, :, :8].mean(2, keepdims=True)
-    return segments.reshape(-1, 8, 125, 4).mean(3), fallback
+    return segments.reshape(len(beats), 8, -1, step).mean(3), fallback
 
 
-def paired_windows(signal: np.ndarray, fs: int = 2000) -> Windows | None:
+def paired_windows(
+    signal: np.ndarray, fs: int = 2000, *, compact: bool = False
+) -> Windows | None:
     """从同一次分组中提取两种输入，缺任意一类心跳时不纳入学习。"""
     groups, y, positions = _groups(signal, fs)
     pvc, normal = choose(groups)
@@ -203,8 +210,8 @@ def paired_windows(signal: np.ndarray, fs: int = 2000) -> Windows | None:
         return None
     filtered = sosfiltfilt(LOW, y[INDEPENDENT], axis=1)
     peaks = {id(group): times for group, times in zip(groups, positions, strict=True)}
-    beats, fallback = _long(y, filtered, peaks[id(pvc)], pvc)
-    sinus, _ = _long(y, filtered, peaks[id(normal)], normal)
+    beats, fallback = _segments(y, filtered, peaks[id(pvc)], pvc, compact)
+    sinus, _ = _segments(y, filtered, peaks[id(normal)], normal, compact)
     short = np.concatenate((pvc.beat("ectopic").signal, normal.beat("sinus").signal))
     return Windows(short, beats, np.median(sinus, axis=0), fallback)
 

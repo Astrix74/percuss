@@ -70,6 +70,28 @@ def test_edge_beats() -> None:
         assert pair.pvc.shape == (1, 8, 125) and np.isfinite(pair.pvc).all()
 
 
+def test_unitless_windows() -> None:
+    """整段换单位后，随包输入的波形、幅度比和拍数不变。"""
+    from percuss.learn.data import Waves
+    from percuss.signal.beats import paired_windows
+
+    x = sequence(2, True, 0.04)
+    pair = paired_windows(x)
+    assert pair is not None
+    base = Waves.multiple([pair]).relative()
+    assert base.amplitude.shape == (2, 1)
+    for factor in (0.001, 3.7, 1000):
+        other = paired_windows(x * factor)
+        assert other is not None
+        scaled = Waves.multiple([other]).relative()
+        np.testing.assert_array_equal(scaled.offsets, base.offsets)
+        np.testing.assert_allclose(scaled.x, base.x, atol=1e-6)
+        np.testing.assert_allclose(scaled.amplitude, base.amplitude, atol=1e-6)
+    short = paired_windows(x, compact=True)
+    assert short is not None
+    assert short.pvc.shape == (2, 8, 40) and short.normal.shape == (8, 40)
+
+
 def test_center() -> None:
     """整体移动和改变幅度后，八导联归一波形和宽度保持不变。"""
     raw = sequence(0, False, 0)[:, 800:1800:2]

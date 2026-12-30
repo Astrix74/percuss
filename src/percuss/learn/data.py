@@ -28,10 +28,12 @@ class Waves:
     amplitude: np.ndarray
     offsets: np.ndarray
 
-    def standardized(self, people: np.ndarray) -> "Waves":
+    def relative(self) -> "Waves":
+        """保留无量纲的幅度比对数，去掉与记录单位相关的绝对幅度。"""
+        return Waves(self.x, self.amplitude[:, 1:], self.offsets)
+
+    def statistics(self, people: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """只用训练者估计幅度尺度。每人总权重相同，恒定列的除数取一。"""
-        if not self.amplitude.shape[1]:
-            return self
         start = self.offsets[:-1]
         counts = np.diff(self.offsets)[:, None]
 
@@ -42,8 +44,20 @@ class Waves:
         a = self.amplitude.astype(float)
         center = average(a)
         scale = np.sqrt(average((a - center) ** 2))
-        normalized = (a - center) / np.where(scale > 0, scale, 1)
+        return center, np.where(scale > 0, scale, 1)
+
+    def normalize(self, center: np.ndarray, scale: np.ndarray) -> "Waves":
+        """复用拟合时保存的幅度均值和标准差。"""
+        normalized = (self.amplitude.astype(float) - center) / scale
         return Waves(self.x, normalized.astype(np.float32), self.offsets)
+
+    def standardized(self, people: np.ndarray) -> "Waves":
+        """只按指定人群估计参数，再把同一变换应用到全部行。"""
+        return (
+            self.normalize(*self.statistics(people))
+            if self.amplitude.shape[1]
+            else self
+        )
 
     @classmethod
     def single(cls, x: np.ndarray) -> "Waves":

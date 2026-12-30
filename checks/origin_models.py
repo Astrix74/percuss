@@ -6,7 +6,7 @@ import numpy as np
 
 from checks.patient_groups import embedding, formula, packaged, untrained
 from checks.patient_value import PENALTIES, TRUST, Basis, fit, frequency, predict
-from percuss.learn.data import Dataset, Labels
+from percuss.learn.data import Dataset, Labels, Waves
 from percuss.learn.network import Setting
 from percuss.learn.validation import Fit, Fold, Method, Neural, combine
 from percuss.metrics.classification import nll
@@ -113,4 +113,20 @@ def methods(data: Dataset) -> dict[str, Method]:
         ),
         "candidate1": Neural(data.short, OPTIONS, SEEDS),
         "candidate2": Neural(data.long, OPTIONS, SEEDS),
+    }
+
+
+VARIANTS = ("median", "compact", "no_amplitude", "relative")
+SHUFFLES = ("shuffle0", "shuffle1", "shuffle2")
+
+
+def variants(data: Dataset, median: Waves, compact: Waves) -> dict[str, Method]:
+    """四个输入变体沿用候选二的设置、种子和训练方式。"""
+    long = data.long
+    none = Waves(long.x, long.amplitude[:, :0], long.offsets)
+    return {
+        name: Neural(waves, OPTIONS, SEEDS)
+        for name, waves in zip(
+            VARIANTS, (median, compact, none, long.relative()), strict=True
+        )
     }
