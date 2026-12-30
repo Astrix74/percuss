@@ -68,7 +68,11 @@ def test_person_and_beat_rates() -> None:
     assert result["per_beat"]["beat_minus_person"]["ci95"] == pytest.approx(
         [0.35, 59 / 60]
     )
-    assert control(rows, person)["per_beat"]["differences"] == [0.5, 0.5]
+    shuffled = control(rows, person)
+    assert shuffled["per_beat"]["differences"] == [0.5, 0.5]
+    assert shuffled["per_beat"]["beat"] == {"mean": 0.5, "range95": [0.5, 0.5]}
+    assert shuffled["per_person"]["beat"]["mean"] == pytest.approx(2 / 3)
+    assert shuffled["per_person"]["person"]["mean"] == 0
 
 
 def test_beat_archive(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

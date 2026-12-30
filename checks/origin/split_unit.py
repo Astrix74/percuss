@@ -80,7 +80,9 @@ class Beats:
 
 
 def evaluate(beats: Beats, seed: int, shuffle: bool) -> dict[str, np.ndarray]:
-    """同次比较两种分组共用标签和树种子，按原始心搏顺序记录每一折的命中。"""
+    """两种分组共用标签和树种子。默认一百次迭代时两种分组各有二十五折未收敛，
+    因此只提高迭代上限，保留原惩罚和停止容差，并逐折记录收敛警告。
+    """
     labels = beats.shuffled(seed) if shuffle else beats.labels
     y = labels[beats.person]
     exam = beats.test[beats.person]
@@ -98,8 +100,10 @@ def evaluate(beats: Beats, seed: int, shuffle: bool) -> dict[str, np.ndarray]:
             model.fit(beats.x[train], y[train])
             predictions["extra_trees"][held] = model.predict(beats.x[held])
             if not shuffle:
-                # alpha 是 C 的倒数。保持默认迭代上限，同时记录未收敛的折数。
-                linear = make_pipeline(StandardScaler(), LogisticRegression(alpha=1.0))
+                # alpha 是 C 的倒数。保持 L2 惩罚，C 仍为一。
+                linear = make_pipeline(
+                    StandardScaler(), LogisticRegression(alpha=1.0, max_iter=5000)
+                )
                 with warnings.catch_warnings(record=True) as caught:
                     warnings.simplefilter("always", ConvergenceWarning)
                     linear.fit(beats.x[train], y[train])
@@ -142,22 +146,37 @@ def compare(
     }
 
 
+def distribution(values: np.ndarray) -> dict:
+    """报告各次置换的均值和中间百分之九十五，不把它当作按人重抽的区间。"""
+    return {
+        "mean": float(values.mean()),
+        "range95": np.quantile(values, [0.025, 0.975]).tolist(),
+    }
+
+
 def control(rows: dict[str, np.ndarray], person: np.ndarray) -> dict:
     """每次置换只跑一种分法，取二十个配对差的中间百分之九十五。"""
-    difference = rows["extra_trees_beat"].astype(float) - rows["extra_trees_person"]
-    per_person = [
-        np.mean(np.bincount(person, weights=row) / np.bincount(person))
-        for row in difference
-    ]
+
+    def average(rows: np.ndarray) -> dict[str, np.ndarray]:
+        """置换轮次分别计分，同一个人所有拍的权重之和为一。"""
+        size = np.bincount(person)
+        return {
+            "per_person": np.array(
+                [(np.bincount(person, weights=row) / size).mean() for row in rows]
+            ),
+            "per_beat": rows.mean(1),
+        }
+
+    rates = {unit: average(rows[f"extra_trees_{unit}"]) for unit in UNITS}
+    differences = average(
+        rows["extra_trees_beat"].astype(float) - rows["extra_trees_person"]
+    )
     result = {}
-    for key, values in (
-        ("per_person", np.asarray(per_person)),
-        ("per_beat", difference.mean(1)),
-    ):
+    for key, values in differences.items():
         result[key] = {
             "differences": values.tolist(),
-            "mean": float(values.mean()),
-            "range95": np.quantile(values, [0.025, 0.975]).tolist(),
+            **distribution(values),
+            **{unit: distribution(scores[key]) for unit, scores in rates.items()},
         }
     return result
 
