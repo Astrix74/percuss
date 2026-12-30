@@ -7,9 +7,10 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from percuss.metrics.classification import SITE_MATRIX
+
 if TYPE_CHECKING:
     from percuss.infer.calibrate import Calibration
-from percuss.metrics.classification import SITE_MATRIX
 
 MODEL = Path(__file__).with_name("layerspeed-v4")
 # 前六项逐一对应 study/frozen.json 的 run_sha256。V2 系数另由试验组重算。

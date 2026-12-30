@@ -28,9 +28,9 @@ class Recording:
 
     @property
     def duration_warning(self) -> str | None:
-        """以试验组检出两类心跳的八十份原记录为参照。"""
-        if not 3.9675 <= self.duration <= 59.321:
-            return "时长超出检验过的范围（3.9675 至 59.321 秒）。"
+        """以训练和检验用过的 314 份双拍记录为参照。"""
+        if not 2.8955 <= self.duration <= 59.321:
+            return "时长超出训练和检验用过的范围（2.8955 至 59.321 秒）。"
         return None
 
 

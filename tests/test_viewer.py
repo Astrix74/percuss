@@ -17,7 +17,7 @@ from percuss.infer import bundle, origin
 from percuss.infer.locate import similarity
 from percuss.signal.beats import Cluster, paired_windows, read_csv
 from percuss.signal.prepare import LEADS
-from percuss.viewer.record import parse
+from percuss.viewer.record import Recording, parse
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "src/percuss/viewer"
@@ -107,18 +107,23 @@ def test_duration(tmp_path: Path, samples: int, code: int) -> None:
         if samples == 229:
             assert "460 ms" in output and "窗口" in output
     else:
-        assert "时长超出检验过的范围" in output
+        assert "时长超出训练和检验用过的范围" in output
 
 
-def test_duration_warning(tmp_path: Path) -> None:
-    """短于试验组最短记录但可定位时，终端和报告都须注明时长限制。"""
+@pytest.mark.parametrize("samples, warn", [(5790, True), (5791, False), (6400, False)])
+def test_duration_warning(tmp_path: Path, samples: int, warn: bool) -> None:
+    """两端按完整样本数判断，试验组以外曾出现过的记录时长也在范围内。"""
     path = tmp_path / "short.csv"
-    path.write_text("\n".join(EXAMPLE.read_text().splitlines()[:6402]))
+    path.write_text("\n".join(EXAMPLE.read_text().splitlines()[: samples + 2]))
     output = run(path)
     data = json.loads((tmp_path / "result.json").read_text())
-    assert data["record"]["duration"] == 3.2
+    assert data["record"]["duration"] == samples / 2000
     for text in (output, str(data["record"]["warnings"])):
-        assert "时长超出检验过的范围" in text
+        assert ("时长超出训练和检验用过的范围（2.8955 至 59.321 秒）。" in text) == warn
+        if not warn:
+            assert "时长超出" not in text
+    assert Recording(np.empty((12, 118642)), 2000, False).duration_warning is None
+    assert Recording(np.empty((12, 118643)), 2000, False).duration_warning
 
 
 def test_no_pvc(tmp_path: Path) -> None:
@@ -209,6 +214,7 @@ def test_no_sinus(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_origin_package(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """每个发布文件都必须逐字节校验，损坏时拒绝运行。"""
+    assert "winner" not in json.loads((origin.MODEL / "model.json").read_text())
     model = shutil.copytree(origin.MODEL, tmp_path / origin.MODEL.name)
     monkeypatch.setattr(origin, "MODEL", model)
     for name, expected in origin.SHA256.items():

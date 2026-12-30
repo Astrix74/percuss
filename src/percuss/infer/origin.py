@@ -15,7 +15,7 @@ from percuss.signal.beats import Windows
 
 MODEL = Path(__file__).with_name("origin-v5")
 SHA256 = {
-    "model.json": "942afacca524942b10d278e94563e701c32bf22f1ed61921ce16544fcd0b5bd2",
+    "model.json": "328407dfd8deb38981ca58feb19ee73fb36322e8c30c7de7964df6b087384d58",
     "per-beat/settings.json": "7ad4d95e5278ef28476d99d2959091435026f926ffa05d5f3002fb9367051f6b",
     "per-beat/weights.safetensors": "5ca6777a90729554efd59eb1dea33dfcbad3bfa2b7f7213962de1a5e657cc215",
     "transfer/settings.json": "36e8dd3b7b875154679e7cd2f2d77516d4b1b1efbffdc365c84b64cff58cecc0",

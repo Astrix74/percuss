@@ -1,7 +1,6 @@
 {
   "fold_seed": 20270101,
   "patients": 314,
-  "winner": "candidate6",
   "methods": [
     "per-beat",
     "transfer"
