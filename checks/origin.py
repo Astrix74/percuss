@@ -11,16 +11,24 @@ from time import perf_counter
 import numpy as np
 import torch
 
-from checks.origin_models import methods
-from checks.origin_scores import REPEATS, summarize, verify_previous
+from checks.origin_models import (
+    OPTIONS,
+    SEEDS,
+    SHUFFLES,
+    VARIANTS,
+    Regression,
+    methods,
+    variants,
+)
+from checks.origin_scores import REPEATS, shuffled, summarize, verify_previous
 from checks.origin_selection import selection
 from checks.origin_transfer import additional, prepare_features
 from percuss.anatomy.sites import PATCH_LEFT
 from percuss.infer.bundle import MODEL, calibration, verify
 from percuss.infer.folds import predict
 from percuss.learn.data import Dataset, Labels, Waves
-from percuss.learn.records import dataset
-from percuss.learn.validation import evaluate, folds
+from percuss.learn.records import alternatives, records
+from percuss.learn.validation import Method, Neural, evaluate, folds
 from percuss.metrics.classification import binary_loss, detailed, nll
 from percuss.run import save, write_json
 
@@ -80,10 +88,10 @@ def load(path: Path) -> Dataset:
         )
 
 
-def cache(root: Path, data: Dataset, features: Path) -> Path:
+def cache(root: Path, data: Dataset, features: Path | None) -> Path:
     """按实际输入及拟合代码隔离断点，避免把两次不同的实验拼起来。"""
     digest = hashlib.sha256()
-    digest.update(features.name.encode())
+    digest.update(features.name.encode() if features else b"shuffle")
     for a in (
         data.short.x,
         data.long.x,
@@ -96,7 +104,8 @@ def cache(root: Path, data: Dataset, features: Path) -> Path:
         digest.update(a.tobytes())
     for path in (
         "checks/origin_models.py",
-        "checks/origin.py",
+        "src/percuss/learn/records.py",
+        "src/percuss/signal/beats.py",
         "checks/patient_value.py",
         "checks/patient_groups.py",
         "src/percuss/learn/data.py",
@@ -113,18 +122,58 @@ def cache(root: Path, data: Dataset, features: Path) -> Path:
 
 def tasks(names: list[str], start: int, stop: int) -> list[tuple[str, int, int]]:
     """把每一种方法的每个外折作为单独任务，长任务排在前面。"""
-    early = ("candidate2", "candidate1", "candidate3")
+    early = (
+        "candidate2",
+        "relative",
+        "no_amplitude",
+        "median",
+        "compact",
+        "candidate1",
+        "candidate3",
+    )
     order = [k for k in early if k in names] + [k for k in names if k not in early]
     return [
         (name, r, i) for name in order for r in range(start, stop) for i in range(5)
     ]
 
 
-def worker(root: Path, features: Path, queue: Path, start: int, stop: int) -> None:
+def prepare_inputs(root: Path, median: Waves, compact: Waves) -> None:
+    """把两个需要重取原始波形的变体保存给并行进程。"""
+    for name, waves in (("median", median), ("compact", compact)):
+        save(
+            root / f"{name}.npz",
+            x=waves.x,
+            amplitude=waves.amplitude,
+            offsets=waves.offsets,
+        )
+
+
+def load_inputs(path: Path) -> Waves:
+    """读回一个输入变体，不含标签。"""
+    with np.load(path, allow_pickle=False) as z:
+        return Waves(z["x"], z["amplitude"], z["offsets"])
+
+
+def worker(
+    root: Path, features: Path | None, queue: Path, start: int, stop: int
+) -> None:
     """每个进程只准备一次模型，领取一个任务便完成一份内外折预测。"""
     torch.set_num_threads(1)
     data = load(root / "data.npz")
-    models = {**methods(data), **additional(data, features)}
+    models: dict[str, Method]
+    if features is None:
+        models = {"frequency": Regression()}
+        models.update({name: Neural(data.short, OPTIONS, SEEDS) for name in SHUFFLES})
+    else:
+        models = {**methods(data), **additional(data, features)}
+        if (root / "median.npz").exists():
+            models.update(
+                variants(
+                    data,
+                    load_inputs(root / "median.npz"),
+                    load_inputs(root / "compact.npz"),
+                )
+            )
     splits = {r: list(folds(data.test, r)) for r in range(start, stop)}
     for name, r, i in tasks(list(models), start, stop):
         # 删除待办标记是原子操作。进程中断后，下一次只为缺少结果的任务重新建标记。
@@ -134,7 +183,9 @@ def worker(root: Path, features: Path, queue: Path, start: int, stop: int) -> No
             continue
         fold = splits[r][i]
         begin = perf_counter()
-        result = evaluate(models[name], data.labels, fold)
+        # 只换标签排列，训练种子、内外折及设置在三次之间不变。
+        seed = fold.seed + 100000 * SHUFFLES.index(name) if name in SHUFFLES else None
+        result = evaluate(models[name], data.labels, fold, shuffle_seed=seed)
         save(
             root / "folds" / f"{r}-{i}" / f"{name}.npz",
             rows=fold.test,
@@ -148,7 +199,12 @@ def worker(root: Path, features: Path, queue: Path, start: int, stop: int) -> No
 
 
 def run_batch(
-    root: Path, features: Path, names: list[str], start: int, stop: int, jobs: int
+    root: Path,
+    features: Path | None,
+    names: list[str],
+    start: int,
+    stop: int,
+    jobs: int,
 ) -> float:
     """用临时待办目录按方法和外折动态分派，主进程也计算，总共至多七个进程。"""
     if not 1 <= jobs <= 7:
@@ -168,7 +224,7 @@ def run_batch(
             "-m",
             "checks.origin",
             str(root),
-            str(features),
+            str(features) if features else "",
             tmp,
             str(start),
             str(stop),
@@ -185,34 +241,59 @@ def run_batch(
     return perf_counter() - begin
 
 
+def shuffle_check(root: Path, data: Dataset, jobs: int) -> dict:
+    """独立计算第一种分法的频率对照与三次打乱，不依赖预训练权重或旧汇总。"""
+    directory = cache(root, data, None)
+    run_batch(directory, None, ["frequency", *SHUFFLES], 0, 1, jobs)
+    control = shuffled(directory, data)
+    write_json(root / "shuffle.json", control)
+    print(json.dumps(control, ensure_ascii=False), flush=True)
+    return control
+
+
 def origin(
     archive: Path, diagnosis: Path, root: Path, jobs: int, timing: dict[str, float]
 ) -> None:
     """重算各方法，核对上一轮外折预测，再按内折成绩挑选。"""
     start = perf_counter()
     torch.set_num_threads(1)
-    data = dataset(archive, diagnosis)
+    data, pairs = records(archive, diagnosis)
     reference = published(data)
     timing["prepare"] = perf_counter() - start
     start = perf_counter()
     features = prepare_features(archive, root, data)
     timing["features"] = perf_counter() - start
     directory = cache(root, data, features)
+    if not all((directory / f"{k}.npz").exists() for k in ("median", "compact")):
+        prepare_inputs(directory, *alternatives(archive, pairs))
     names = [*methods(data), *additional(data, features)]
-    timing["first"] = run_batch(directory, features, names, 0, 1, jobs)
+    tasks_to_run = [*names, *VARIANTS]
+    timing["first"] = run_batch(directory, features, tasks_to_run, 0, 1, jobs)
     if timing["first"]:
         print(
             f"第一种分法用时 {timing['first']:.1f} 秒，五种分法预计 {REPEATS * timing['first'] / 60:.1f} 分钟。",
             flush=True,
         )
-    timing["remaining"] = run_batch(directory, features, names, 1, REPEATS, jobs)
+    timing["remaining"] = run_batch(directory, features, tasks_to_run, 1, REPEATS, jobs)
     out = root / "predictions"
-    verify_previous(directory, out, data, names)
     counts = selection(directory, data, REPEATS)
-    summary = summarize(directory, out, data, [*names, "candidate6", "procedure"])
+    counts["package"] = selection(directory, data, REPEATS, package=True)
+    names.extend(
+        [
+            "candidate6",
+            "procedure",
+            *VARIANTS,
+            "package_mean",
+            "package",
+            "linear_calibrated",
+            "control_mean",
+        ]
+    )
+    previous = [k for k in names if (out / f"{k}.npz").exists()]
+    verify_previous(directory, out, data, previous)
+    summary = summarize(directory, out, data, names)
     target = Path("docs/research/origin-network.json")
-    # 打乱实验已按相同训练与分折规则验收，保留其原始测量值。
-    control = json.loads(target.read_text(encoding="utf-8"))["shuffle"]
+    control = shuffle_check(root, data, jobs)
     write_json(
         target, {**summary, **counts, "published_v4": reference, "shuffle": control}
     )
@@ -221,7 +302,7 @@ def origin(
 if __name__ == "__main__":
     worker(
         Path(sys.argv[1]),
-        Path(sys.argv[2]),
+        Path(sys.argv[2]) if sys.argv[2] else None,
         Path(sys.argv[3]),
         int(sys.argv[4]),
         int(sys.argv[5]),

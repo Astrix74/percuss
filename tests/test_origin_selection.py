@@ -8,7 +8,7 @@ import pytest
 from checks import origin
 from checks.origin_models import Regression
 from checks.origin_scores import REPEATS, collect, verify_previous
-from checks.origin_selection import ORDER, choose, select_fold
+from checks.origin_selection import ORDER, PACKAGE, choose, select_fold
 from percuss.learn.data import Dataset, Labels, Waves
 from percuss.learn.validation import folds, threshold
 from percuss.run import save
@@ -24,6 +24,7 @@ def probabilities(y: Labels, p: np.ndarray) -> np.ndarray:
 def test_selection_rule() -> None:
     """原始排名、平均后反超、未知部位、并列和被排除的随机对照均有明确答案。"""
     y = Labels(np.array([0, 1, 0]), np.array([0, 6, -1]))
+    assert PACKAGE == tuple("relative" if k == "candidate2" else k for k in ORDER)
     scores = {k: probabilities(y, np.array([0.2, 0.2, 0.99])) for k in reversed(ORDER)}
     scores["founder_random"] = probabilities(y, np.array([0.99, 0.99, 0.99]))
     assert choose(scores, y) == (("frequency", "yoshida"), "frequency")
@@ -36,7 +37,8 @@ def test_selection_rule() -> None:
 
 
 @pytest.mark.parametrize("expected", ("linear", "candidate6"))
-def test_selection_holdout(tmp_path: Path, expected: str) -> None:
+@pytest.mark.parametrize("package", (False, True))
+def test_selection_holdout(tmp_path: Path, expected: str, package: bool) -> None:
     """翻转外折标签和试验组标签后，所选组合、最终方法、分界和预测逐位不变。"""
     site = np.arange(72) % 11
     test = np.arange(len(site)) >= 12
@@ -45,7 +47,8 @@ def test_selection_holdout(tmp_path: Path, expected: str) -> None:
     rows = fold.train[fold.validation]
     inside = y.take(rows)
     values = {}
-    for i, name in enumerate(ORDER):
+    other = "relative" if package else "candidate2"
+    for i, name in enumerate([*ORDER, "relative"]):
         p = np.full(len(rows), 0.1)
         if name == "linear":
             p = (
@@ -53,8 +56,10 @@ def test_selection_holdout(tmp_path: Path, expected: str) -> None:
                 if expected == "candidate6"
                 else np.full(len(rows), 0.8)
             )
-        if name == "candidate3":
+        if name == other:
             p = np.tile([0.1, 0.9], len(rows) // 2)
+        if name == ("candidate2" if package else "relative"):
+            p = np.full(len(rows), 0.999)
         val = probabilities(inside, p)
         outer = np.random.default_rng(i).dirichlet(np.ones(11), size=len(fold.test))
         values[name] = (val, outer)
@@ -68,16 +73,18 @@ def test_selection_holdout(tmp_path: Path, expected: str) -> None:
 
     def run(target: Labels) -> tuple:
         """记录两个输出的完整字节，防止只比命中数。"""
-        pair, winner = select_fold(tmp_path, fold, target)
-        assert winner == expected and set(pair) == {"linear", "candidate3"}
+        pair, winner = select_fold(tmp_path, fold, target, package=package)
+        assert winner == expected and set(pair) == {"linear", other}
         result = []
-        for name in ("candidate6", "procedure"):
+        for name in (
+            ("package_mean", "package") if package else ("candidate6", "procedure")
+        ):
             with np.load(tmp_path / f"{name}.npz") as z:
                 val, outer = [
                     (a + b) / 2
-                    for a, b in zip(values["linear"], values["candidate3"], strict=True)
+                    for a, b in zip(values["linear"], values[other], strict=True)
                 ]
-                if name == "procedure" and winner == "linear":
+                if name in ("procedure", "package") and winner == "linear":
                     val, outer = values["linear"]
                 np.testing.assert_array_equal(z["validation"], val)
                 np.testing.assert_array_equal(z["prob"], outer)
@@ -129,3 +136,31 @@ def test_resume_and_verify(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     save(out / "b.npz", **values)
     with pytest.raises(ValueError, match="site"):
         verify_previous(tmp_path, out, data, names)
+
+
+def test_shuffle_check(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """三次只置换训练折的成对标签，测试独立运行、续算和汇总。"""
+    from percuss.learn.validation import Fit, Fold, Neural
+
+    site = np.arange(72) % 11
+    y = Labels((site >= 5).astype(int), site)
+    waves = Waves.single(np.zeros((len(site), 16, 40), dtype=np.float32))
+    data = Dataset(waves, waves, y, np.arange(len(site)) >= 12, 0)
+    seen: dict[int, list[bytes]] = {}
+
+    def fit(self: Neural, fold: Fold, shuffled: Labels) -> Fit:
+        """每一轮都检查该折的标签总数和左右关系。"""
+        np.testing.assert_array_equal(np.sort(shuffled.site), np.sort(site[fold.train]))
+        np.testing.assert_array_equal(shuffled.side, shuffled.site >= 5)
+        seen.setdefault(fold.seed, []).append(shuffled.site.tobytes())
+        return Fit(
+            np.full((len(fold.validation), 11), 1 / 11),
+            np.full((len(fold.test), 11), 1 / 11),
+        )
+
+    monkeypatch.setattr(Neural, "fit", fit)
+    result = origin.shuffle_check(tmp_path, data, 1)
+    assert result == origin.shuffle_check(tmp_path, data, 1)
+    assert len(seen) == 5 and all(len(v) == len(set(v)) == 3 for v in seen.values())
+    np.testing.assert_allclose(result["trials"], np.full(3, np.log(11)))
+    assert result["mean"] == np.mean(result["trials"])

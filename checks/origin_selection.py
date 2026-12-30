@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 from percuss.learn.data import Dataset, Labels
-from percuss.learn.validation import Fold, folds, threshold
+from percuss.learn.validation import Fold, calibrate, folds, temperatures, threshold
 from percuss.metrics.classification import nll
 from percuss.run import save
 
@@ -22,10 +22,13 @@ ORDER = (
     "candidate3",
     "candidate4",
 )
+PACKAGE = tuple("relative" if name == "candidate2" else name for name in ORDER)
 Pair = tuple[str, str]
 
 
-def choose(validation: dict[str, np.ndarray], y: Labels) -> tuple[Pair, str]:
+def choose(
+    validation: dict[str, np.ndarray], y: Labels, order: tuple[str, ...] = ORDER
+) -> tuple[Pair, str]:
     """只比较内折已知部位者的联合损失，平均后的概率不再调温。"""
     known = y.site >= 0
     if not known.any():
@@ -39,23 +42,26 @@ def choose(validation: dict[str, np.ndarray], y: Labels) -> tuple[Pair, str]:
             raise ValueError("内折概率缺失或无效。")
         return nll(p[known], y.site[known])
 
-    loss = {k: score(validation[k]) for k in ORDER}
-    a, b = sorted(ORDER, key=loss.__getitem__)[:2]
+    loss = {k: score(validation[k]) for k in order}
+    a, b = sorted(order, key=loss.__getitem__)[:2]
     loss["candidate6"] = score((validation[a] + validation[b]) / 2)
     return (a, b), min(loss, key=loss.__getitem__)
 
 
-def select_fold(folder: Path, fold: Fold, labels: Labels) -> tuple[Pair, str]:
+def select_fold(
+    folder: Path, fold: Fold, labels: Labels, *, package: bool = False
+) -> tuple[Pair, str]:
     """先读内折并选定方法，随后才取对应的外折概率。"""
     rows = fold.train[fold.validation]
     y = labels.take(rows)
     inner = {}
-    for name in ORDER:
+    order = PACKAGE if package else ORDER
+    for name in order:
         with np.load(folder / f"{name}.npz", allow_pickle=False) as z:
             if not np.array_equal(z["validation_rows"], rows):
                 raise ValueError("内折留出行号与分折不一致。")
             inner[name] = z["validation"]
-    pair, winner = choose(inner, y)
+    pair, winner = choose(inner, y, order)
     a, b = pair
     inner["candidate6"] = (inner[a] + inner[b]) / 2
 
@@ -67,7 +73,8 @@ def select_fold(folder: Path, fold: Fold, labels: Labels) -> tuple[Pair, str]:
             return z["prob"]
 
     average = (outside(a) + outside(b)) / 2
-    for name, source in (("candidate6", "candidate6"), ("procedure", winner)):
+    output = ("package_mean", "package") if package else ("candidate6", "procedure")
+    for name, source in ((output[0], "candidate6"), (output[1], winner)):
         val = inner[source]
         cut = threshold(val[:, :5].sum(1), y.side == 0)
         save(
@@ -79,16 +86,41 @@ def select_fold(folder: Path, fold: Fold, labels: Labels) -> tuple[Pair, str]:
             threshold=np.array(cut),
             methods=np.asarray(pair if source == "candidate6" else (source,)),
         )
+    if not package:
+        # 事后对照只使用原流程的内折结果，不进入任何一轮挑选。
+        temps = temperatures(inner["linear"], y)
+        (u, v), _ = choose(inner, y, ORDER[:5])
+        for name, val, prob in (
+            (
+                "linear_calibrated",
+                calibrate(inner["linear"], temps),
+                calibrate(outside("linear"), temps),
+            ),
+            ("control_mean", (inner[u] + inner[v]) / 2, (outside(u) + outside(v)) / 2),
+        ):
+            save(
+                folder / f"{name}.npz",
+                rows=fold.test,
+                validation_rows=rows,
+                validation=val,
+                prob=prob,
+                threshold=np.array(threshold(val[:, :5].sum(1), y.side == 0)),
+            )
     return pair, winner
 
 
-def selection(root: Path, data: Dataset, repeats: int) -> dict:
+def selection(
+    root: Path, data: Dataset, repeats: int, *, package: bool = False
+) -> dict:
     """逐外折挑选。同一对方法不区分哪一个排第一。"""
-    counts: dict[str, int] = dict.fromkeys((*ORDER, "candidate6"), 0)
+    order = PACKAGE if package else ORDER
+    counts: dict[str, int] = dict.fromkeys((*order, "candidate6"), 0)
     pairs = Counter()
     for r in range(repeats):
         for i, fold in enumerate(folds(data.test, r)):
-            pair, winner = select_fold(root / "folds" / f"{r}-{i}", fold, data.labels)
+            pair, winner = select_fold(
+                root / "folds" / f"{r}-{i}", fold, data.labels, package=package
+            )
             counts[winner] += 1
-            pairs["+".join(sorted(pair, key=ORDER.index))] += 1
+            pairs["+".join(sorted(pair, key=order.index))] += 1
     return {"selection_counts": counts, "candidate6_pairs": dict(sorted(pairs.items()))}

@@ -4,6 +4,8 @@ from pathlib import Path
 
 import numpy as np
 
+from checks.origin_models import SHUFFLES, VARIANTS
+from percuss.infer.locate import region
 from percuss.learn.data import Dataset, Labels
 from percuss.learn.validation import folds
 from percuss.metrics.bootstrap import Sample, interval, weights
@@ -54,15 +56,47 @@ def loss(prob: np.ndarray, y: np.ndarray) -> np.ndarray:
     return -np.log(prob[:, np.arange(len(y)), y]).mean(0)
 
 
-def shuffled(root: Path, data: Dataset) -> dict[str, float]:
+def shuffled(root: Path, data: Dataset) -> dict:
     """核对第一种分法上打乱训练标签后的损失和同折频率损失。"""
     y = data.labels.site[data.test]
     known = y >= 0
     result = {}
-    for name in ("frequency", "shuffled"):
-        p = collect(root, "shuffle", data, name, 1)["site"]
+    for name in ("frequency", *SHUFFLES):
+        p = collect(root, "folds", data, name, 1)["site"]
         result[name] = float(loss(p[None, known], y[known]).mean())
-    return result
+    trials = [result[k] for k in SHUFFLES]
+    return {
+        "frequency": result["frequency"],
+        "shuffled": trials[0],
+        "trials": trials,
+        "mean": float(np.mean(trials)),
+    }
+
+
+def report_counts(values: dict[str, np.ndarray], y: Labels) -> dict[str, float]:
+    """按 0.5 判侧，逐人取累计概率首次达到八成的部位名单，再平均各分法。"""
+    repeats = len(values["side"]) // len(y.side)
+    left = np.tile(y.side == 0, repeats)
+    side = values["side"]
+    correct = (side[:, 0] >= 0.5) == left
+    sure = side.max(1) >= 0.8
+    site = np.tile(y.site, repeats)
+    prob = values["site"][site >= 0]
+    lists = [region(p) for p in prob]
+    covered = [t in group for t, group in zip(site[site >= 0], lists, strict=True)]
+    claim = [p[group].sum() for p, group in zip(prob, lists, strict=True)]
+    return {
+        "left_correct": int((correct & left).sum()) / repeats,
+        "right_correct": int((correct & ~left).sum()) / repeats,
+        "confident": int(sure.sum()) / repeats,
+        "confident_correct": int((correct & sure).sum()) / repeats,
+        "uncertain": int((~sure).sum()) / repeats,
+        "uncertain_correct": int((correct & ~sure).sum()) / repeats,
+        "covered": sum(covered) / repeats,
+        "coverage": float(np.mean(covered)),
+        "size": float(np.mean([len(group) for group in lists])),
+        "claim": float(np.mean(claim)),
+    }
 
 
 def calibration_error(
@@ -178,16 +212,36 @@ def verify_previous(root: Path, out: Path, data: Dataset, names: list[str]) -> N
     print(f"{len(names)} 种方法的预测与上一轮逐位一致。", flush=True)
 
 
+def posthoc(losses: dict[str, np.ndarray]) -> dict:
+    """复算原报告两项事后检查。沿用当时的种子和一万次按人配对重抽。"""
+    n = len(losses["procedure"])
+    draws = np.random.default_rng(11).integers(0, n, (10000, n))
+    result = {}
+    for name in ("linear_calibrated", "control_mean"):
+        diff = losses["procedure"] - losses[name]
+        samples = np.r_[diff.mean(), diff[draws].mean(1)]
+        result[name] = {"loss": interval(samples)}
+    return result
+
+
 def summarize(root: Path, out: Path, data: Dataset, names: list[str]) -> dict:
     """写出复算所需的数值数组，只返回汇总数字。"""
     y = data.labels.take(np.flatnonzero(data.test))
     results = {}
+    counts = {}
+    losses = {}
+    known = y.site >= 0
     for name in names:
         values = collect(root, "folds", data, name, REPEATS)
         path = out / f"{name}.npz"
-        if name in ("candidate6", "procedure") or not path.exists():
+        if not path.exists():
             save(path, **values)
         results[name] = metrics(values, y)
+        if name in ("procedure", "linear_calibrated", "control_mean"):
+            p = values["site"].reshape(REPEATS, len(known), 11)
+            losses[name] = loss(p[:, known], y.site[known])
+        if name in ("linear", "package"):
+            counts[name] = report_counts(values, y)
 
     def paired(name: str, reference: str) -> dict:
         """沿用相同的按人重抽，直接比较两个指定做法。"""
@@ -210,6 +264,7 @@ def summarize(root: Path, out: Path, data: Dataset, names: list[str]) -> dict:
                 "candidate3",
                 "candidate4",
                 "founder_random",
+                *VARIANTS,
             )
         },
         "methods": {
@@ -217,6 +272,9 @@ def summarize(root: Path, out: Path, data: Dataset, names: list[str]) -> dict:
             for name, scores in results.items()
         },
         "minus_linear": compare(results, "linear"),
+        "report_counts": counts,
+        "minus_candidate2": {name: paired(name, "candidate2") for name in VARIANTS},
+        "procedure_minus_posthoc": posthoc(losses),
         "candidate2_minus_candidate1": paired("candidate2", "candidate1"),
         "candidate3_minus_candidate1": paired("candidate3", "candidate1"),
         "candidate4_minus_random": paired("candidate4", "founder_random"),

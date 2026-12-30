@@ -138,6 +138,7 @@ def main() -> int:
             "value",
             "value-recheck",
             "origin",
+            "origin-shuffle",
         ],
     )
     parser.add_argument("--data", type=Path, default=Path("data"))
@@ -146,17 +147,17 @@ def main() -> int:
     parser.add_argument("--archive", type=Path, help="公开的真人心电图压缩包。")
     parser.add_argument("--diagnosis", type=Path, help="公开的诊断表。")
     args = parser.parse_args()
-    if args.stage != "origin" and args.jobs > 5:
+    if not args.stage.startswith("origin") and args.jobs > 5:
         parser.error("只有 origin 阶段允许使用六或七个进程。")
+    if args.stage.startswith("origin"):
+        seed = 20261230
+    else:
+        seed = 20261229 if args.stage.startswith("literature") else 20261227
     with record(
-        args.runs / "origin" if args.stage == "origin" else args.runs,
+        args.runs / "origin" if args.stage.startswith("origin") else args.runs,
         args.stage,
         jobs=args.jobs,
-        seed=20261230
-        if args.stage == "origin"
-        else 20261229
-        if args.stage.startswith("literature")
-        else 20261227,
+        seed=seed,
         physics_version=batch.PHYSICS_VERSION,
     ) as timing:
         if args.stage == "figures":
@@ -177,10 +178,19 @@ def main() -> int:
             "value",
             "value-recheck",
             "origin",
+            "origin-shuffle",
         ):
             source = args.data / "otva"
             archive = args.archive or source / "PVCVTRawECGData.zip"
             diagnosis = args.diagnosis or source / "Diagnosis.xlsx"
+            if args.stage == "origin-shuffle":
+                from checks.origin import shuffle_check
+                from percuss.learn.records import dataset
+
+                shuffle_check(
+                    args.runs / "origin", dataset(archive, diagnosis), args.jobs
+                )
+                return 0
             if args.stage == "origin":
                 from checks.origin import origin
 

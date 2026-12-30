@@ -30,18 +30,23 @@ class Fold:
         return np.concatenate([b for _, b in self.inner])
 
 
+def inner_fold(people: np.ndarray, test: np.ndarray, pilots: int, seed: int) -> Fold:
+    """训练表开头的试验组永远参与学习，余下的人分成五折。"""
+    pool = np.arange(pilots, len(people))
+    inner = tuple(
+        (np.r_[np.arange(pilots), pool[u]], pool[v])
+        for u, v in KFold(5, shuffle=True, random_state=seed).split(pool)
+    )
+    return Fold(people, test, inner, seed)
+
+
 def folds(test: np.ndarray, repeat: int) -> Iterator[Fold]:
     """内外都只随机划分检验组，所有方法共享行号，不用任何标签分层。"""
     pilot, exam = np.flatnonzero(~test), np.flatnonzero(test)
     for i, (a, b) in enumerate(KFold(5, shuffle=True, random_state=repeat).split(exam)):
         seed = 20261230 + 1000 * repeat + 100 * i
         people = np.r_[pilot, exam[a]]
-        pool = np.arange(len(pilot), len(people))
-        inner = tuple(
-            (np.r_[np.arange(len(pilot)), pool[u]], pool[v])
-            for u, v in KFold(5, shuffle=True, random_state=seed).split(pool)
-        )
-        yield Fold(people, exam[b], inner, seed)
+        yield inner_fold(people, exam[b], len(pilot), seed)
 
 
 @dataclass(frozen=True)
@@ -129,8 +134,10 @@ class Neural:
             raise ValueError("初始参数份数与种子数不符。")
         return self.initial[number] if self.initial else None
 
-    def fit(self, fold: Fold, y: Labels) -> Fit:
-        """先按内折十一部位损失选设置，再拟合温度并重训。"""
+    def tune(
+        self, fold: Fold, y: Labels
+    ) -> tuple[np.ndarray, Setting, tuple[float, float]]:
+        """用内折十一部位损失选设置，在多种子平均后拟合温度。"""
         validation = y.take(fold.validation)
         known = validation.site >= 0
 
@@ -164,6 +171,11 @@ class Neural:
             [answers[best], *[inner(option, i) for i in range(1, self.seeds)]], axis=0
         )
         temps = temperatures(pooled, validation)
+        return calibrate(pooled, temps), option, temps
+
+    def fit(self, fold: Fold, y: Labels) -> Fit:
+        """选定设置后用全部训练者拟合，按内折温度校准外折概率。"""
+        validation, option, temps = self.tune(fold, y)
         pred = np.mean(
             [
                 train(
@@ -180,7 +192,7 @@ class Neural:
             axis=0,
         )
         return Fit(
-            calibrate(pooled, temps),
+            validation,
             calibrate(pred, temps),
             (option.strength, option.epochs, *temps, option.rate),
         )
@@ -206,12 +218,12 @@ def threshold(p: np.ndarray, left: np.ndarray) -> float:
 
 
 def evaluate(
-    method: Method, labels: Labels, fold: Fold, *, shuffle: bool = False
+    method: Method, labels: Labels, fold: Fold, *, shuffle_seed: int | None = None
 ) -> Prediction:
     """固定训练名单后才允许打乱标签，左右和部位始终一起移动。"""
     rows = fold.train
-    if shuffle:
-        rows = np.random.default_rng(fold.seed).permutation(rows)
+    if shuffle_seed is not None:
+        rows = np.random.default_rng(shuffle_seed).permutation(rows)
     y = labels.take(rows)
     result = method.fit(fold, y)
     cut = threshold(result.validation[:, :5].sum(1), y.side[fold.validation] == 0)
