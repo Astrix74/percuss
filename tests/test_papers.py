@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from checks.literature import compare
+from checks.clinical.literature import compare
 from percuss.metrics.formulas import rules
 
 
@@ -46,7 +46,7 @@ def test_paired_papers() -> None:
 
 def test_svm_input() -> None:
     """在已知 QRS 起止的斜坡上核对导联重建、缩放与插值。"""
-    from checks.literature import features, training_indices
+    from checks.clinical.literature import features, training_indices
 
     wave = np.zeros((1, 8, 40))
     wave[0, 0, 10:20] = np.arange(10)
@@ -70,7 +70,7 @@ def test_research_record() -> None:
     import hashlib
     from pathlib import Path
 
-    from checks.literature import SEED, reference
+    from checks.clinical.literature import SEED, reference
 
     report = reference(True)
     assert report["analysis"] == "post-hoc" and report["seed"] == SEED

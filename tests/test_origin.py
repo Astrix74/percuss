@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 import torch
 
-from checks.origin_models import Regression
-from checks.origin_scores import metrics
+from checks.origin.models import Regression
+from checks.origin.scores import metrics
 from percuss.infer.waves import Waves
 from percuss.learn.data import Labels
 from percuss.learn.network import Setting, loss, train

@@ -1,14 +1,17 @@
-"""给同一批训练者拟合频率、公式、线性对照和两种小网络。"""
+"""给同一批训练者拟合频率、公式、线性对照和两种小网络。
+
+由 uv run python -m checks origin 调用，留出预测存入 runs/origin/cache/。
+"""
 
 from dataclasses import dataclass
 
 import numpy as np
 
-from checks.patient_groups import embedding, formula, packaged, untrained
-from checks.patient_value import PENALTIES, TRUST, Basis, fit, frequency, predict
 from percuss.infer.ensemble import combine
 from percuss.infer.waves import Waves
 from percuss.learn.data import Dataset, Labels
+from percuss.learn.features import embedding, formula, packaged, untrained
+from percuss.learn.linear import PENALTIES, TRUST, Basis, fit, frequency, predict
 from percuss.learn.network import Setting
 from percuss.learn.validation import Fit, Fold, Method, Neural
 from percuss.metrics.classification import nll

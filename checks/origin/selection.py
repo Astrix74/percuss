@@ -1,4 +1,7 @@
-"""只按训练折内的留出概率挑选方法，再把所选规则应用到外折。"""
+"""只按训练折内的留出概率挑选方法，再把所选规则应用到外折。
+
+由 uv run python -m checks origin 和 origin-final 调用，选择结果分别写入 docs/research/origin-network.json 和 runs/origin/final/。
+"""
 
 from collections import Counter
 from pathlib import Path

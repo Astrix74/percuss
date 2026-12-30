@@ -1,6 +1,8 @@
-"""固定生成十一道模拟题，或在临时目录用指定的两份资料核对公布的汇总。"""
+"""固定生成十一道模拟题，或在临时目录用指定的两份资料核对公布的汇总。
 
-import argparse
+运行 uv run python -m checks quiz 在终端核对真人成绩，带 --simulate 时更新 src/percuss/quiz/simulated.json。
+"""
+
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -127,27 +129,18 @@ def check(archive: Path, diagnosis: Path) -> bool:
     return same
 
 
-def main() -> int:
-    """没有明确指定真人资料时，只允许生成模拟题。"""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--simulate", action="store_true", help="重建随包模拟题。")
-    parser.add_argument("--archive", type=Path, help="指定原始压缩包。")
-    parser.add_argument("--diagnosis", type=Path, help="指定原始诊断表。")
-    args = parser.parse_args()
-    if args.simulate and not args.archive and not args.diagnosis:
-        SIMULATED.write_text(
-            json.dumps(examples(), separators=(",", ":"), allow_nan=False) + "\n"
-        )
-        print("已生成 11 道模拟题。")
-        return 0
-    if not args.simulate and args.archive and args.diagnosis:
-        try:
-            return 0 if check(args.archive, args.diagnosis) else 1
-        except (OSError, ValueError, ArithmeticError, RuntimeError, LookupError):
-            print("核对未完成，请检查输入资料、随包模型和临时目录。")
-            return 2
-    parser.error("请单独使用 --simulate，或同时指定 --archive 和 --diagnosis。")
+def write_examples() -> None:
+    """按固定顺序生成随包模拟题。"""
+    SIMULATED.write_text(
+        json.dumps(examples(), separators=(",", ":"), allow_nan=False) + "\n"
+    )
+    print("已生成 11 道模拟题。")
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+def check_public(archive: Path, diagnosis: Path) -> int:
+    """区分成绩不一致和核对过程未完成，后者只显示通用提示。"""
+    try:
+        return 0 if check(archive, diagnosis) else 1
+    except (OSError, ValueError, ArithmeticError, RuntimeError, LookupError):
+        print("核对未完成，请检查输入资料、随包模型和临时目录。")
+        return 2

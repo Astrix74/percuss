@@ -1,6 +1,8 @@
-"""只读核对六模型的历史预测、成绩和可选的逐折权重重放。"""
+"""只读核对六模型的历史预测、成绩和可选的逐折权重重放。
 
-import argparse
+运行 uv run python -m checks bench-history 在终端查看核对结果。
+"""
+
 import hashlib
 import json
 from pathlib import Path
@@ -10,7 +12,7 @@ import numpy as np
 
 from checks.published import compare
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 MODELS = ("cnn", "ensemble", "resnet", "transformer", "trees", "neighbors")
 
 
@@ -125,14 +127,3 @@ def history(data: Path, runs: Path, replay: bool) -> None:
             result = score(data, runs, parts, folder, comparison_dir=Path(tmp))
             check_card(name, {**result, "sha256": signature}, expected)
             print(f"{name} 预测摘要和重算成绩一致。", flush=True)
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--runs", type=Path, default=Path("runs"))
-    parser.add_argument("--data", type=Path, default=Path("data"))
-    parser.add_argument(
-        "--replay", action="store_true", help="额外从权重重放全部折和条件"
-    )
-    args = parser.parse_args()
-    history(args.data, args.runs, args.replay)

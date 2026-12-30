@@ -1,4 +1,7 @@
-"""将主模型和只看 V2 的一元逻辑回归在同一批试验病人上配对比较。"""
+"""将主模型和只看 V2 的一元逻辑回归在同一批试验病人上配对比较。
+
+由 uv run python -m checks inference 调用，在终端打印比较结果。
+"""
 
 import numpy as np
 from sklearn.linear_model import LogisticRegression

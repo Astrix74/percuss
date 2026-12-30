@@ -7,7 +7,7 @@ import numpy as np
 
 def test_v2_withheld_label() -> None:
     """只翻转留出者的真假标签，其本人的留一概率必须逐值不变。"""
-    from checks.v2 import v2_fraction, v2_probabilities
+    from checks.clinical.v2 import v2_fraction, v2_probabilities
 
     waves = np.zeros((12, 8, 40))
     peaks = np.linspace(0.02, 0.95, len(waves))
@@ -27,19 +27,17 @@ def test_v2_withheld_label() -> None:
         assert np.any(alternative != baseline)
 
 
-def test_blocked_inference(tmp_path: Path, monkeypatch) -> None:
+def test_blocked_inference(tmp_path: Path) -> None:
     """物理未通过时不得建库或读旧模型，倒推验收表应显示未运行。"""
-    import importlib
     import json
 
     import pytest
 
+    from checks.clinical import inference
     from percuss.run import write_json
     from percuss.simulate.batch import PHYSICS_VERSION
     from percuss.simulate.library import PhysicsFailed, build
 
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "checks"))
-    inference = importlib.import_module("inference")
     write_json(
         tmp_path / "check/physics.json",
         {"physics_version": PHYSICS_VERSION, "eligible": False},

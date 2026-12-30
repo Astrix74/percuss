@@ -145,4 +145,7 @@ def test_catalog() -> None:
     packages = {p.parent.name for p in (ROOT / "src/percuss").glob("*/__init__.py")}
     assert packages == set(SECTIONS) - {""}
     assert TARGET.read_text(encoding="utf-8") == catalog()
-    assert CHECKS.read_text(encoding="utf-8") == checks_catalog()
+    checks = checks_catalog()
+    assert CHECKS.read_text(encoding="utf-8") == checks
+    for path in (ROOT / "checks").rglob("*.py"):
+        assert f"](../{path.relative_to(ROOT)})" in checks

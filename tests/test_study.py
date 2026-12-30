@@ -212,7 +212,7 @@ def test_summary_types() -> None:
 
 def test_empty_controls(tmp_path: Path) -> None:
     """空目录并不代表有可重放的训练方法。"""
-    from checks.results import controls
+    from checks.clinical.results import controls
     from percuss.audit.worlds import audit_root
 
     audit_root(tmp_path).mkdir(parents=True)

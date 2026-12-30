@@ -1,6 +1,8 @@
-"""从两份公开原件或五折模拟库临时出卷，核对 v2 汇总，不保留逐人答卷。"""
+"""从两份公开原件或五折模拟库临时出卷，核对 v2 汇总，不保留逐人答卷。
 
-import argparse
+运行 uv run python -m checks bench-v2 在终端查看核对结果。
+"""
+
 import hashlib
 import json
 from pathlib import Path
@@ -14,7 +16,7 @@ from percuss.bench.datasets import export
 from percuss.bench.exchange import evaluate
 from percuss.bench.tasks import CLASSES
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 NETWORKS = ("cnn", "cnn-calibrated")
 METHODS = {
     "side": ("yoshida", "betensky", "he", "v2", *NETWORKS),
@@ -76,7 +78,7 @@ def simulation_reference() -> dict:
 
 def verify_simulation(runs: Path) -> None:
     """检查随包小样，逐折用正式留出题和本折权重复算，预测程序不读取答案。"""
-    from checks.bench_demo import demo
+    from checks.bench.demo import demo
     from percuss.bench.datasets import DEMO
 
     expected = simulation_reference()
@@ -99,21 +101,3 @@ def verify_simulation(runs: Path) -> None:
                         f"第 {fold} 折 {task} 有 {len(errors)} 项不符，首项 {errors[0]}"
                     )
                 print(f"第 {fold} 折 {task} 共 {count} 项与汇总一致。", flush=True)
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--archive", type=Path)
-    parser.add_argument("--diagnosis", type=Path)
-    parser.add_argument("--simulation", type=Path, metavar="RUNS")
-    args = parser.parse_args()
-    if args.simulation is not None and args.archive is args.diagnosis is None:
-        verify_simulation(args.simulation)
-    elif (
-        args.simulation is None
-        and args.archive is not None
-        and args.diagnosis is not None
-    ):
-        verify(args.archive, args.diagnosis)
-    else:
-        parser.error("请指定 --simulation RUNS 或同时指定 --archive 和 --diagnosis")

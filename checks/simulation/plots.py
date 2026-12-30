@@ -1,4 +1,7 @@
-"""生成本地逐例分拍核查图和模拟、真人中位波形对照。"""
+"""生成本地逐例分拍核查图和模拟、真人中位波形对照。
+
+由 uv run python -m checks physics 调用，在 runs/beats/ 和物理检查目录生成图片。
+"""
 
 import os
 from pathlib import Path

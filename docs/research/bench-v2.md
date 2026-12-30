@@ -56,10 +56,10 @@
 - 下列命令依次需要两份[公开原件](../data.md)、完整的模拟库和折权重、六模型原存档与试验组缓存。最后一条额外重放全部模型。缺少材料会停止，不自动训练。
 
 ```sh
-uv run python -m checks.bench_v2 --archive data/otva/PVCVTRawECGData.zip --diagnosis data/otva/Diagnosis.xlsx
-uv run python -m checks.bench_v2 --simulation runs
-uv run python -m checks.bench_history
-uv run python -m checks.bench_history --replay
+uv run python -m checks bench-v2 --archive data/otva/PVCVTRawECGData.zip --diagnosis data/otva/Diagnosis.xlsx
+uv run python -m checks bench-v2 --simulation runs
+uv run python -m checks bench-history
+uv run python -m checks bench-history --replay
 ```
 
 历史检查核对原冻结清单中的 136 个文件。6 种模型 × 5 折 ×（18 个模拟条件和一组开发病例）共 570 组预测。对只改标签的四种条件沿用原预测。复算与快照比较的浮点绝对容差为万亿分之一，权重重放要求预测逐位一致。完整复核通过说明本机能重现已有结果。新的研究结论仍需要新的检验资料。

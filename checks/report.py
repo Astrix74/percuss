@@ -1,4 +1,7 @@
-"""逐项比较原始数值，表格只在展示时舍入。"""
+"""逐项比较原始数值，表格只在展示时舍入。
+
+由 uv run python -m checks physics 和 inference 调用，写入 runs/check/ 下的同名 JSON。
+"""
 
 import math
 from dataclasses import asdict, dataclass

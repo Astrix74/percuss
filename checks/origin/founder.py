@@ -1,4 +1,7 @@
-"""按 ECGFounder 的十二导联实现提取分类前特征，原作者为 Shenda Hong 等。"""
+"""按 ECGFounder 的十二导联实现提取分类前特征，原作者为 Shenda Hong 等。
+
+由 uv run python -m checks origin 和 origin-final 调用，核对后的权重存入 runs/models/ecgfounder/。
+"""
 
 # Copyright (c) 2025 PKUDigitalHealth
 # 改自 ECGFounder 的 net1d.py，完整 MIT 许可见 THIRD_PARTY.md。

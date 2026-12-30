@@ -1,4 +1,7 @@
-"""比较真人和虚拟病人的部位差别，查明细分部位为什么认不出来。只输出汇总，不写逐人数值。"""
+"""比较真人和虚拟病人的部位差别，查明细分部位为什么认不出来。只输出汇总，不写逐人数值。
+
+运行 uv run python -m checks gap 写入 runs/check/gap.json。
+"""
 
 import json
 import warnings

@@ -16,7 +16,7 @@ from sklearn.preprocessing import StandardScaler
 from torch import nn
 
 from checks import transfer as tr
-from checks.site_models import Predict, author_vae, upf, vae_input, zheng
+from checks.bench.site_models import Predict, author_vae, upf, vae_input, zheng
 from checks.transfer_run import fit_single, require, zero_normal
 from percuss.infer.network import network, probabilities
 

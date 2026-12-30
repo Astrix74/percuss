@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from checks.comparison import sinus_directions
+from checks.simulation.comparison import sinus_directions
 
 
 def test_directions() -> None:
@@ -53,7 +53,7 @@ def test_gate(
     """分别核对全项通过、允许继续和主模型输入，宽度超限必须如实记为未通过。"""
     import json
 
-    check = importlib.import_module("checks.__main__")
+    check = importlib.import_module("checks.simulation.physics")
     fixed = {
         "sphere": 0,
         "volume": 0,

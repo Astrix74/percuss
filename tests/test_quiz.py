@@ -4,7 +4,6 @@ import hashlib
 import json
 import re
 import socket
-import sys
 from pathlib import Path
 from typing import TextIO
 from zipfile import ZipFile
@@ -13,7 +12,8 @@ import numpy as np
 import pytest
 from typer.testing import CliRunner
 
-from checks import quiz
+from checks.__main__ import main
+from checks.bench import quiz
 from percuss.cli import app
 from percuss.infer.bundle import MODEL
 from percuss.quiz import make, score
@@ -389,13 +389,9 @@ def test_quiz_people(human: Path) -> None:
 def test_quiz_reference(
     fake: tuple[Path, Path],
     capsys: pytest.CaptureFixture,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """假资料与公布成绩不符，核对命令必须报告失败。"""
-    monkeypatch.setattr(
-        sys, "argv", ["quiz", "--archive", str(fake[0]), "--diagnosis", str(fake[1])]
-    )
-    assert quiz.main() == 1
+    assert main(["quiz", "--archive", str(fake[0]), "--diagnosis", str(fake[1])]) == 1
     text = capsys.readouterr().out
     assert "回填答案答对为 117/234" in text and "随包模型答对为 117/234" in text
     assert "不一致" in text and "117/234" in text

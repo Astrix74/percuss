@@ -6,7 +6,13 @@ from itertools import permutations
 import numpy as np
 from scipy.spatial import KDTree
 
-from checks.physics import morphology, relative, rotation_error, sphere, sphere_error
+from checks.simulation.physics import (
+    morphology,
+    relative,
+    rotation_error,
+    sphere,
+    sphere_error,
+)
 from percuss.anatomy.heart import Coordinates, Heart, neighbours, stiffness
 from percuss.physics.activation import Activation, Tissue, earliest
 from percuss.physics.ecg import ecg

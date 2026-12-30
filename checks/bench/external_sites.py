@@ -1,6 +1,8 @@
-"""按预先写定的探索方案重训外部方法，经 Bench v2 交卷，仅保留汇总。"""
+"""按预先写定的探索方案重训外部方法，经 Bench v2 交卷，仅保留汇总。
 
-import argparse
+运行 uv run python -m checks external-sites 在终端核对，带 --out 时另存汇总。
+"""
+
 import hashlib
 import json
 import platform
@@ -11,8 +13,8 @@ import numpy as np
 import scipy
 import sklearn
 
+from checks.bench.site_models import UPSTREAM, K, train
 from checks.published import compare
-from checks.site_models import UPSTREAM, K, train
 from percuss.anatomy.sites import DETAILED
 from percuss.bench.baselines import baseline, clinical
 from percuss.bench.datasets import export
@@ -30,7 +32,7 @@ from percuss.metrics.classification import side_and_counts
 from percuss.simulate.library import assignments, current_library, load_library
 from percuss.study.records import cohorts
 
-RESEARCH = Path(__file__).resolve().parents[1] / "docs/research"
+RESEARCH = Path(__file__).resolve().parents[2] / "docs/research"
 PLAN = "def04cf474bf5c0e189162650c2fde826e08c529a3f1eb5603a4e47cd10cc8c6"
 LABELS = CLASSES["site11"]
 METHODS = ("zheng", "upf", "vae")
@@ -258,23 +260,13 @@ def run(archive: Path, diagnosis: Path, runs: Path, source: Path) -> dict:
         }
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--archive", type=Path, required=True)
-    parser.add_argument("--diagnosis", type=Path, required=True)
-    parser.add_argument("--runs", type=Path, default=Path("runs"))
-    parser.add_argument(
-        "--vae", type=Path, required=True, help="固定版本的作者网络文件"
-    )
-    parser.add_argument("--out", type=Path, help="新建汇总文件。省略时与已记录结果比较")
-    args = parser.parse_args()
-    if args.out and args.out.exists():
-        parser.error("请指定新的输出文件")
-    result = run(args.archive, args.diagnosis, args.runs, args.vae)
-    if args.out:
-        create(
-            args.out, (json.dumps(result, allow_nan=False, indent=2) + "\n").encode()
-        )
+def evaluate_models(
+    archive: Path, diagnosis: Path, runs: Path, vae: Path, out: Path | None
+) -> None:
+    """写入新的汇总，未指定输出文件时与已公布的结果比较。"""
+    result = run(archive, diagnosis, runs, vae)
+    if out:
+        create(out, (json.dumps(result, allow_nan=False, indent=2) + "\n").encode())
         print("已保存汇总。")
     else:
         ref = json.loads((RESEARCH / "external-sites.json").read_text())

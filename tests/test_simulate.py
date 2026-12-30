@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from test_physics import miniature
 
-from checks.physics import sphere
+from checks.simulation.physics import sphere
 from percuss.infer.folds import training_directory
 from percuss.physics.activation import Tissue
 from percuss.run import save, write_json

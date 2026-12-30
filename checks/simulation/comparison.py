@@ -1,4 +1,7 @@
-"""生成 CT 心脏与躯干的全组合对照，所有真人输入只来自试验组。"""
+"""生成 CT 心脏与躯干的全组合对照，所有真人输入只来自试验组。
+
+由 uv run python -m checks physics 调用，汇入 runs/check/physics.json。
+"""
 
 from pathlib import Path
 
@@ -71,7 +74,7 @@ def compare(
     pilot: Pilot, samples: dict[str, np.ndarray], folder: Path
 ) -> dict[str, float]:
     """比较中位波形与 QRS 宽度，额外保存实际间距和每组宽度以便解释。"""
-    from checks.plots import traces
+    from checks.simulation.plots import traces
 
     simulation = match_sites(pilot, samples)
     real = wave_inputs(pilot)

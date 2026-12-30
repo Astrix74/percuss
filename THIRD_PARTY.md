@@ -13,7 +13,7 @@ The five layerspeed-v4 networks were trained on simulations. The ten origin-v5 n
 
 ## ECGFounder research comparison
 
-The twelve-lead feature extractor and preprocessing in `checks/origin_founder.py` adapt [ECGFounder](https://github.com/PKUDigitalHealth/ECGFounder) by Shenda Hong and colleagues, specifically [net1d.py](https://github.com/PKUDigitalHealth/ECGFounder/blob/master/net1d.py), [dataset.py](https://github.com/PKUDigitalHealth/ECGFounder/blob/master/dataset.py), and [util.py](https://github.com/PKUDigitalHealth/ECGFounder/blob/master/util.py). The [twelve-lead checkpoint](https://huggingface.co/PKUDigitalHealth/ECGFounder/tree/d9b1793951b2342f5f7e84f1ac03cd37f8a08724) is used locally and excluded from distribution.
+The twelve-lead feature extractor and preprocessing in `checks/origin/founder.py` adapt [ECGFounder](https://github.com/PKUDigitalHealth/ECGFounder) by Shenda Hong and colleagues, specifically [net1d.py](https://github.com/PKUDigitalHealth/ECGFounder/blob/master/net1d.py), [dataset.py](https://github.com/PKUDigitalHealth/ECGFounder/blob/master/dataset.py), and [util.py](https://github.com/PKUDigitalHealth/ECGFounder/blob/master/util.py). The [twelve-lead checkpoint](https://huggingface.co/PKUDigitalHealth/ECGFounder/tree/d9b1793951b2342f5f7e84f1ac03cd37f8a08724) is used locally and excluded from distribution.
 
 [MIT License](https://github.com/PKUDigitalHealth/ECGFounder/blob/master/LICENSE)
 

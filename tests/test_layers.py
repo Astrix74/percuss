@@ -2,6 +2,7 @@
 
 import ast
 from collections.abc import Iterator
+from graphlib import TopologicalSorter
 from importlib.util import resolve_name
 from pathlib import Path
 
@@ -65,3 +66,19 @@ def test_layer_dependencies() -> None:
                     f"{relative}:{line} 从 {source} 层导入了 {target} 层（{module}）"
                 )
     assert not violations, "\n".join(violations)
+
+
+def test_checks_dependencies() -> None:
+    """按研究目录合并模块，顶层工具各算一个节点，任意长度的循环都不允许。"""
+    root = Path(__file__).resolve().parents[1] / "checks"
+    graph = TopologicalSorter[str]()
+    for path in root.rglob("*.py"):
+        relative = path.relative_to(root)
+        source = relative.with_suffix("").parts[0]
+        package = ".".join(("checks", *relative.parent.parts))
+        for _, module in imports(path, package):
+            if module.startswith("checks."):
+                target = module.split(".")[1]
+                if target != source:
+                    graph.add(source, target)
+    graph.prepare()

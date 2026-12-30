@@ -10,7 +10,7 @@ import numpy as np
 import torch
 
 from checks import transfer as tr
-from checks.external_sites import diagnostics
+from checks.bench.external_sites import diagnostics
 from checks.transfer_lock import ROOT, check_files, save, utc
 from checks.transfer_models import (
     ARMS,

@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from typer.testing import CliRunner
 
-from checks.explore import waveform
+from checks.pages.explore import waveform
 from percuss.anatomy.sites import DETAILED, NAMES, PATCH_SITE
 from percuss.cli import app
 from percuss.infer.bundle import MODEL

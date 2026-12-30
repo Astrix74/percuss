@@ -1,4 +1,7 @@
-"""生成互动页面的模拟起点、五种条件下的波形和预先计算的模型答案。"""
+"""生成互动页面的模拟起点、五种条件下的波形和预先计算的模型答案。
+
+运行 uv run python -m checks explore 写入 viewer/explore.bin。
+"""
 
 import json
 import struct
@@ -7,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from scipy.special import expit, logit
 
-from checks.reference import TARGET
+from checks.pages.reference import TARGET
 from percuss.anatomy.heart import Heart, alignment, load_heart
 from percuss.anatomy.sites import DETAILED, NAMES, patches
 from percuss.anatomy.torso import load_torso
@@ -271,5 +274,6 @@ def generate() -> bytes:
     )
 
 
-if __name__ == "__main__":
+def write_explore() -> None:
+    """保存互动页使用的二进制数据。"""
     OUTPUT.write_bytes(generate())

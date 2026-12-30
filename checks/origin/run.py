@@ -1,9 +1,11 @@
-"""从公开原件重建双拍人群，核对随包模型，再按折运行可续算的训练。"""
+"""从公开原件重建双拍人群，核对随包模型，再按折运行可续算的训练。
+
+运行 uv run python -m checks origin 更新 docs/research/origin-network.json，单独运行 origin-shuffle 写入 runs/origin/shuffle.json。
+"""
 
 import hashlib
 import json
-import subprocess
-import sys
+from multiprocessing import get_context
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
@@ -11,7 +13,7 @@ from time import perf_counter
 import numpy as np
 import torch
 
-from checks.origin_models import (
+from checks.origin.models import (
     OPTIONS,
     SEEDS,
     SHUFFLES,
@@ -20,9 +22,9 @@ from checks.origin_models import (
     methods,
     variants,
 )
-from checks.origin_scores import REPEATS, shuffled, summarize, verify_previous
-from checks.origin_selection import selection
-from checks.origin_transfer import additional, prepare_features
+from checks.origin.scores import REPEATS, shuffled, summarize, verify_previous
+from checks.origin.selection import selection
+from checks.origin.transfer import additional, prepare_features
 from percuss.anatomy.sites import PATCH_LEFT
 from percuss.infer.bundle import MODEL, calibration, verify
 from percuss.infer.folds import predict
@@ -104,11 +106,11 @@ def cache(root: Path, data: Dataset, features: Path | None) -> Path:
     ):
         digest.update(a.tobytes())
     for path in (
-        "checks/origin_models.py",
+        "checks/origin/models.py",
         "src/percuss/learn/records.py",
         "src/percuss/signal/beats.py",
-        "checks/patient_value.py",
-        "checks/patient_groups.py",
+        "src/percuss/learn/linear.py",
+        "src/percuss/learn/features.py",
         "src/percuss/learn/data.py",
         "src/percuss/learn/network.py",
         "src/percuss/learn/validation.py",
@@ -223,24 +225,20 @@ def run_batch(
                 pending += 1
         if not pending:
             return 0.0
-        command = [
-            sys.executable,
-            "-m",
-            "checks.origin",
-            str(root),
-            str(features) if features else "",
-            tmp,
-            str(start),
-            str(stop),
-        ]
+        spawn = get_context("spawn")
         children = []
         try:
             for _ in range(1, min(jobs, pending)):
-                children.append(subprocess.Popen(command))
+                child = spawn.Process(
+                    target=worker, args=(root, features, queue, start, stop)
+                )
+                child.start()
+                children.append(child)
             worker(root, features, queue, start, stop)
         finally:
-            codes = [child.wait() for child in children]
-        if any(codes) or any(queue.iterdir()):
+            for child in children:
+                child.join()
+        if any(child.exitcode for child in children) or any(queue.iterdir()):
             raise RuntimeError("部分方法未完成，可以继续运行。")
     return perf_counter() - begin
 
@@ -300,14 +298,4 @@ def origin(
     control = shuffle_check(root, data, jobs)
     write_json(
         target, {**summary, **counts, "published_v4": reference, "shuffle": control}
-    )
-
-
-if __name__ == "__main__":
-    worker(
-        Path(sys.argv[1]),
-        Path(sys.argv[2]) if sys.argv[2] else None,
-        Path(sys.argv[3]),
-        int(sys.argv[4]),
-        int(sys.argv[5]),
     )

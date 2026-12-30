@@ -1,4 +1,7 @@
-"""只读五折模拟考试与五个正式网络，复核分组、误差、覆盖和真人留一成绩。"""
+"""只读五折模拟考试与五个正式网络，复核分组、误差、覆盖和真人留一成绩。
+
+运行 uv run python -m checks inference 写入 runs/check/inference.json。
+"""
 
 import json
 from pathlib import Path
@@ -7,8 +10,8 @@ from time import perf_counter
 import numpy as np
 from safetensors.torch import load_file
 
+from checks.clinical.v2 import compare_v2, print_v2
 from checks.report import Check, report
-from checks.v2 import compare_v2, print_v2
 from percuss.anatomy.sites import DETAILED, NAMES
 from percuss.data.pilot import Pilot, read_pilot
 from percuss.infer.calibrate import PilotScores, compare_sinus, evaluate

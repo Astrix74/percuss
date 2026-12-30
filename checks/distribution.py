@@ -1,6 +1,8 @@
-"""核对源码包和 wheel，在隔离目录用已安装的命令生成离线成果。"""
+"""核对源码包和 wheel，在隔离目录用已安装的命令生成离线成果。
 
-import argparse
+运行 uv run python -m checks distribution 在终端查看核对结果。
+"""
+
 import json
 import os
 import subprocess
@@ -59,13 +61,23 @@ def check_archives(dist: Path) -> None:
         "docs/research/origin-network-plan.md",
         "docs/research/origin-network.md",
         "docs/research/origin-network.json",
-        "checks/origin.py",
-        "checks/origin_final.py",
-        "checks/origin_founder.py",
-        "checks/origin_models.py",
-        "checks/origin_scores.py",
-        "checks/origin_selection.py",
-        "checks/origin_transfer.py",
+        "checks/__main__.py",
+        "checks/origin/__init__.py",
+        "checks/clinical/__init__.py",
+        "checks/bench/__init__.py",
+        "checks/patients/__init__.py",
+        "checks/pages/__init__.py",
+        "checks/simulation/__init__.py",
+        "src/percuss/learn/linear.py",
+        "src/percuss/learn/features.py",
+        "src/percuss/metrics/pairs.py",
+        "checks/origin/run.py",
+        "checks/origin/final.py",
+        "checks/origin/founder.py",
+        "checks/origin/models.py",
+        "checks/origin/scores.py",
+        "checks/origin/selection.py",
+        "checks/origin/transfer.py",
         "tests/test_origin.py",
         "tests/test_origin_founder.py",
         "tests/test_origin_package.py",
@@ -83,7 +95,7 @@ def check_archives(dist: Path) -> None:
         "src/percuss/viewer/origin-pairs.json",
         "docs/release.md",
         "viewer/explore.bin",
-        "checks/literature.py",
+        "checks/clinical/literature.py",
         "tests/test_papers.py",
         "docs/specs/benchmark.md",
         "docs/guides/benchmark.md",
@@ -94,12 +106,12 @@ def check_archives(dist: Path) -> None:
         "docs/research/external-sites.md",
         "docs/research/external-sites.json",
         "docs/research/external-sites-plan.md",
-        "checks/external_sites.py",
-        "checks/site_models.py",
+        "checks/bench/external_sites.py",
+        "checks/bench/site_models.py",
         "tests/test_external_sites.py",
-        "checks/bench_demo.py",
-        "checks/bench_history.py",
-        "checks/bench_v2.py",
+        "checks/bench/demo.py",
+        "checks/bench/history.py",
+        "checks/bench/v2.py",
         "src/percuss/bench/demo.npz",
         "examples/bench_predict.py",
         "tests/test_benchmark.py",
@@ -222,13 +234,3 @@ def smoke(python: Path) -> None:
             raise ValueError("离线成果缺失")
         if len((work / "quiz/questions.jsonl").read_text().splitlines()) != 11:
             raise ValueError("模拟题数量不符")
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("dist", type=Path)
-    parser.add_argument("python", type=Path)
-    args = parser.parse_args()
-    check_archives(args.dist)
-    smoke(args.python)
-    print("源码包、安装资源和模拟示例核对通过。")

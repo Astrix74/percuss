@@ -1,4 +1,7 @@
-"""将三种外部方法与本地单拍网络拟合到相同的 11 类，预测只需要早搏波形。"""
+"""将三种外部方法与本地单拍网络拟合到相同的 11 类，预测只需要早搏波形。
+
+由 uv run python -m checks external-sites 调用，在终端核对或按 --out 写入汇总。
+"""
 
 import hashlib
 import math

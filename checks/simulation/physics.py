@@ -1,22 +1,31 @@
-"""复核解析解、两种独立场算法、刚体旋转和全部心脏的起搏形态。"""
+"""复核解析解、两种独立场算法、刚体旋转和全部心脏的起搏形态。
+
+运行 uv run python -m checks physics 写入 runs/check/physics.json。
+"""
 
 import json
 from dataclasses import replace
 from pathlib import Path
+from time import perf_counter
 
 import numpy as np
 from scipy.spatial import ConvexHull
 from scipy.spatial.transform import Rotation
 
+from checks.report import Check, report
+from checks.simulation.comparison import GROUPS, SINUS_LEADS, cohort
+from checks.simulation.plots import sheets
 from percuss.anatomy.heart import Heart, alignment, load_heart, unit
 from percuss.anatomy.torso import Torso, load_torso
+from percuss.data.pilot import pilot_ids, read_pilot
 from percuss.physics.activation import Activation, Tissue, earliest
 from percuss.physics.ecg import ecg
 from percuss.physics.leadfield import BoundaryField, Grid, cached_boundary
 from percuss.physics.volume import volume_field
 from percuss.run import save, write_json
 from percuss.signal.prepare import duration, prepare, qrs_area
-from percuss.simulate.batch import physics_root
+from percuss.simulate import batch
+from percuss.simulate.batch import physics_root, prepare_models
 from percuss.simulate.patient import Patient, Pose, patient, position
 from percuss.sources import HEARTS
 
@@ -236,4 +245,98 @@ def physical(data: Path, runs: Path) -> dict[str, float]:
         volume=max(ref["volume"]),
         rotation=ref["rotation"],
         **values,
+    )
+
+
+def requirements(values: dict[str, float]) -> list[Check]:
+    """把物理对照和波形指标与 docs/specs/physics.md 中的阈值逐项比较。"""
+    rows = [
+        Check("球体对解析解", values["sphere"], "≤", 0.01, "%"),
+        Check("边界元对体积法（最大）", values["volume"], "≤", 0.10, "%"),
+        Check("刚体旋转后心电图变化", values["rotation"], "≤", 0.01, "%"),
+    ]
+    for name, _, sign in SINUS_LEADS:
+        direction = "向上" if sign > 0 else "向下"
+        rows.append(
+            Check(
+                f"正常心跳 {name} {direction}",
+                values["sinus_" + name],
+                "≥",
+                0.75,
+                "%",
+                "sinus",
+            )
+        )
+    for label, key in (
+        ("右室流出道 V1 向下", "rv_down"),
+        ("右室流出道 II、III、aVF 向上", "rv_up"),
+        ("左冠窦 V1 的 R 波占比更高", "lcc"),
+        ("心尖 II、III、aVF 向下", "apex"),
+        ("左束支阻滞方向及增宽 ≥ 30 ms", "left"),
+        ("右束支阻滞末段及增宽 ≥ 30 ms", "right"),
+    ):
+        rows.append(Check(label, values[key], "≥", 0.9, "%"))
+    for name, key, limit in zip(
+        ("右侧早搏", "左侧早搏", "正常心跳"), GROUPS, (0.85, 0.90, 0.70)
+    ):
+        correlation = "sinus" if key == "sinus" else "required"
+        width = "sinus" if key == "sinus" else "pvc_width"
+        rows.extend(
+            (
+                Check(
+                    name + "相关", values[key + "_corr"], "≥", limit, group=correlation
+                ),
+                Check(name + "宽度差", values[key + "_width"], "≤", 12, " ms", width),
+            )
+        )
+    return rows
+
+
+def physics(data: Path, runs: Path, jobs: int, timing: dict[str, float]) -> bool:
+    """物理检查保留每项原始判定，另行决定能否继续和主模型输入。"""
+    start = perf_counter()
+    prepare_models(data, runs, list(HEARTS), jobs)
+    timing["anatomy"] = perf_counter() - start
+    start = perf_counter()
+    pilot = read_pilot(data, runs)
+    # 按固定试验名单中的位置复核未检出的四人。
+    order = pilot_ids()
+    excluded = {order[i] for i in (1, 12, 27, 48)}
+    split_ok = bool(set(pilot.excluded) == excluded and len(pilot.ids) == 80)
+    sheets(runs)
+    timing["pilot"] = perf_counter() - start
+    start = perf_counter()
+    base = physical(data, runs)
+    timing["physical"] = perf_counter() - start
+    start = perf_counter()
+    base.update(cohort(data, runs, jobs, pilot))
+    timing["cohort"] = perf_counter() - start
+    rows = requirements(base)
+    rows.insert(
+        0,
+        Check(
+            "试验分拍与原结果一致",
+            84 - len(set(pilot.excluded) ^ excluded),
+            "=",
+            84,
+            " 人",
+        ),
+    )
+    eligible = split_ok and all(row.passed for row in rows if row.group == "required")
+    sinus = all(row.passed for row in rows if row.group == "sinus")
+    if eligible and any(not row.passed for row in rows if row.group == "pvc_width"):
+        print("早搏宽度差超过 12 ms，记为未通过，按协议仍可建库和训练。", flush=True)
+    if eligible and not sinus:
+        print("正常心跳未达标，主模型只看早搏。", flush=True)
+    return report(
+        "physics",
+        runs,
+        rows,
+        physics_version=batch.PHYSICS_VERSION,
+        eligible=eligible,
+        use_sinus=sinus,
+        hearts=len(HEARTS),
+        patients=520,
+        torsos=26,
+        seed=20261227,
     )

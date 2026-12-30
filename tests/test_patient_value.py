@@ -7,9 +7,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from checks import patient_value as pv
-from checks.patient_groups import formula, log_scores
-from checks.patient_recheck import relearn
+from checks.patients import value as pv
+from checks.patients.groups import log_scores
+from checks.patients.recheck import relearn
+from percuss.learn import linear
+from percuss.learn.features import formula
 
 
 def people(
@@ -29,10 +31,10 @@ def test_fit_is_the_optimum() -> None:
     """从最优解向任何方向移动，目标都不会变小。"""
     group = people(1, 1)
     y, k = group.y, 3
-    basis = pv.Basis.of(group.features["wave"])
+    basis = linear.Basis.of(group.features["wave"])
     s, z = group.scores["virtual"], basis.apply(group.features["wave"])
-    offset = pv.frequency(y, k)
-    h, b, w = pv.fit(y, offset, s, z, 30.0, 10.0)
+    offset = linear.frequency(y, k)
+    h, b, w = linear.fit(y, offset, s, z, 30.0, 10.0)
     assert w is not None
 
     def value(h: float, b: np.ndarray, w: np.ndarray) -> float:
@@ -53,12 +55,12 @@ def test_fit_is_the_optimum() -> None:
 def test_closed_terms_leave_frequency() -> None:
     """两项都关闭时只剩人数加一的比例，有害的网络答案系数为零。"""
     y = np.array([0, 0, 1])
-    offset = pv.frequency(y, 3)
+    offset = linear.frequency(y, 3)
     np.testing.assert_allclose(np.exp(offset), [3 / 6, 2 / 6, 1 / 6])
-    assert pv.fit(y, offset, None, np.ones((3, 1)), np.inf)[2] is None
+    assert linear.fit(y, offset, None, np.ones((3, 1)), np.inf)[2] is None
     wrong = -10 * np.eye(3)[y]
-    assert pv.fit(y, offset, wrong, None, np.inf)[0] == 0
-    assert pv.fit(y, offset, -wrong, None, np.inf, np.inf)[0] == 0
+    assert linear.fit(y, offset, wrong, None, np.inf)[0] == 0
+    assert linear.fit(y, offset, -wrong, None, np.inf, np.inf)[0] == 0
 
 
 def test_score_units_do_not_matter() -> None:

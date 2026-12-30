@@ -58,9 +58,9 @@ uv run pytest -m browser tests/test_viewer_browser.py tests/test_explore_browser
 
 提交前端源码和生成的 `src/percuss/viewer/report.html`、`src/percuss/viewer/explore.html`。持续集成只运行检查，不覆盖已提交文件。`check` 先检查类型，再将两份内存构建结果与已提交文件逐字节比较。浏览器测试只用模拟数据。默认用 Playwright 配套的 Chromium Headless Shell。三组测试共用一个浏览器进程，每项单独创建并关闭上下文。可设置 `PERCUSS_BROWSER=chrome` 对照本机 Chrome，macOS 上完整版 Chrome 即使没有打开页面也可能在退出时等待。用 `PERCUSS_SCREENSHOTS`、`PERCUSS_EXPLORE_SCREENSHOTS` 和 `PERCUSS_PAIRS_SCREENSHOTS` 分别指定报告、互动页面和部位比较的截图目录。
 
-只有参考心脏或模拟数据变动时才需要重新生成 `viewer/reference.json`。先准备本地平均心脏原始压缩包、心室缓存和平均躯干，再运行 `uv run python checks/reference.py`。重新构建模板后，用 `uv run pytest -m realdata tests/test_reference_realdata.py` 与重新计算的结果比较。
+只有参考心脏或模拟数据变动时才需要重新生成 `viewer/reference.json`。先准备本地平均心脏原始压缩包、心室缓存和平均躯干，再运行 `uv run python -m checks reference`。重新构建模板后，用 `uv run pytest -m realdata tests/test_reference_realdata.py` 与重新计算的结果比较。
 
-生成互动数据还需要训练时的 `runs/library-layerspeed-v4/train-4500-paired/atlas.npz`。在仓库根目录运行 `uv run python -m checks.explore`，再构建两页。用 `uv run pytest -m realdata tests/test_explore_realdata.py` 重新计算并核对波形、激动时间和模型答案。
+生成互动数据还需要训练时的 `runs/library-layerspeed-v4/train-4500-paired/atlas.npz`。在仓库根目录运行 `uv run python -m checks explore`，再构建两页。用 `uv run pytest -m realdata tests/test_explore_realdata.py` 重新计算并核对波形、激动时间和模型答案。
 
 ## 提交
 
@@ -68,7 +68,7 @@ uv run pytest -m browser tests/test_viewer_browser.py tests/test_explore_browser
 
 ## 目录和发行包
 
-新增 Python 文件或改动类的位置、说明后，运行 `uv run python -m checks.catalog` 更新[文件与类速查](docs/code-map.md)和[研究检查与测试速查](docs/code-map-checks.md)。冻结研究材料只读。历史数据上的新分析另写适用范围和评测方案，保留对照、失败及不可测人数。
+新增 Python 文件或改动类的位置、说明后，运行 `uv run python -m checks catalog` 更新[文件与类速查](docs/code-map.md)和[研究检查与测试速查](docs/code-map-checks.md)。冻结研究材料只读。历史数据上的新分析另写适用范围和评测方案，保留对照、失败及不可测人数。
 
 | 内容 | 放在哪里 |
 |---|---|
@@ -84,7 +84,7 @@ uv run pytest -m browser tests/test_viewer_browser.py tests/test_explore_browser
 uv build --out-dir runs/release/dist
 uv venv --python 3.12 runs/release/clean
 uv pip install --python runs/release/clean/bin/python runs/release/dist/*.whl
-uv run python -m checks.distribution runs/release/dist runs/release/clean/bin/python
+uv run python -m checks distribution runs/release/dist runs/release/clean/bin/python
 ```
 
 最后一步检查源码包和 wheel 的文件边界、许可文件和随包资源，再从独立工作目录运行模拟定位、互动页和离线出题。发布准备的证据和边界见[验收记录](docs/release.md)。

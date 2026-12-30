@@ -1,4 +1,7 @@
-"""从选中的早搏构造两种十秒输入，为固定网络和五个随机网络缓存无标签特征。"""
+"""从选中的早搏构造两种十秒输入，为固定网络和五个随机网络缓存无标签特征。
+
+由 uv run python -m checks origin 和 origin-final 调用，特征存入 runs/origin/features/。
+"""
 
 import hashlib
 from dataclasses import dataclass
@@ -9,10 +12,10 @@ import numpy as np
 import torch
 from scipy.signal import resample_poly
 
-from checks.origin_founder import Founder, preprocess, pretrained, weights
-from checks.origin_models import Average, Regression
-from checks.patient_groups import packaged
+from checks.origin.founder import Founder, preprocess, pretrained, weights
+from checks.origin.models import Average, Regression
 from percuss.learn.data import Dataset, Labels
+from percuss.learn.features import packaged
 from percuss.learn.network import Setting
 from percuss.learn.validation import Fit, Fold, Method, Neural
 from percuss.metrics.classification import nll
@@ -76,7 +79,7 @@ def prepare_features(archive: Path, root: Path, data: Dataset) -> Path:
     digest = hashlib.sha256()
     for path in (
         Path(__file__),
-        Path("checks/origin_founder.py"),
+        Path("checks/origin/founder.py"),
         Path("src/percuss/signal/beats.py"),
         Path("uv.lock"),
     ):

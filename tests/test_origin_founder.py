@@ -8,8 +8,8 @@ import torch
 from scipy.signal import butter, filtfilt, iirnotch, medfilt
 from torch import nn
 
-from checks.origin_founder import install, preprocess
-from checks.origin_transfer import FeatureChoice, raw_segments, repeated
+from checks.origin.founder import install, preprocess
+from checks.origin.transfer import FeatureChoice, raw_segments, repeated
 from percuss.infer.ensemble import Origin
 from percuss.infer.network import network
 from percuss.infer.waves import Waves
@@ -112,7 +112,7 @@ def test_transfer_holdout() -> None:
 
 def test_feature_order() -> None:
     """三人的片段数不同，结果第一维必须按人排列，真实片段不混入中位拍。"""
-    from checks.origin_transfer import extract
+    from checks.origin.transfer import extract
 
     x = np.arange(18, dtype=np.float32).reshape(9, 2)
     actual = extract(nn.Identity(), x, np.array([0, 2, 5, 9]))

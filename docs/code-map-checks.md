@@ -2,47 +2,20 @@
 
 这些文件不随安装包分发，安装包的文件见[文件与类速查](code-map.md)。
 
-本表由 `uv run python -m checks.catalog` 从 Python 文件和类说明生成。
+本表由 `uv run python -m checks catalog` 从 Python 文件和类说明生成。
 
-## 研究检查与插图
+## 命令入口、公用工具与迁移实验
 
 `checks/`
 
 | 文件 | 职责 | 主要类型及用途 |
 |---|---|---|
 | [`__init__.py`](../checks/__init__.py) | 研究检查和随包数据的生成程序，只在源码仓库里使用，不随包安装。 | — |
-| [`__main__.py`](../checks/__main__.py) | 执行指定的研究检查，任一项目未通过时返回非零退出码。 | — |
-| [`bench_demo.py`](../checks/bench_demo.py) | 从第零折提取每个分块首个模拟考试样本，不读真人，也不按模型结果选题。 | — |
-| [`bench_history.py`](../checks/bench_history.py) | 只读核对六模型的历史预测、成绩和可选的逐折权重重放。 | — |
-| [`bench_v2.py`](../checks/bench_v2.py) | 从两份公开原件或五折模拟库临时出卷，核对 v2 汇总，不保留逐人答卷。 | — |
+| [`__main__.py`](../checks/__main__.py) | 用 uv run python -m checks <名称> 运行研究检查。结果写入各模块说明中的文件或终端。 | [`Command`](../checks/__main__.py#L18)　每条命令登记名称、帮助、执行函数和仅供它使用的参数组。 |
 | [`catalog.py`](../checks/catalog.py) | 从源码说明生成可点击的文件和类索引，不导入模型或执行实验。 | — |
-| [`comparison.py`](../checks/comparison.py) | 生成 CT 心脏与躯干的全组合对照，所有真人输入只来自试验组。 | — |
 | [`distribution.py`](../checks/distribution.py) | 核对源码包和 wheel，在隔离目录用已安装的命令生成离线成果。 | — |
-| [`explore.py`](../checks/explore.py) | 生成互动页面的模拟起点、五种条件下的波形和预先计算的模型答案。 | — |
-| [`external_sites.py`](../checks/external_sites.py) | 按预先写定的探索方案重训外部方法，经 Bench v2 交卷，仅保留汇总。 | — |
-| [`figures.py`](../checks/figures.py) | 生成技术报告的插图。成绩只取自仓库里公布的汇总，心脏图由平均心脏重新计算。 | — |
-| [`gap.py`](../checks/gap.py) | 比较真人和虚拟病人的部位差别，查明细分部位为什么认不出来。只输出汇总，不写逐人数值。 | — |
-| [`inference.py`](../checks/inference.py) | 只读五折模拟考试与五个正式网络，复核分组、误差、覆盖和真人留一成绩。 | — |
-| [`literature.py`](../checks/literature.py) | 按两份事后方案，在相同病例上比较公开公式和模拟训练的左右分类器。 | — |
-| [`origin.py`](../checks/origin.py) | 从公开原件重建双拍人群，核对随包模型，再按折运行可续算的训练。 | — |
-| [`origin_final.py`](../checks/origin_final.py) | 按预定的随包流程在全部双拍记录上选方法、训练并核对保存的模型。 | — |
-| [`origin_founder.py`](../checks/origin_founder.py) | 按 ECGFounder 的十二导联实现提取分类前特征，原作者为 Shenda Hong 等。 | [`Conv`](../checks/origin_founder.py#L40)　两端补零，使卷积后时间长度等于原长除以步长向上取整。<br>[`Block`](../checks/origin_founder.py#L62)　每个残差块有三层卷积和通道门控。按作者设置，保留归一化参数但前向不用。<br>[`Stage`](../checks/origin_founder.py#L90)　一段包含若干同宽残差块。<br>[`Founder`](../checks/origin_founder.py#L108)　固定十二导联的七段网络，直接输出分类层之前的 1024 个数。 |
-| [`origin_models.py`](../checks/origin_models.py) | 给同一批训练者拟合频率、公式、线性对照和两种小网络。 | [`Regression`](../checks/origin_models.py#L21)　按三个输出分别拟合，未提供特征时只看人数。公式只拟合左右。<br>[`Average`](../checks/origin_models.py#L91)　对独立拟合的五组随机特征取联合概率平均。 |
-| [`origin_scores.py`](../checks/origin_scores.py) | 汇总留出概率，在每人五次损失取平均后按人配对重抽。 | — |
-| [`origin_selection.py`](../checks/origin_selection.py) | 只按训练折内的留出概率挑选方法，再把所选规则应用到外折。 | — |
-| [`origin_transfer.py`](../checks/origin_transfer.py) | 从选中的早搏构造两种十秒输入，为固定网络和五个随机网络缓存无标签特征。 | [`FeatureChoice`](../checks/origin_transfer.py#L113)　两个输入形式在相同内折上竞争，随机网络先平均概率再选形式。 |
-| [`pairs.py`](../checks/pairs.py) | 分别生成互动页的 v4 部位比较和单人报告的交叉验证汇总。 | — |
-| [`patient_groups.py`](../checks/patient_groups.py) | 为“虚拟病人值多少真人”组好彩排卷和真人卷，运行后只保存汇总。 | — |
-| [`patient_recheck.py`](../checks/patient_recheck.py) | 复核虚拟病人的价值，另写一套求解，并用多组随机初值重复网络对照。 | — |
-| [`patient_value.py`](../checks/patient_value.py) | 回答一批虚拟病人顶得上多少位真人，规则见 docs/research/patient-value-plan.md。 | [`Group`](../checks/patient_value.py#L24)　一道考题的全部病人。scores 和 features 按名称存放不同来源，行号与病人一致。<br>[`Arm`](../checks/patient_value.py#L43)　一种做法打开哪一份网络答案、哪一份波形，None 表示关闭。<br>[`Basis`](../checks/patient_value.py#L60)　把波形标准化后换到训练样本张成的空间，结果相同而未知数更少。 |
-| [`physics.py`](../checks/physics.py) | 复核解析解、两种独立场算法、刚体旋转和全部心脏的起搏形态。 | — |
-| [`plots.py`](../checks/plots.py) | 生成本地逐例分拍核查图和模拟、真人中位波形对照。 | — |
 | [`published.py`](../checks/published.py) | 把重算的汇总与仓库里公布的数字逐项比较，供真人成绩、文献对照和部位差别检查共用。 | — |
-| [`quiz.py`](../checks/quiz.py) | 固定生成十一道模拟题，或在临时目录用指定的两份资料核对公布的汇总。 | — |
-| [`reference.py`](../checks/reference.py) | 从平均心脏和平均躯干生成两页共用的心室网格、瓣膜和部位标签。 | — |
-| [`report.py`](../checks/report.py) | 逐项比较原始数值，表格只在展示时舍入。 | [`Check`](../checks/report.py#L12)　保存一个检查项和它的原始阈值，供终端和 JSON 使用。 |
-| [`results.py`](../checks/results.py) | 从公开原始记录重算真人成绩，与仓库里公布的汇总逐项比较。 | — |
-| [`site_models.py`](../checks/site_models.py) | 将三种外部方法与本地单拍网络拟合到相同的 11 类，预测只需要早搏波形。 | — |
+| [`report.py`](../checks/report.py) | 逐项比较原始数值，表格只在展示时舍入。 | [`Check`](../checks/report.py#L15)　保存一个检查项和它的原始阈值，供终端和 JSON 使用。 |
 | [`transfer.py`](../checks/transfer.py) | 用同一份十一类概率拆开左右与同侧损失，按固定构成比较两域。 | — |
 | [`transfer_grid.py`](../checks/transfer_grid.py) | 在双重解剖留出上逐模型评分，汇总训练波动及置信度和先验的独立对照。 | — |
 | [`transfer_lock.py`](../checks/transfer_lock.py) | 冻结每批研究的计划、代码、输入指纹和环境，在运行前再次核对。 | — |
@@ -51,7 +24,82 @@
 | [`transfer_rebuild.py`](../checks/transfer_rebuild.py) | 隔离运行第二份从原始资料开始的实现，待其结束后才比较汇总。 | [`Compare`](../checks/transfer_rebuild.py#L15)　保留不一致字段名及最大绝对差，不输出临床个体。 |
 | [`transfer_run.py`](../checks/transfer_run.py) | 在固定公开队列和双重留出解剖上重建同一权重的首轮概率与损失。 | — |
 | [`transfer_truth.py`](../checks/transfer_truth.py) | 用可枚举的独立标量真值验证构成、分层区间和重复抽样的适用边界。 | — |
-| [`v2.py`](../checks/v2.py) | 将主模型和只看 V2 的一元逻辑回归在同一批试验病人上配对比较。 | — |
+
+## 模拟心跳可信吗？
+
+`checks/simulation/`
+
+| 文件 | 职责 | 主要类型及用途 |
+|---|---|---|
+| [`__init__.py`](../checks/simulation/__init__.py) | 模拟心跳可信吗？见 docs/research/physics.md，用 uv run python -m checks physics 复算。 | — |
+| [`comparison.py`](../checks/simulation/comparison.py) | 生成 CT 心脏与躯干的全组合对照，所有真人输入只来自试验组。 | — |
+| [`physics.py`](../checks/simulation/physics.py) | 复核解析解、两种独立场算法、刚体旋转和全部心脏的起搏形态。 | — |
+| [`plots.py`](../checks/simulation/plots.py) | 生成本地逐例分拍核查图和模拟、真人中位波形对照。 | — |
+
+## 只学过虚拟病人的模型在真人上怎样？
+
+`checks/clinical/`
+
+| 文件 | 职责 | 主要类型及用途 |
+|---|---|---|
+| [`__init__.py`](../checks/clinical/__init__.py) | 只学过虚拟病人的模型在真人上怎样？见 docs/report.md，用 uv run python -m checks results 复算。 | — |
+| [`gap.py`](../checks/clinical/gap.py) | 比较真人和虚拟病人的部位差别，查明细分部位为什么认不出来。只输出汇总，不写逐人数值。 | — |
+| [`inference.py`](../checks/clinical/inference.py) | 只读五折模拟考试与五个正式网络，复核分组、误差、覆盖和真人留一成绩。 | — |
+| [`literature.py`](../checks/clinical/literature.py) | 按两份事后方案，在相同病例上比较公开公式和模拟训练的左右分类器。 | — |
+| [`pairs.py`](../checks/clinical/pairs.py) | 分别生成互动页的 v4 部位比较和单人报告的交叉验证汇总。 | — |
+| [`results.py`](../checks/clinical/results.py) | 从公开原始记录重算真人成绩，与仓库里公布的汇总逐项比较。 | — |
+| [`v2.py`](../checks/clinical/v2.py) | 将主模型和只看 V2 的一元逻辑回归在同一批试验病人上配对比较。 | — |
+
+## 一批虚拟病人顶得上多少位真人？
+
+`checks/patients/`
+
+| 文件 | 职责 | 主要类型及用途 |
+|---|---|---|
+| [`__init__.py`](../checks/patients/__init__.py) | 一批虚拟病人顶得上多少位真人？见 docs/research/patient-value.md，用 uv run python -m checks value 复算。 | — |
+| [`groups.py`](../checks/patients/groups.py) | 为“虚拟病人值多少真人”组好彩排卷和真人卷，运行后只保存汇总。 | — |
+| [`recheck.py`](../checks/patients/recheck.py) | 复核虚拟病人的价值，另写一套求解，并用多组随机初值重复网络对照。 | — |
+| [`value.py`](../checks/patients/value.py) | 回答一批虚拟病人顶得上多少位真人，规则见 docs/research/patient-value-plan.md。 | [`Group`](../checks/patients/value.py#L25)　一道考题的全部病人。scores 和 features 按名称存放不同来源，行号与病人一致。<br>[`Arm`](../checks/patients/value.py#L44)　一种做法打开哪一份网络答案、哪一份波形，None 表示关闭。 |
+
+## 用真人训练能不能更准？
+
+`checks/origin/`
+
+| 文件 | 职责 | 主要类型及用途 |
+|---|---|---|
+| [`__init__.py`](../checks/origin/__init__.py) | 用真人训练能不能更准？见 docs/research/origin-network.md，用 uv run python -m checks origin 复算。 | — |
+| [`final.py`](../checks/origin/final.py) | 按预定的随包流程在全部双拍记录上选方法、训练并核对保存的模型。 | — |
+| [`founder.py`](../checks/origin/founder.py) | 按 ECGFounder 的十二导联实现提取分类前特征，原作者为 Shenda Hong 等。 | [`Conv`](../checks/origin/founder.py#L43)　两端补零，使卷积后时间长度等于原长除以步长向上取整。<br>[`Block`](../checks/origin/founder.py#L65)　每个残差块有三层卷积和通道门控。按作者设置，保留归一化参数但前向不用。<br>[`Stage`](../checks/origin/founder.py#L93)　一段包含若干同宽残差块。<br>[`Founder`](../checks/origin/founder.py#L111)　固定十二导联的七段网络，直接输出分类层之前的 1024 个数。 |
+| [`models.py`](../checks/origin/models.py) | 给同一批训练者拟合频率、公式、线性对照和两种小网络。 | [`Regression`](../checks/origin/models.py#L24)　按三个输出分别拟合，未提供特征时只看人数。公式只拟合左右。<br>[`Average`](../checks/origin/models.py#L94)　对独立拟合的五组随机特征取联合概率平均。 |
+| [`run.py`](../checks/origin/run.py) | 从公开原件重建双拍人群，核对随包模型，再按折运行可续算的训练。 | — |
+| [`scores.py`](../checks/origin/scores.py) | 汇总留出概率，在每人五次损失取平均后按人配对重抽。 | — |
+| [`selection.py`](../checks/origin/selection.py) | 只按训练折内的留出概率挑选方法，再把所选规则应用到外折。 | — |
+| [`transfer.py`](../checks/origin/transfer.py) | 从选中的早搏构造两种十秒输入，为固定网络和五个随机网络缓存无标签特征。 | [`FeatureChoice`](../checks/origin/transfer.py#L116)　两个输入形式在相同内折上竞争，随机网络先平均概率再选形式。 |
+
+## 外部模型怎样参加评测？
+
+`checks/bench/`
+
+| 文件 | 职责 | 主要类型及用途 |
+|---|---|---|
+| [`__init__.py`](../checks/bench/__init__.py) | 外部模型怎样参加评测？见 docs/research/bench-v2.md，用 uv run python -m checks bench-v2 复算。 | — |
+| [`demo.py`](../checks/bench/demo.py) | 从第零折提取每个分块首个模拟考试样本，不读真人，也不按模型结果选题。 | — |
+| [`external_sites.py`](../checks/bench/external_sites.py) | 按预先写定的探索方案重训外部方法，经 Bench v2 交卷，仅保留汇总。 | — |
+| [`history.py`](../checks/bench/history.py) | 只读核对六模型的历史预测、成绩和可选的逐折权重重放。 | — |
+| [`quiz.py`](../checks/bench/quiz.py) | 固定生成十一道模拟题，或在临时目录用指定的两份资料核对公布的汇总。 | — |
+| [`site_models.py`](../checks/bench/site_models.py) | 将三种外部方法与本地单拍网络拟合到相同的 11 类，预测只需要早搏波形。 | — |
+| [`v2.py`](../checks/bench/v2.py) | 从两份公开原件或五折模拟库临时出卷，核对 v2 汇总，不保留逐人答卷。 | — |
+
+## 网页和插图的数据从哪里来？
+
+`checks/pages/`
+
+| 文件 | 职责 | 主要类型及用途 |
+|---|---|---|
+| [`__init__.py`](../checks/pages/__init__.py) | 网页和插图的数据从哪里来？见 docs/report.md，用 uv run python -m checks figures 复算。 | — |
+| [`explore.py`](../checks/pages/explore.py) | 生成互动页面的模拟起点、五种条件下的波形和预先计算的模型答案。 | — |
+| [`figures.py`](../checks/pages/figures.py) | 生成技术报告的插图。成绩只取自仓库里公布的汇总，心脏图由平均心脏重新计算。 | — |
+| [`reference.py`](../checks/pages/reference.py) | 从平均心脏和平均躯干生成两页共用的心室网格、瓣膜和部位标签。 | — |
 
 ## 测试
 
@@ -67,6 +115,7 @@
 | [`test_bench.py`](../tests/test_bench.py) | 用合成波形检查模型接口、分折、配对比较和断点。 | — |
 | [`test_bench_replay.py`](../tests/test_bench_replay.py) | 用合成权重检查六种内置模型的重放，以及同样大小的常见部位对照。 | — |
 | [`test_benchmark.py`](../tests/test_benchmark.py) | 独立评测的协议契约、手算反例和命令行闭环。 | — |
+| [`test_checks_cli.py`](../tests/test_checks_cli.py) | 用 uv run pytest tests/test_checks_cli.py 核对研究命令的帮助和参数边界，结果显示在终端。 | — |
 | [`test_checks_inference.py`](../tests/test_checks_inference.py) | 检查 V2 留一预测和物理不合格时的停止条件。 | — |
 | [`test_checks_physics.py`](../tests/test_checks_physics.py) | 检查物理验收如何决定是否继续和是否输入正常心跳。 | — |
 | [`test_data.py`](../tests/test_data.py) | 检查试验组名单怎样限制真人记录的提取范围。 | — |

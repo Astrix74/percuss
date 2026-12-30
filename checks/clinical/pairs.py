@@ -1,6 +1,8 @@
-"""分别生成互动页的 v4 部位比较和单人报告的交叉验证汇总。"""
+"""分别生成互动页的 v4 部位比较和单人报告的交叉验证汇总。
 
-import argparse
+运行 uv run python -m checks pairs 更新 src/percuss/viewer/pairs.json，带 --package 时更新同目录的 origin-pairs.json。
+"""
+
 import json
 from itertools import combinations
 from pathlib import Path
@@ -11,15 +13,15 @@ from scipy.stats import rankdata
 from percuss.anatomy.sites import DETAILED, NAMES, PATCH_SITE
 from percuss.infer.bundle import MODEL, calibrated, verify
 from percuss.infer.folds import predict, split_cases
-from percuss.metrics.bootstrap import RESAMPLE_SEED, RESAMPLES, ratio
+from percuss.metrics.bootstrap import RESAMPLE_SEED, RESAMPLES
 from percuss.metrics.classification import side
+from percuss.metrics.pairs import SITES, eligible, stratified_counts, within_auc
 from percuss.simulate.library import assignments
 from percuss.study.records import people
 
 OUTPUT = Path("src/percuss/viewer") / "pairs.json"
 PACKAGE = OUTPUT.with_name("origin-pairs.json")
 TRAIN = Path("runs/library-layerspeed-v4/train-4500-paired")
-SITES = [NAMES[i] for i in DETAILED]
 GROUPS = ("一左一右", "同在左侧", "同在右侧")
 
 
@@ -46,49 +48,6 @@ def auc(
     ranks = rankdata(np.concatenate(groups, axis=-1), axis=-1)
     values = (ranks[..., :n].mean(axis=-1) - (n + 1) / 2) / m
     return np.atleast_1d(values)
-
-
-def stratified_counts(
-    site: np.ndarray,
-    labels: list[int],
-    rng: np.random.Generator,
-    draws: int = RESAMPLES,
-) -> np.ndarray:
-    """在各部位内按人有放回重抽。首行是原样本，其余每行记录各人入样次数。"""
-    counts = np.zeros((draws + 1, len(site)))
-    counts[0] = 1
-    for label in labels:
-        members = np.flatnonzero(site == label)
-        chosen = rng.choice(members, size=(draws, len(members)))
-        np.add.at(counts[1:], (np.arange(draws)[:, None], chosen), 1)
-    return counts
-
-
-def within_auc(
-    prob: np.ndarray,
-    labels: np.ndarray,
-    a: int,
-    b: int,
-    fold: np.ndarray,
-    counts: np.ndarray,
-) -> np.ndarray:
-    """按同一外折内的人对比较左右或两个部位，重复同折重复计数，并列得半分。"""
-    first, second = labels == a, labels == b
-    score = np.log(prob[:, :, a] / prob[:, :, b])
-    x, y = score[:, first, None], score[:, None, second]
-    same = fold[:, first, None] == fold[:, None, second]
-    # 先按人对汇总历次得分与可比次数，再乘上两人的入样次数。
-    points = (same * ((x > y) + 0.5 * (x == y))).sum(axis=0)
-    totals = same.sum(axis=0)
-    if not totals.any():
-        raise ValueError("这两个部位没有同折留出的人对。")
-    rows, cols = counts[:, first], counts[:, second]
-    return ratio(((rows @ points) * cols).sum(1), ((rows @ totals) * cols).sum(1))
-
-
-def eligible(people: dict) -> list[str]:
-    """保留至少十人的部位，并沿用十一类的固定顺序。"""
-    return [name for name in SITES if people[name] >= 10]
 
 
 def human(archive: Path, diagnosis: Path) -> dict:
@@ -255,23 +214,13 @@ def generate(source: dict, root: Path) -> dict:
     }
 
 
-def main() -> None:
+def generate_files(
+    archive: Path | None, diagnosis: Path | None, package: Path | None
+) -> None:
     """默认只更新模拟结果，同时给出两份公开文件时才重算真人汇总。"""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--package",
-        type=Path,
-        help="指定随包流程的外折预测，只重算单人报告的真人比较。",
-    )
-    parser.add_argument("--archive", type=Path, help="指定原始心电图压缩包。")
-    parser.add_argument("--diagnosis", type=Path, help="指定原始诊断表。")
-    args = parser.parse_args()
-    if bool(args.archive) != bool(args.diagnosis):
-        parser.error("请同时指定 --archive 和 --diagnosis。")
-    if args.package:
-        if not args.archive:
-            parser.error("随包流程需要两份公开原件。")
-        data = package_summary(args.package, args.archive, args.diagnosis)
+    if package:
+        assert archive and diagnosis
+        data = package_summary(package, archive, diagnosis)
         validate(data, package=True)
         PACKAGE.write_text(
             json.dumps(data, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
@@ -280,8 +229,8 @@ def main() -> None:
         return
     verify()
     source = (
-        human(args.archive, args.diagnosis)
-        if args.archive
+        human(archive, diagnosis)
+        if archive and diagnosis
         else json.loads(OUTPUT.read_text())
     )
     data = generate(source, TRAIN)
@@ -290,7 +239,3 @@ def main() -> None:
         json.dumps(data, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
     )
     print(f"已将 {len(data['pairs'])} 对部位的汇总写入 {OUTPUT.name}。")
-
-
-if __name__ == "__main__":
-    main()

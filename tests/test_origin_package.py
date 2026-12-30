@@ -5,14 +5,14 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from checks.origin_scores import report_counts
+from checks.origin.scores import report_counts
 from percuss.infer.waves import Waves
 from percuss.learn.data import Labels
 
 
 def test_separation() -> None:
     """三处各十人。两对跨侧全排对，同右首轮五十对排对、五十对并列，次轮五十对全排对。"""
-    from checks.origin_scores import separation
+    from checks.origin.scores import separation
 
     site = np.repeat([0, 5, 6], 10)
     fold = np.zeros((2, 30), dtype=int)
@@ -100,7 +100,7 @@ def test_final_replay(tmp_path: Path) -> None:
 
 def test_gate() -> None:
     """只在随包流程减线性模型的区间整体小于零时允许训练。"""
-    from checks.origin_final import eligible
+    from checks.origin.final import eligible
 
     for upper in (-0.001, 0.0, 0.001):
         result = {"estimate": -0.05, "ci95": [-0.1, upper]}

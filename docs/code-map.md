@@ -2,7 +2,7 @@
 
 先读[架构导读](architecture.md)看调用顺序。这里按包查源码，点击类名可跳到定义。破折号表示文件没有顶层类。前端文件见[网页部分](architecture.md#网页源码)，研究检查和测试见[另一份速查](code-map-checks.md)。
 
-本表由 `uv run python -m checks.catalog` 从 Python 文件和类说明生成。
+本表由 `uv run python -m checks catalog` 从 Python 文件和类说明生成。
 
 ## 入口与文件
 
@@ -97,6 +97,7 @@
 | [`bootstrap.py`](../src/percuss/metrics/bootstrap.py) | 按病人配对重抽，为同一批预测计算区间和加权统计量。 | [`Sample`](../src/percuss/metrics/bootstrap.py#L41)　把逐拍统计量先合到病人，再用同一组计数进行全部重抽。 |
 | [`classification.py`](../src/percuss/metrics/classification.py) | 把分块概率汇成左右和临床部位概率，按病人统计命中、覆盖和损失。 | — |
 | [`formulas.py`](../src/percuss/metrics/formulas.py) | 在已对齐的双拍上自动近似论文公式，适用范围见外部评测协议。 | — |
+| [`pairs.py`](../src/percuss/metrics/pairs.py) | 比较同折留出的左右或部位，供 checks pairs 和 checks origin 在各自的汇总里计算 AUC 和区间。 | — |
 
 ## 八、改变模拟条件并追查错误
 
@@ -133,7 +134,9 @@
 |---|---|---|
 | [`__init__.py`](../src/percuss/learn/__init__.py) | 用真人波形和消融部位学习，在训练折内选择设置并校准。 | — |
 | [`data.py`](../src/percuss/learn/data.py) | 将两种长度的心跳按人排列，标签与波形分开传递。 | [`Labels`](../src/percuss/learn/data.py#L13)　左右分别记作零和一。部位按十一类的列号编码，未知为负一。<br>[`Dataset`](../src/percuss/learn/data.py#L25)　按相同行号保存两种输入、学习标签、检验组标记与使用中位早搏的人数。 |
+| [`features.py`](../src/percuss/learn/features.py) | 为 checks value 和 checks origin 提取网络特征与公式分数，返回数组供线性对照使用。 | — |
 | [`final.py`](../src/percuss/learn/final.py) | 用全部双拍记录拟合已选网络，保存推断所需的张量和数值参数。 | [`Trained`](../src/percuss/learn/final.py#L28)　保留拟合设置和种子，导出时与推断参数一起记录。 |
+| [`linear.py`](../src/percuss/learn/linear.py) | 为 checks value 和 checks origin 拟合频率与带惩罚的线性对照，返回对数概率供各自汇总。 | [`Basis`](../src/percuss/learn/linear.py#L14)　把波形标准化后换到训练样本张成的空间，结果相同而未知数更少。 |
 | [`network.py`](../src/percuss/learn/network.py) | 用两类心跳学习左右和同侧部位，每轮每人只贡献一次损失。 | [`Setting`](../src/percuss/learn/network.py#L15)　一次小网络训练的扰动倍数、轮数和单周期峰值学习率。 |
 | [`records.py`](../src/percuss/learn/records.py) | 从两份公开原件生成同一批人的短窗、逐拍长窗和分层标签。 | — |
 | [`validation.py`](../src/percuss/learn/validation.py) | 按人分内外折，训练折内选择网络设置、温度与判左右的分界线。 | [`Fold`](../src/percuss/learn/validation.py#L21)　外折用总表行号，内折只用训练表的局部行号。<br>[`Fit`](../src/percuss/learn/validation.py#L55)　保存按内折顺序的留出概率、外折概率和选定的训练设置。<br>[`Method`](../src/percuss/learn/validation.py#L63)　模型只能接收外折训练标签，输出十一列联合概率。<br>[`Neural`](../src/percuss/learn/validation.py#L102)　内折用同一个随机起点比较各设置，外折用多个独立种子平均。<br>[`Prediction`](../src/percuss/learn/validation.py#L181)　保留内外折联合概率、训练折学到的分界与设置。 |

@@ -1,4 +1,7 @@
-"""从平均心脏和平均躯干生成两页共用的心室网格、瓣膜和部位标签。"""
+"""从平均心脏和平均躯干生成两页共用的心室网格、瓣膜和部位标签。
+
+运行 uv run python -m checks reference 写入 viewer/reference.json。
+"""
 
 import json
 from pathlib import Path
@@ -84,7 +87,8 @@ def generate(data: Path = Path("data"), runs: Path = Path("runs")) -> dict:
     return {**surface(data, heart, rotation, offset), "names": CHINESE}
 
 
-if __name__ == "__main__":
+def write_reference() -> None:
+    """保存两页共用的参考心脏。"""
     TARGET.write_text(
         json.dumps(generate(), separators=(",", ":"), allow_nan=False) + "\n"
     )

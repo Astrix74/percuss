@@ -7,7 +7,7 @@ import pytest
 import torch
 
 from checks import transfer as tr
-from checks.site_models import train
+from checks.bench.site_models import train
 from checks.transfer_grid import aggregate, sensitivity, trial_id
 from checks.transfer_models import calibrate, fit_model, transforms
 from checks.transfer_run import predict_shuffled

@@ -1,17 +1,18 @@
 """用模拟记录和公开汇总独立核对部位比较，不读取真人留档。"""
 
 import json
-import sys
 from itertools import combinations
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from checks import pairs
+from checks.__main__ import main
+from checks.clinical import pairs
 from percuss.anatomy.sites import DETAILED, NAMES, PATCH_SITE
 from percuss.infer.bundle import MODEL
 from percuss.infer.calibrate import Calibration
+from percuss.metrics.pairs import stratified_counts, within_auc
 
 
 def wins(prob: np.ndarray, labels: np.ndarray, a: int, b: int) -> np.ndarray:
@@ -63,8 +64,7 @@ def test_pairs_people(tmp_path: Path, monkeypatch) -> None:
         "simulations",
         lambda _root, sites: {p: 0.85 for p in combinations(sites, 2)},
     )
-    monkeypatch.setattr(sys, "argv", ["pairs", "--archive", "a", "--diagnosis", "b"])
-    pairs.main()
+    main(["pairs", "--archive", "a", "--diagnosis", "b"])
     data = json.loads(target.read_text())
     assert data["sites"] == ["LCC", "AC"]
     assert data["people"] == {
@@ -87,7 +87,6 @@ def test_pairs_people(tmp_path: Path, monkeypatch) -> None:
             "simulated": 0.85,
         }
     ]
-    monkeypatch.setattr(sys, "argv", ["pairs"])
     monkeypatch.setattr(
         pairs,
         "simulations",
@@ -95,7 +94,7 @@ def test_pairs_people(tmp_path: Path, monkeypatch) -> None:
     )
     data["pairs"][0]["simulated"] = 0.91
     data["groups"][0]["simulated"] = 0.91
-    pairs.main()
+    main(["pairs"])
     assert json.loads(target.read_text()) == data
 
 
@@ -153,7 +152,6 @@ def test_pairs_publication(tmp_path: Path, monkeypatch) -> None:
         assert json.loads(raw) == expected
     target = tmp_path / "pairs.json"
     monkeypatch.setattr(pairs, "OUTPUT", target)
-    monkeypatch.setattr(sys, "argv", ["pairs"])
     monkeypatch.setattr(pairs, "generate", lambda source, root: source)
     for parent, key in [
         (data, "ids"),
@@ -167,7 +165,7 @@ def test_pairs_publication(tmp_path: Path, monkeypatch) -> None:
             original = json.dumps(data)
             target.write_text(original)
             with pytest.raises(ValueError):
-                pairs.main()
+                main(["pairs"])
             assert target.read_text() == original
 
 
@@ -208,8 +206,8 @@ def test_package_auc() -> None:
     fold = np.array([[0, 0, 0, 0], [0, 1, 0, 1]])
     p = np.array([[0.8, 0.4, 0.3, 0.5], [0.6, 0.2, 0.6, 0.3]])
     prob = np.stack([p, 1 - p], axis=-1)
-    counts = pairs.stratified_counts(labels, [0, 1], np.random.default_rng(0))
-    actual = pairs.within_auc(prob, labels, 0, 1, fold, counts)
+    counts = stratified_counts(labels, [0, 1], np.random.default_rng(0))
+    actual = within_auc(prob, labels, 0, 1, fold, counts)
     assert actual[0] == pytest.approx(3.5 / 6)
     # 两次分法共用重抽样本。对角人对各比较两次，另外两对各比较一次。
     a, b = np.random.default_rng(0).integers(2, size=(2, 2000, 2))

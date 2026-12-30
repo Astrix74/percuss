@@ -58,4 +58,4 @@ uv run python -m checks literature
 uv run python -m checks literature-svm
 ```
 
-[实现](../../checks/literature.py) · [公式和配对测试](../../tests/test_papers.py) · [原始研究承诺](../../study/README.md)
+[实现](../../checks/clinical/literature.py) · [公式和配对测试](../../tests/test_papers.py) · [原始研究承诺](../../study/README.md)

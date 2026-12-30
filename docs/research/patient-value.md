@@ -78,4 +78,4 @@ uv run python -m checks value-rehearsal
 uv run python -m checks value --archive 路径/PVCVTRawECGData.zip --diagnosis 路径/Diagnosis.xlsx
 ```
 
-第一条只用本地虚拟病人库。第二条读取公开原件，与本页的汇总逐项比较。把第二条的 `value` 换成 `value-recheck`，重算两种网络的对照和另一套求解。规则见 [patient_value.py](../../checks/patient_value.py)，取数见 [patient_groups.py](../../checks/patient_groups.py)，复核见 [patient_recheck.py](../../checks/patient_recheck.py)。
+第一条只用本地虚拟病人库。第二条读取公开原件，与本页的汇总逐项比较。把第二条的 `value` 换成 `value-recheck`，重算两种网络的对照和另一套求解。规则见 [value.py](../../checks/patients/value.py)，取数见 [groups.py](../../checks/patients/groups.py)，复核见 [recheck.py](../../checks/patients/recheck.py)。

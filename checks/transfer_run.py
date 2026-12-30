@@ -14,7 +14,7 @@ from safetensors.torch import save_file
 from torch import nn
 
 from checks import transfer as tr
-from checks.external_sites import diagnostics
+from checks.bench.external_sites import diagnostics
 from checks.published import compare
 from checks.transfer_lock import RAW, save
 from percuss.anatomy.sites import DETAILED, PATCH_SITE

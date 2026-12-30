@@ -2,7 +2,7 @@
 
 **在同一批模拟训练数据下，四个模型在真人上仅答对 44 至 56 人，最好的单拍 CNN 在模拟上答对 60.5%，在真人上答对 27.7%。** 现有双拍网络校准后能答对 74 人，但它从未把 11 类中的 7 类排在第一。只选总分最高者会掩盖这种差别。
 
-这是已知研究结果之后的探索。先写[对照方案](external-sites-plan.md)，再训练和评分。只使用一折模拟和一个训练种子。没有找到能直接输出这 11 类、训练对象又明确独立的现成权重。以下数字只代表本地移植效果。见[全量汇总](external-sites.json)、[方法实现](../../checks/site_models.py)和[出卷、重训与统计](../../checks/external_sites.py)。
+这是已知研究结果之后的探索。先写[对照方案](external-sites-plan.md)，再训练和评分。只使用一折模拟和一个训练种子。没有找到能直接输出这 11 类、训练对象又明确独立的现成权重。以下数字只代表本地移植效果。见[全量汇总](external-sites.json)、[方法实现](../../checks/bench/site_models.py)和[出卷、重训与统计](../../checks/bench/external_sites.py)。
 
 ## 选了哪些方法
 
@@ -62,7 +62,7 @@
 
 ```sh
 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 \
-uv run python -m checks.external_sites --vae "$VAE_SOURCE" \
+uv run python -m checks external-sites --vae "$VAE_SOURCE" \
   --archive data/otva/PVCVTRawECGData.zip --diagnosis data/otva/Diagnosis.xlsx
 ```
 

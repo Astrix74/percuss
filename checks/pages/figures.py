@@ -1,4 +1,7 @@
-"""生成技术报告的插图。成绩只取自仓库里公布的汇总，心脏图由平均心脏重新计算。"""
+"""生成技术报告的插图。成绩只取自仓库里公布的汇总，心脏图由平均心脏重新计算。
+
+运行 uv run python -m checks figures 写入 docs/figures/。
+"""
 
 import json
 from pathlib import Path
@@ -16,9 +19,9 @@ from matplotlib.lines import Line2D
 from scipy.spatial import KDTree
 from scipy.stats import binomtest
 
-from checks.explore import ATLAS, correlation, select, waveform
+from checks.pages.explore import ATLAS, correlation, select, waveform
+from checks.pages.reference import valve
 from checks.published import NUMBERS
-from checks.reference import valve
 from percuss.anatomy.heart import alignment, load_heart, section
 from percuss.anatomy.sites import NAMES
 from percuss.anatomy.torso import load_torso

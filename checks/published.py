@@ -1,4 +1,7 @@
-"""把重算的汇总与仓库里公布的数字逐项比较，供真人成绩、文献对照和部位差别检查共用。"""
+"""把重算的汇总与仓库里公布的数字逐项比较，供真人成绩、文献对照和部位差别检查共用。
+
+由 uv run python -m checks results、gap、literature 等调用，差异列在终端。
+"""
 
 from numbers import Integral, Real
 from pathlib import Path

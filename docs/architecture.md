@@ -44,7 +44,7 @@ flowchart LR
 | [audit](../src/percuss/audit/runner.py) | 固定起点和病人，修改电极、姿势或传导 | 模拟条件改变，错误会怎样变化？ |
 | [文件评测](guides/benchmark.md) | 独立进程、固定公式或现有模型 | 只看波形，能判断左右、部位或模拟分块吗？ |
 | [五折训练](../src/percuss/bench/runner.py) | 六个内置模型和实现 [Locator](../src/percuss/bench/__init__.py) 的外部模型 | 输入与评分相同时，谁的 48 类预测更可靠？ |
-| [results](../checks/results.py) 与 [literature](../checks/literature.py) | 上一次真人检验和后来加入的文献对照 | 历史结果能否重算？同一批人的左右成绩有何差异？ |
+| [results](../checks/clinical/results.py) 与 [literature](../checks/clinical/literature.py) | 上一次真人检验和后来加入的文献对照 | 历史结果能否重算？同一批人的左右成绩有何差异？ |
 | [quiz](../src/percuss/quiz/cli.py) | 按题返回左右和命名部位的文本模型 | 模型能否按要求交回答案，表现如何？ |
 
 ### 从一张试卷读懂 Bench
@@ -118,9 +118,9 @@ flowchart LR
 
 仓库根目录的 `viewer/` 保存前端源码。`main.ts` 负责报告，`explore.ts` 负责[互动页面](specs/explore.md)。两页共用 `heart.ts` 的心脏、`ecg.ts` 的波形、`shared.ts` 的播放器和部位名称，以及 `style.css` 的样式。
 
-`checks/reference.py` 计算平均心脏网格、激动时间和报告演示波形，写入 `viewer/reference.json`。`checks/explore.py` 复用表面节点和波形截取函数，用错误分析模块的条件和 v4 模型计算 192 个起点的结果，写入 `viewer/explore.bin`。浏览器只读取数据、组合肢体导联和比较波形，无需运行物理或模型。
+`checks/pages/reference.py` 计算平均心脏网格、激动时间和报告演示波形，写入 `viewer/reference.json`。`checks/pages/explore.py` 复用表面节点和波形截取函数，用错误分析模块的条件和 v4 模型计算 192 个起点的结果，写入 `viewer/explore.bin`。浏览器只读取数据、组合肢体导联和比较波形，无需运行物理或模型。
 
-`checks/pairs.py` 生成[逐对部位比较](specs/pairs.md)，只保留各部位人数、排序正确率、区间和分组汇总。互动页使用 v4 的 `pairs.json`，单人报告使用随包流程五次交叉验证得到的 `origin-pairs.json`。两页由 `viewer/pairs.ts` 读取各自的内嵌数据。
+`checks/clinical/pairs.py` 生成[逐对部位比较](specs/pairs.md)，只保留各部位人数、排序正确率、区间和分组汇总。互动页使用 v4 的 `pairs.json`，单人报告使用随包流程五次交叉验证得到的 `origin-pairs.json`。两页由 `viewer/pairs.ts` 读取各自的内嵌数据。
 
 `viewer/build.mjs` 用 Vite 打包 TypeScript 和 three.js，内嵌样式、脚本、参考数据和内容安全策略，生成 `src/percuss/viewer/report.html` 与 `src/percuss/viewer/explore.html`。两者随 wheel 安装，运行时不需要 Node。`percuss explore` 直接复制完整页面。修改前端后须[重建并核对两份文件](../CONTRIBUTING.md)。
 
@@ -141,21 +141,21 @@ flowchart TD
 
 ## 用真人训练起点网络
 
-按[实验方案](research/origin-network-plan.md)，`learn/records.py` 与历史复算共用原件读取和导联排序，`checks/origin.py` 复算随包成绩。`signal/beats.py` 保留每组的峰位置，复用旧选拍规则。长窗从各拍能量中心前 100 ms 取到后 400 ms，每 4 ms 平均一次，共 125 点。仅当整组都没有完整窗口时才用组中位波形，缺失尾部延用端点。
+按[实验方案](research/origin-network-plan.md)，`learn/records.py` 与历史复算共用原件读取和导联排序，`checks/origin/run.py` 复算随包成绩。`signal/beats.py` 保留每组的峰位置，复用旧选拍规则。长窗从各拍能量中心前 100 ms 取到后 400 ms，每 4 ms 平均一次，共 125 点。仅当整组都没有完整窗口时才用组中位波形，缺失尾部延用端点。
 
 `infer/waves.py` 把连续多拍映射回同一个人。`learn/network.py` 每轮每人抽一拍，预测时先乘出十一部位概率，再按人平均。扰动沿用随包网络的导联混合与钟形波，零倍保留原波形。幅度取均方根，两个对数幅度特征按训练者等权标准化后接在卷积特征后。每轮把训练者平均分成每批约 64 人。
 
-`learn/validation.py` 只按行号分折。试验组在内外折都参与训练。内折一组设置用每折一个种子，按调温后的联合损失选定设置，补齐五个种子，用内折平均概率重新确定左右和同侧部位的温度。外折用五个种子重训后按相同温度调温。各方法的左右分界都在内折最大化两侧平均准确率。`checks/origin_models.py` 登记对照和候选，回归的三个分支各自在相同内折上选惩罚。
+`learn/validation.py` 只按行号分折。试验组在内外折都参与训练。内折一组设置用每折一个种子，按调温后的联合损失选定设置，补齐五个种子，用内折平均概率重新确定左右和同侧部位的温度。外折用五个种子重训后按相同温度调温。各方法的左右分界都在内折最大化两侧平均准确率。`checks/origin/models.py` 登记对照和候选，回归的三个分支各自在相同内折上选惩罚。
 
-`checks/origin_transfer.py` 登记两种迁移方法。第一种从随包网络的卷积层和 192 维隐层继续训练，选设置时用第一组权重，之后用全部五组。第二种固定 ECGFounder，用每人最多五段居中的原始记录或每秒重复的中位早搏生成特征，前者取各段特征的均值。两个输入形式在内折按十一部位损失选择。随机对照也在两种形式间选择，比较时先平均五组初值的概率。
+`checks/origin/transfer.py` 登记两种迁移方法。第一种从随包网络的卷积层和 192 维隐层继续训练，选设置时用第一组权重，之后用全部五组。第二种固定 ECGFounder，用每人最多五段居中的原始记录或每秒重复的中位早搏生成特征，前者取各段特征的均值。两个输入形式在内折按十一部位损失选择。随机对照也在两种形式间选择，比较时先平均五组初值的概率。
 
-把[指定版本的十二导联权重](https://huggingface.co/PKUDigitalHealth/ECGFounder/tree/d9b1793951b2342f5f7e84f1ac03cd37f8a08724)放入 `runs/models/ecgfounder/12_lead_ECGFounder.pth`。`checks/origin_founder.py` 首次核对字节数和 SHA-256，限制反序列化类型，逐层核对后只另存参数。后续只读取校验过的 safetensors。
+把[指定版本的十二导联权重](https://huggingface.co/PKUDigitalHealth/ECGFounder/tree/d9b1793951b2342f5f7e84f1ac03cd37f8a08724)放入 `runs/models/ecgfounder/12_lead_ECGFounder.pth`。`checks/origin/founder.py` 首次核对字节数和 SHA-256，限制反序列化类型，逐层核对后只另存参数。后续只读取校验过的 safetensors。
 
-`checks/origin_selection.py` 只用训练折里检验组的内折留出概率和标签挑选方法。每个外折的缓存用 `validation_rows` 和 `validation` 保存内折行号和十一部位联合概率。选定方法后再读取外折概率，分别保存候选 6（`candidate6`）和整套流程（`procedure`）的预测。
+`checks/origin/selection.py` 只用训练折里检验组的内折留出概率和标签挑选方法。每个外折的缓存用 `validation_rows` 和 `validation` 保存内折行号和十一部位联合概率。选定方法后再读取外折概率，分别保存候选 6（`candidate6`）和整套流程（`procedure`）的预测。
 
 随包流程（`package`）把候选 2 换成仅保留幅度比的 `relative`，沿用同一个挑选函数。另三个变体只做输入分析。`median` 先取各次长窗早搏的中位波形再做幅度归一，`compact` 从毫秒波形重取前 90 至后 110 ms 的逐拍短窗，每 5 ms 一点，`no_amplitude` 去掉两项幅度。报告人数按 0.5 判左右，部位名单取累计概率首次达到八成的最短前缀。
 
-运行 `uv run python -m checks origin --archive <压缩包> --diagnosis <诊断表> --jobs 7`。以一种方法的一个外折为单位分派任务，最多七个进程，每个进程一个线程。中间数组和逐人预测只保存在 `runs/origin/`。命中数取五次平均，损失先按人平均再配对重抽。左右 AUC 和单人报告的部位 AUC 共用 `checks/pairs.py` 的同折比较。每次只比较同一分法、同一个外折模型给出的预测，合并各折的得分与可比人对数后相除，并列得半分。部位列依次对应 `anatomy/sites.py` 的 `DETAILED`。结果只用于本院人群的交叉验证。
+运行 `uv run python -m checks origin --archive <压缩包> --diagnosis <诊断表> --jobs 7`。以一种方法的一个外折为单位分派任务，最多七个进程，每个进程一个线程。中间数组和逐人预测只保存在 `runs/origin/`。命中数取五次平均，损失先按人平均再配对重抽。左右 AUC 和单人报告的部位 AUC 共用 `metrics/pairs.py` 的同折比较。每次只比较同一分法、同一个外折模型给出的预测，合并各折的得分与可比人对数后相除，并列得半分。部位列依次对应 `anatomy/sites.py` 的 `DETAILED`。结果只用于本院人群的交叉验证。
 
 沿用相同的原件参数，`origin-shuffle` 可单独重算第一种分法的三次标签打乱，排列种子为外折种子依次加 0、100000、200000，训练种子不变。完整的 `origin` 也会运行这项检查。主分析按人重抽 2000 次。事后比较另列，使用种子 11 重抽 10000 次。
 
@@ -170,11 +170,11 @@ flowchart TD
 
 | 任务 | 读代码的次序 |
 |---|---|
-| 检查物理和推断 | 仓库根目录的 `checks/__main__.py` 调用 `checks/physics.py` 或 `checks/inference.py`，由 `checks/report.py` 记录每项标准、实测值和结论。 |
+| 检查物理和推断 | 仓库根目录的 `checks/__main__.py` 调用 `checks/simulation/physics.py` 或 `checks/clinical/inference.py`，由 `checks/report.py` 记录每项标准、实测值和结论。 |
 | 检查模拟误差 | `audit/runner.py` 组织流程。`audit/worlds.py` 改变同一批人的模拟条件，`audit/controls.py` 准备对照权重，`audit/exam.py` 预测，`audit/scoring.py` 评分。`audit/signals.py`、`audit/temperature.py` 和 `audit/alarm.py` 检查报警和调温。 |
 | 原版五折比较 | `bench/runner.py` 注册模型，`bench/exam.py` 经 `bench/__init__.py` 中的接口交付训练数据并收回概率，`bench/scoring.py` 用相同试题比较成绩。[外接模型](guides/add-a-model.md)不需要改考场。 |
-| 重算真人成绩 | `study/records.py` 核对两份公开文件，取出心跳和标签，`study/scoring.py` 打分。`bench/replay.py` 用已训练的六种内置模型预测。`checks/results.py` 把结果与 `study/` 里公布的汇总逐项比较。 |
-| 解释结果 | `checks/gap.py` 比较真人与虚拟病人的部位差别，`checks/figures.py` 画技术报告的插图。两者用到的汇总在 `docs/numbers.json`。 |
+| 重算真人成绩 | `study/records.py` 核对两份公开文件，取出心跳和标签，`study/scoring.py` 打分。`bench/replay.py` 用已训练的六种内置模型预测。`checks/clinical/results.py` 把结果与 `study/` 里公布的汇总逐项比较。 |
+| 解释结果 | `checks/clinical/gap.py` 比较真人与虚拟病人的部位差别，`checks/pages/figures.py` 画技术报告的插图。两者用到的汇总在 `docs/numbers.json`。 |
 
 左右与部位的共用评分在 `metrics/classification.py`。`metrics/bootstrap.py` 以病人为单位抽样，比较两种模型时使用同一批病人。评分细则见[真人成绩规格](specs/study.md)。
 

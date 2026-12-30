@@ -1,13 +1,15 @@
-"""为“虚拟病人值多少真人”组好彩排卷和真人卷，运行后只保存汇总。"""
+"""为“虚拟病人值多少真人”组好彩排卷和真人卷，运行后只保存汇总。
+
+运行 uv run python -m checks value-rehearsal 或 value 写入 runs/check/patient-rehearsal.json 或 patient-value.json。
+"""
 
 import json
 from pathlib import Path
 
 import numpy as np
 import torch
-from safetensors.torch import load_file
 
-from checks.patient_value import (
+from checks.patients.value import (
     ARMS,
     SIDE_SIZES,
     SITE_SIZES,
@@ -19,18 +21,16 @@ from checks.patient_value import (
 from checks.published import check, rounded
 from percuss.anatomy.sites import DETAILED, NAMES, PATCH_LEFT, PATCH_SITE
 from percuss.bench.datasets import simulation
-from percuss.infer.bundle import MODEL, verify
+from percuss.infer.bundle import MODEL
 from percuss.infer.folds import folds, predict
-from percuss.infer.network import BATCH, network
+from percuss.learn.features import embedding, formula, packaged, untrained
 from percuss.metrics.classification import SITE_MATRIX, detailed
-from percuss.metrics.formulas import rules
 from percuss.study.records import Arrays, cohorts
 
 PUBLISHED = Path("docs/research/patient-value.json")
 RIGHT = DETAILED[DETAILED >= 6]
 LEARNERS = [6, 18, 6, 7, 7, 7]
 EXAMINEES = [20, 52, 18, 20, 24, 17]
-YOSHIDA = 1.5
 WAVE_NOISE, SCORE_NOISE = 2.8, 8.7
 
 
@@ -44,45 +44,6 @@ def log_scores(p: np.ndarray) -> np.ndarray:
 def right_scores(patches: np.ndarray) -> np.ndarray:
     """把分块概率加成右侧六个部位的分数。"""
     return log_scores((patches @ SITE_MATRIX)[:, RIGHT])
-
-
-@torch.no_grad()
-def embedding(models: list[torch.nn.Sequential], x: np.ndarray) -> np.ndarray:
-    """接上五个网络倒数第二层的输出，每个网络 192 个数。"""
-    batches = torch.as_tensor(x, dtype=torch.float32).split(BATCH)
-    return np.concatenate(
-        [torch.cat([m[:-1](b) for b in batches]).numpy() for m in models], axis=1
-    ).astype(float)
-
-
-def packaged() -> list[torch.nn.Sequential]:
-    """核对校验值后载入随包的五个网络。"""
-    verify()
-    models = []
-    for i in range(5):
-        model = network()
-        model.load_state_dict(load_file(str(MODEL / f"model-{i}.safetensors")))
-        models.append(model.eval())
-    return models
-
-
-def untrained(group: int = 0) -> list[torch.nn.Sequential]:
-    """同样结构、只有随机初值的五个网络，用来分开网络结构和虚拟病人的作用。group 选另一组初值。"""
-    models = []
-    for i in range(5):
-        torch.manual_seed(20261230 + 100 * group + i)
-        models.append(network().eval())
-    return models
-
-
-def formula(x: np.ndarray) -> np.ndarray:
-    """Yoshida 比值离原文阈值多远，正值偏左。只取对数并截到正负三，不用本批真人调阈值。"""
-    index = rules(x)[0]
-    # V3 没有向上的波时比值趋于无穷，按最偏右处理。
-    ratio = np.where(np.isfinite(index), index, np.inf)
-    with np.errstate(divide="ignore"):
-        value = np.clip(np.log(YOSHIDA) - np.log(ratio), -3, 3)
-    return np.column_stack((value / 2, -value / 2))
 
 
 def real_groups(archive: Path, diagnosis: Path) -> dict[str, Group]:

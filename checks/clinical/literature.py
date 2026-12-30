@@ -1,4 +1,7 @@
-"""按两份事后方案，在相同病例上比较公开公式和模拟训练的左右分类器。"""
+"""按两份事后方案，在相同病例上比较公开公式和模拟训练的左右分类器。
+
+运行 uv run python -m checks literature 或 literature-svm 写入 runs/check/ 下的同名 JSON。
+"""
 
 import hashlib
 import json

@@ -155,7 +155,7 @@ def test_synthetic_training_and_permutation() -> None:
     """仅改变无标签输入的次序，不能改变归位后的预测。"""
     import torch
 
-    from checks.site_models import fit_cnn
+    from checks.bench.site_models import fit_cnn
     from checks.transfer_run import fit_single, zero_normal
     from percuss.infer.network import probabilities
 

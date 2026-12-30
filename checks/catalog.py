@@ -1,4 +1,7 @@
-"""从源码说明生成可点击的文件和类索引，不导入模型或执行实验。"""
+"""从源码说明生成可点击的文件和类索引，不导入模型或执行实验。
+
+运行 uv run python -m checks catalog 更新 docs/code-map.md 和 docs/code-map-checks.md。
+"""
 
 import ast
 from pathlib import Path
@@ -56,7 +59,7 @@ def catalog() -> str:
         "",
         "先读[架构导读](architecture.md)看调用顺序。这里按包查源码，点击类名可跳到定义。破折号表示文件没有顶层类。前端文件见[网页部分](architecture.md#网页源码)，研究检查和测试见[另一份速查](code-map-checks.md)。",
         "",
-        "本表由 `uv run python -m checks.catalog` 从 Python 文件和类说明生成。",
+        "本表由 `uv run python -m checks catalog` 从 Python 文件和类说明生成。",
     ]
     for folder, title in SECTIONS.items():
         lines += [
@@ -76,10 +79,16 @@ def checks_catalog() -> str:
         "",
         "这些文件不随安装包分发，安装包的文件见[文件与类速查](code-map.md)。",
         "",
-        "本表由 `uv run python -m checks.catalog` 从 Python 文件和类说明生成。",
+        "本表由 `uv run python -m checks catalog` 从 Python 文件和类说明生成。",
     ]
     for folder, title in [
-        ("checks", "研究检查与插图"),
+        ("checks", "命令入口、公用工具与迁移实验"),
+        ("checks/simulation", "模拟心跳可信吗？"),
+        ("checks/clinical", "只学过虚拟病人的模型在真人上怎样？"),
+        ("checks/patients", "一批虚拟病人顶得上多少位真人？"),
+        ("checks/origin", "用真人训练能不能更准？"),
+        ("checks/bench", "外部模型怎样参加评测？"),
+        ("checks/pages", "网页和插图的数据从哪里来？"),
         ("tests", "测试"),
         ("study/recheck", "历史独立复算，仅供核对"),
     ]:
@@ -88,6 +97,7 @@ def checks_catalog() -> str:
     return "\n".join(lines) + "\n"
 
 
-if __name__ == "__main__":
+def write_catalog() -> None:
+    """从源码重建两份速查。"""
     TARGET.write_text(catalog(), encoding="utf-8")
     CHECKS.write_text(checks_catalog(), encoding="utf-8")

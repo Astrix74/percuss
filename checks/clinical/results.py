@@ -1,4 +1,7 @@
-"""从公开原始记录重算真人成绩，与仓库里公布的汇总逐项比较。"""
+"""从公开原始记录重算真人成绩，与仓库里公布的汇总逐项比较。
+
+运行 uv run python -m checks results 在终端查看差异。
+"""
 
 import json
 from pathlib import Path

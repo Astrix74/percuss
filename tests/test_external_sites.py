@@ -9,7 +9,7 @@ import pytest
 
 def test_external_features() -> None:
     """确认导联顺序、窗口左右边界、八路输入及特征顺序。"""
-    from checks.site_models import twelve, upf, vae_input, zheng
+    from checks.bench.site_models import twelve, upf, vae_input, zheng
 
     waves = np.zeros((3, 8, 40))
     waves[:, 0] = np.arange(40)
@@ -32,7 +32,7 @@ def test_external_features() -> None:
 
 def test_checked_source(tmp_path: Path) -> None:
     """来源文件不同即拒绝，不能先导入再检查。"""
-    from checks.site_models import author_vae
+    from checks.bench.site_models import author_vae
 
     source = tmp_path / "models.py"
     source.write_text("raise AssertionError")
@@ -42,7 +42,7 @@ def test_checked_source(tmp_path: Path) -> None:
 
 def test_external_groups() -> None:
     """训练组合排除平均躯干和第零折的留出心脏、躯干。"""
-    from checks.external_sites import training_cases
+    from checks.bench.external_sites import training_cases
 
     train = training_cases()
     assert len(train) == 320
@@ -53,7 +53,7 @@ def test_external_groups() -> None:
 
 def test_external_scores(tmp_path: Path) -> None:
     """同侧首选和全局首选不同。完全漏掉正确侧时不能平手捡分。"""
-    from checks.external_sites import diagnostics, write_answer
+    from checks.bench.external_sites import diagnostics, write_answer
     from percuss.bench.datasets import export
     from percuss.bench.exchange import evaluate, read_inputs
 
@@ -79,7 +79,7 @@ def test_external_scores(tmp_path: Path) -> None:
 
 def test_no_empty_training_class() -> None:
     """11 类不能缺类后按列号错放概率。"""
-    from checks.site_models import train
+    from checks.bench.site_models import train
 
     with pytest.raises(ValueError, match="11 类"):
         train("zheng", np.ones((2, 8, 40)), np.array([0, 2]), Path("unused"))
@@ -89,7 +89,7 @@ def test_external_record() -> None:
     """正式汇总的方案、行数、类计数和比较对象彼此一致。"""
     import hashlib
 
-    from checks.external_sites import LABELS, METHODS, PLAN, RESEARCH, UPSTREAM
+    from checks.bench.external_sites import LABELS, METHODS, PLAN, RESEARCH, UPSTREAM
 
     ref = json.loads((RESEARCH / "external-sites.json").read_text())
     assert (

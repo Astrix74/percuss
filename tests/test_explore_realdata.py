@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 from scipy.spatial.distance import cdist
 
-from checks.explore import ATLAS
-from checks.reference import TARGET
+from checks.pages.explore import ATLAS
+from checks.pages.reference import TARGET
 from percuss.anatomy.heart import alignment, load_heart
 from percuss.anatomy.sites import DETAILED, NAMES, patches
 from percuss.anatomy.torso import load_torso

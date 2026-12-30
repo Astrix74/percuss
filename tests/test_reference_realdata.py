@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from scipy.spatial import KDTree
 
-from checks.reference import TARGET, generate
+from checks.pages.reference import TARGET, generate
 from percuss.anatomy.heart import alignment, load_heart
 from percuss.anatomy.sites import CHINESE, NAMES
 from percuss.anatomy.torso import load_torso

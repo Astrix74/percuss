@@ -1,16 +1,19 @@
-"""汇总留出概率，在每人五次损失取平均后按人配对重抽。"""
+"""汇总留出概率，在每人五次损失取平均后按人配对重抽。
+
+由 uv run python -m checks origin 调用，更新 docs/research/origin-network.json。
+"""
 
 from itertools import combinations
 from pathlib import Path
 
 import numpy as np
 
-from checks.origin_models import SHUFFLES, VARIANTS
-from checks.pairs import SITES, eligible, stratified_counts, within_auc
+from checks.origin.models import SHUFFLES, VARIANTS
 from percuss.infer.locate import region
 from percuss.learn.data import Dataset, Labels
 from percuss.learn.validation import folds
 from percuss.metrics.bootstrap import Sample, interval, weights
+from percuss.metrics.pairs import SITES, eligible, stratified_counts, within_auc
 from percuss.run import save
 
 REPEATS = 5

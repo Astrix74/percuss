@@ -1,4 +1,7 @@
-"""复核虚拟病人的价值，另写一套求解，并用多组随机初值重复网络对照。"""
+"""复核虚拟病人的价值，另写一套求解，并用多组随机初值重复网络对照。
+
+运行 uv run python -m checks value-recheck 写入 runs/check/patient-recheck.json。
+"""
 
 import json
 from concurrent.futures import ProcessPoolExecutor
@@ -7,9 +10,19 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from checks.patient_groups import embedding, packaged, real_groups, untrained
-from checks.patient_value import ARMS, DRAWS, REPEATS, Arm, Group, bounds, learn, repeat
+from checks.patients.groups import real_groups
+from checks.patients.value import (
+    ARMS,
+    DRAWS,
+    REPEATS,
+    Arm,
+    Group,
+    bounds,
+    learn,
+    repeat,
+)
 from checks.published import check, rounded
+from percuss.learn.features import embedding, packaged, untrained
 
 PUBLISHED = Path("docs/research/patient-value-recheck.json")
 WAVE = (30.0, 100.0, 300.0, 1000.0, 3000.0, 10000.0, 30000.0, None)

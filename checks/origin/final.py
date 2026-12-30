@@ -1,4 +1,7 @@
-"""按预定的随包流程在全部双拍记录上选方法、训练并核对保存的模型。"""
+"""按预定的随包流程在全部双拍记录上选方法、训练并核对保存的模型。
+
+运行 uv run python -m checks origin-final 写入 runs/origin/final/。
+"""
 
 import json
 from pathlib import Path
@@ -6,9 +9,9 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from checks.origin_models import OPTIONS, SEEDS, methods
-from checks.origin_selection import PACKAGE, choose
-from checks.origin_transfer import additional, prepare_features
+from checks.origin.models import OPTIONS, SEEDS, methods
+from checks.origin.selection import PACKAGE, choose
+from checks.origin.transfer import additional, prepare_features
 from percuss.infer.ensemble import replay
 from percuss.learn.data import Dataset
 from percuss.learn.final import fit_all, full_fold

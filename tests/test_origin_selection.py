@@ -5,10 +5,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from checks import origin
-from checks.origin_models import Regression
-from checks.origin_scores import REPEATS, collect, verify_previous
-from checks.origin_selection import ORDER, PACKAGE, choose, select_fold
+from checks.origin import run as origin
+from checks.origin.models import Regression
+from checks.origin.scores import REPEATS, collect, verify_previous
+from checks.origin.selection import ORDER, PACKAGE, choose, select_fold
 from percuss.infer.waves import Waves
 from percuss.learn.data import Dataset, Labels
 from percuss.learn.validation import folds, threshold
@@ -100,12 +100,35 @@ def test_selection_holdout(tmp_path: Path, expected: str, package: bool) -> None
     assert run(y) == run(changed)
 
 
-def test_resume_and_verify(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """只补缺少的方法和外折，复核时连一个浮点数的末位变化也不能放过。"""
+def sample() -> Dataset:
+    """把相同波形和均匀轮换的部位标签交给续算与分派测试。"""
     site = np.arange(72) % 11
     y = Labels((site >= 5).astype(int), site)
     waves = Waves.single(np.zeros((len(site), 16, 40), dtype=np.float32))
-    data = Dataset(waves, waves, y, np.arange(len(site)) >= 12, 0)
+    return Dataset(waves, waves, y, np.arange(len(site)) >= 12, 0)
+
+
+def test_parallel_frequency(tmp_path: Path) -> None:
+    """只计算人数对照，确认新进程能找到移动后的模块并与单进程逐折一致。"""
+    data = sample()
+    for jobs in (1, 2):
+        root = tmp_path / str(jobs)
+        origin.store(root / "data.npz", data)
+        assert origin.run_batch(root, None, ["frequency"], 0, 1, jobs) > 0
+        assert origin.run_batch(root, None, ["frequency"], 0, 1, jobs) == 0
+    for i in range(5):
+        file = f"folds/0-{i}/frequency.npz"
+        with (
+            np.load(tmp_path / "1" / file) as first,
+            np.load(tmp_path / "2" / file) as second,
+        ):
+            for key in ("rows", "prob", "validation_rows", "validation", "threshold"):
+                np.testing.assert_array_equal(first[key], second[key])
+
+
+def test_resume_and_verify(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """只补缺少的方法和外折，复核时连一个浮点数的末位变化也不能放过。"""
+    data = sample()
     origin.store(tmp_path / "data.npz", data)
     models = {"a": Regression(), "b": Regression()}
     monkeypatch.setattr(origin, "methods", lambda _: models)
@@ -143,15 +166,14 @@ def test_shuffle_check(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """三次只置换训练折的成对标签，测试独立运行、续算和汇总。"""
     from percuss.learn.validation import Fit, Fold, Neural
 
-    site = np.arange(72) % 11
-    y = Labels((site >= 5).astype(int), site)
-    waves = Waves.single(np.zeros((len(site), 16, 40), dtype=np.float32))
-    data = Dataset(waves, waves, y, np.arange(len(site)) >= 12, 0)
+    data = sample()
     seen: dict[int, list[bytes]] = {}
 
     def fit(self: Neural, fold: Fold, shuffled: Labels) -> Fit:
         """每一轮都检查该折的标签总数和左右关系。"""
-        np.testing.assert_array_equal(np.sort(shuffled.site), np.sort(site[fold.train]))
+        np.testing.assert_array_equal(
+            np.sort(shuffled.site), np.sort(data.labels.site[fold.train])
+        )
         np.testing.assert_array_equal(shuffled.side, shuffled.site >= 5)
         seen.setdefault(fold.seed, []).append(shuffled.site.tobytes())
         return Fit(

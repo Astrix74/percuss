@@ -9,7 +9,7 @@ import pytest
 
 def test_history_lock() -> None:
     """参考文件必须同时锁定预测字节和分数，不允许用当前运行目录自签。"""
-    from checks.bench_history import check_card, reference
+    from checks.bench.history import check_card, reference
 
     cards = reference()
     assert len(cards) == 6
@@ -308,7 +308,7 @@ def test_projection_for_submission() -> None:
 
 def test_protocol_snapshot() -> None:
     """锁定原协议、真人任务的分母以及方法清单。"""
-    from checks.bench_v2 import reference, simulation_reference
+    from checks.bench.v2 import reference, simulation_reference
 
     for task, folds in simulation_reference().items():
         assert all(

@@ -9,7 +9,7 @@
 - `percuss.study.records.people` 接收公开的压缩包和诊断表，返回 250 人的数组：`x` 为 `[250, 16, 40]` 的波形，`has_pvc` 和 `has_sinus` 标记两种心跳是否检出，`left` 和 `site` 是医生记录的左右和部位。输入按 2000 Hz 处理，输出间隔 5 ms，幅度已归一化，缺失填零。
 - `percuss.study.records.cohorts` 从同一对原始文件分出 84 人的试验组和 250 人检验组。前者格式相同，用于校准和拟合简单对照。
 - `percuss.study.scoring.score` 接收试验组、检验组和校准参数，返回汇总和逐人数组。逐人数组只在内存里使用。
-- 在仓库根目录运行 `uv run python -m checks results`，由 `checks/results.py` 重算，并与 `study/results.json`、`study/bench-results.json` 逐项比较。已比较的项目全部一致返回 0，否则列出差异并返回 1。训练方法或六模型权重不齐时，跳过相应比较并明确打印。返回 0 不表示所有可选比较都已执行。
+- 在仓库根目录运行 `uv run python -m checks results`，由 `checks/clinical/results.py` 重算，并与 `study/results.json`、`study/bench-results.json` 逐项比较。已比较的项目全部一致返回 0，否则列出差异并返回 1。训练方法或六模型权重不齐时，跳过相应比较并明确打印。返回 0 不表示所有可选比较都已执行。
 
 ## 必须满足的规则
 
