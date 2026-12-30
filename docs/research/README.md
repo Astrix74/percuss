@@ -5,6 +5,7 @@
 | 想追查的问题 | 记录 |
 |---|---|
 | 用真人心电图训练网络，能不能把左右和部位判得更准？ | [结果](origin-network.md) · [事前写定的方案](origin-network-plan.md) |
+| 按人分组和按心搏分组，部位准确率差多少？ | [事前写定的方案](split-unit-plan.md) |
 | 一批虚拟病人顶得上多少位真人？ | [结果](patient-value.md) · [事前写定的方案](patient-value-plan.md) |
 | 同样的 11 类卷，外部定位方法和我们的网络各擅长什么？ | [实测结果](external-sites.md) · [事前写定的移植方案](external-sites-plan.md) |
 | 换成 15 个可选答案会怎样？怎么复核 Bench？ | [独立答卷与同批实测](bench-v2.md) |
