@@ -43,12 +43,14 @@ def test_explore_data(exploration: dict) -> None:
     assert "connect-src 'none'" in html and "default-src 'none'" in html
     files = [
         *MODEL.iterdir(),
+        *(f for f in MODEL.with_name("origin-v5").rglob("*") if f.is_file()),
+        PAGE.with_name("origin-pairs.json"),
         PAGE,
         PAGE.with_name("report.html"),
         PAGE.with_name("pairs.json"),
         PAGE.with_name("simulated-outflow.csv"),
     ]
-    assert sum(f.stat().st_size for f in files) < 20_000_000
+    assert sum(f.stat().st_size for f in files) < 40_000_000
     origins = exploration["origins"]
     assert len({o["node"] for o in origins}) == len(origins) == 192
     for patch, o in zip(np.repeat(PATCH_SITE, 4), origins, strict=True):

@@ -53,7 +53,7 @@ def locate(
 ) -> None:
     """从十二导联记录中选择早搏并生成单人报告，仅供研究和教学。"""
     from percuss.viewer.output import conclusion, html
-    from percuss.viewer.prediction import NoEctopic, report
+    from percuss.viewer.prediction import MissingBeat, report
     from percuss.viewer.record import read
 
     def integer(value: str | None, option: str) -> int | None:
@@ -84,7 +84,7 @@ def locate(
         payload = json.dumps(data, ensure_ascii=False, allow_nan=False)
         page.write_text(html(payload), encoding="utf-8")
         target.write_text(payload + "\n", encoding="utf-8")
-    except NoEctopic as error:
+    except MissingBeat as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(3) from None
     except ValueError as error:

@@ -166,7 +166,7 @@
 |---|---|---|
 | [`__init__.py`](../src/percuss/viewer/__init__.py) | 从本地记录生成单人报告，训练与校准由推断层负责。 | — |
 | [`output.py`](../src/percuss/viewer/output.py) | 用同一份结构化结果生成终端结论和离线网页。 | — |
-| [`prediction.py`](../src/percuss/viewer/prediction.py) | 核对真人检验模型及 V2 对照的文件，组合单人报告所需的数据。 | [`NoEctopic`](../src/percuss/viewer/prediction.py#L17)　自动分拍没有找到可信早搏时，停止定位并保留各组摘要。 |
+| [`prediction.py`](../src/percuss/viewer/prediction.py) | 核对真人训练模型及 V2 对照的文件，组合单人报告所需的数据。 | [`MissingBeat`](../src/percuss/viewer/prediction.py#L16)　缺少早搏或正常心跳时，停止定位并保留各组摘要。 |
 | [`record.py`](../src/percuss/viewer/record.py) | 逐行校验用户的十二导联 CSV，保留研究读取函数原有的缺值处理方式。 | [`Recording`](../src/percuss/viewer/record.py#L17)　保存标准导联顺序的波形、整数采样率和文件内的模拟标记。 |
 
 ## 十三、大语言模型离线试题

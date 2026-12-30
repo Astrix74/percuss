@@ -178,10 +178,32 @@ def test_pairs_candidates(page: Page, simulated: Path, tmp_path: Path) -> None:
         "4",
     ]
     assert "● 右冠窦 5 人" in page.locator("#pair-small").inner_text()
+    report = json.loads(EXPLORE.with_name("origin-pairs.json").read_text())
+    assert not page.locator("#pairs .pair-tools button").count()
+    assert "模拟" not in page.locator("#pairs").inner_text()
+    assert "五次交叉验证" in page.locator("#pairs").inner_text()
+    assert page.locator("#pair-groups tbody tr").evaluate_all(
+        "rs=>rs.map(r=>[...r.cells].map(c=>c.innerText))"
+    ) == [[g["name"], str(g["count"]), rate(g["real"])] for g in report["groups"]]
+    sites = report["sites"]
+    ordered = sorted(
+        report["pairs"], key=lambda r: (sites.index(r["b"]), sites.index(r["a"]))
+    )
+    buttons = page.locator("#pair-grid button")
+    assert buttons.all_text_contents() == [rate(r["real"]) for r in ordered]
+    uncertain = sum(
+        r["low"] <= 0.5 for r in ordered if {r["a"], r["b"]} <= {"LCC", "AC", "LC"}
+    )
     assert (
-        "有 3 对做过真人比较，其中 1 对没有看出能分开"
+        f"有 3 对做过真人比较，其中 {uncertain} 对没有看出能分开"
         in page.locator("#pair-candidates").inner_text()
     )
+    for i, r in enumerate(ordered):
+        buttons.nth(i).focus()
+        assert (
+            f"交叉验证为 {rate(r['real'])}，95% 区间为 {rate(r['low'])} 至 {rate(r['high'])}"
+            in page.locator("#pair-detail").inner_text()
+        )
     assert "不是对某个人的判断" in page.locator("#pairs").inner_text()
 
 
@@ -210,6 +232,6 @@ def test_pairs_layout(
       const a=light(c.color),z=light(c.backgroundColor);
       return (Math.max(a,z)+.05)/(Math.min(a,z)+.05)
     })""")
-    assert len(contrasts) == 30 and min(contrasts) >= 4.5
+    assert len(contrasts) == (30 if name == "explore" else 28) and min(contrasts) >= 4.5
     if directory := os.getenv("PERCUSS_PAIRS_SCREENSHOTS"):
         section.screenshot(path=Path(directory) / f"{name}-{theme}-{width}.png")

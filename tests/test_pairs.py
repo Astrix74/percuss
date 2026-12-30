@@ -130,7 +130,7 @@ def test_pairs_folds(tmp_path: Path) -> None:
 
 
 def test_pairs_publication(tmp_path: Path, monkeypatch) -> None:
-    """两页内嵌完全相同的汇总，写入前拒绝逐人概率、额外编号和嵌套数组。"""
+    """两页内嵌各自的汇总，写入前拒绝逐人概率、额外编号和嵌套数组。"""
     data = json.loads(pairs.OUTPUT.read_text())
     pairs.validate(data)
     assert sum(data["people"].values()) == 202
@@ -145,7 +145,12 @@ def test_pairs_publication(tmp_path: Path, monkeypatch) -> None:
             .split('id="pair-data">')[1]
             .split("</script>")[0]
         )
-        assert json.loads(raw) == data
+        expected = (
+            data if name == "explore.html" else json.loads(pairs.PACKAGE.read_text())
+        )
+        pairs.validate(expected, package=name == "report.html")
+        assert expected["people"] == data["people"]
+        assert json.loads(raw) == expected
     target = tmp_path / "pairs.json"
     monkeypatch.setattr(pairs, "OUTPUT", target)
     monkeypatch.setattr(sys, "argv", ["pairs"])
@@ -177,3 +182,17 @@ def test_pairs_groups() -> None:
         assert group["count"] == len(rows) == count
         for key in ("simulated", "real"):
             assert group[key] == round(float(np.median([r[key] for r in rows])), 4)
+
+
+def test_package_auc() -> None:
+    """逐次排名再平均，重抽时每种分法用同一批人。"""
+    rng = np.random.default_rng(312)
+    prob = rng.dirichlet(np.ones(2), size=(5, 24))
+    labels = np.arange(24) % 2
+    wins_by_pair = np.mean([wins(p, labels, 0, 1) for p in prob], axis=0)
+    draw = np.random.default_rng(0)
+    a, b = draw.integers(12, size=(2, 2000, 12))
+    expected = wins_by_pair[a[:, :, None], b[:, None, :]].mean((1, 2))
+    actual = pairs.auc(prob, labels, 0, 1, np.random.default_rng(0))
+    np.testing.assert_allclose(actual, np.r_[wins_by_pair.mean(), expected])
+    assert not np.isclose(actual[0], wins(prob.mean(0), labels, 0, 1).mean())

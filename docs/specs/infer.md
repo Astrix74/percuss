@@ -2,14 +2,15 @@
 
 ## 负责什么
 
-用有起点标签的模拟心跳训练分类器，给每个分块分配概率。用试验组选择训练设置、校准概率，提供单人答案。原始记录由[信号处理](signal.md)分拍，独立真人检验由[终考](study.md)完成。
+单人报告使用真人训练的 origin-v5，给出左右和 11 个部位的概率。模拟考试、互动页和历史复算使用按分块评分的 layerspeed-v4。原始记录由[信号处理](signal.md)分拍，独立真人检验由[终考](study.md)完成。
 
 ## 输入和输出
 
 - `percuss.infer.training.run_training` 接收数据与运行目录、进程数、耗时字典和小规模开关，返回训练目录。`percuss.infer.folds.split_cases` 按每人的心脏名、躯干编号和折号返回训练与考试下标。
 - `percuss.infer.structure.network` 创建分类器。`percuss.infer.network.probabilities` 接收网络和 `[n, 16, 40]` 数组，返回 `[n, 48]` 概率。n 为心跳对数，输入间隔 5 ms，幅度已归一化。`percuss.infer.folds.predict` 从单个权重文件完成同样的预测。
 - `percuss.infer.calibrate.fit` 接收分块概率和长度均为 n 的左右、部位标签，返回校准参数。`percuss.infer.calibrate.Calibration.apply` 调整每行概率，形状不变。
-- `percuss.infer.locate.locate(directory, pvc, sinus)` 接收模型目录、[早搏及可选正常心跳](signal.md)，返回 `percuss.infer.locate.Answer`。其中有 48 个分块概率、左侧概率、八成范围内的部位名、不下结论的原因和五个候选。每个候选包含分块编号、相关系数和 `[8, 40]` 模拟波形。
+- `percuss.infer.origin` 从同一次分拍的双拍短窗、逐拍长窗和幅度比计算 11 类概率。只用于单人报告，训练与挑选见[方案](../research/origin-network-plan.md)。
+- 仅 v4 的 `percuss.infer.locate.locate(directory, pvc, sinus)` 接收模型目录、[早搏及可选正常心跳](signal.md)，返回 `percuss.infer.locate.Answer`。其中有 48 个分块概率、左侧概率、八成范围内的部位名、不下结论的原因和五个候选。每个候选包含分块编号、相关系数和 `[8, 40]` 模拟波形。
 
 ## 必须满足的规则
 
@@ -18,7 +19,7 @@
 | INF-01 | 五折考试每折各留四颗 CT 心脏、五个躯干，训练不能使用其中任一种解剖，五折共考 500 个不同病人。 | `test_folds` |
 | INF-02 | 只看早搏时，加入训练扰动和考试噪声后，正常心跳的八路仍全为零。 | `test_augmentation`、`test_exam_noise` |
 | INF-03 | 从完整轮次的断点续训，最终参数必须与相同种子从头训练逐位一致。 | `test_checkpoint` |
-| INF-04 | 网络参数更新只使用模拟数据，试验组只参与设置选择、校准、评分和对照。 | `test_pilot_cannot_change_network_updates` |
+| INF-04 | v4 网络参数更新只使用模拟数据，试验组只参与设置选择、校准、评分和对照。 | `test_pilot_cannot_change_network_updates` |
 | INF-05 | 按种子 0 的试验组留一左右对数损失从 0、1、2 倍中选最小者，并列选较低倍数。 | `test_select_strength_by_held_out_side_loss` |
 | INF-06 | 校准后各块概率之和为 1，部位评分只纳入有明确细分记录的人。 | `test_calibration` |
 | INF-07 | “左右加人数”按其余人的计数加一分配每侧概率，用有细分记录的人配对重抽损失差。 | `test_side_and_counts_comparison` |
@@ -26,9 +27,11 @@
 | INF-09 | 试验组留一左右 AUC 至少为 0.80，左右和部位对数损失都须低于各自的人数对照。 | `uv run python -m checks inference` |
 | INF-10 | 物理检查不允许继续时，推断检查要列出五个未运行项且不能读取旧模型。 | `test_blocked_inference` |
 | INF-11 | 八成范围按概率降序取首次累计达到 0.8 的最短前缀。 | `test_candidates` |
-| INF-12 | 单人早搏与代表波形差异超限或左右最大概率低于 0.8 时，保留概率和候选并给出不下结论的原因。 | `test_abstention_keeps_predictions` |
+| INF-12 | 单人报告仅在左右最大概率低于 0.8 时不下结论，保留概率与名单。 | `test_confidence`、`test_side_threshold` |
 
 ## 关键参数和来源
+
+以下训练、考试和校准参数属于 v4。
 
 ### 网络和训练〔设定〕
 
@@ -59,10 +62,10 @@ CT 心脏编号与非平均躯干编号分别除以 5 取余数。每折取两�
 
 ### 单人答案〔设定〕
 
-每块保留 64 个模拟早搏，不足才允许重复，零个则报错。将八导联拼接后算 Pearson 相关，即去掉平均值后比较形状。差异取 1 减所有代表波形中的最高相关，门槛为试验组差异的第 95 百分位。
+origin-v5 要求同时检出早搏和正常心跳。一组网络用长窗逐拍波形与早搏对正常拍的幅度比对数，另一组用两类中位波形的短窗，从模拟网络继续训练。每组按人平均各拍和五个种子的联合概率，分别对左右与同侧部位调温，再等权平均两组的 11 类概率。左侧五列相加得左侧概率。报告按 0.5 分左右。
 
-先平均五个种子的预测再校准。按全部 15 类位置合并得到部位范围，另取概率最高的五块，各选其中最相似的早搏。优先报波形差异超限，其次报左右把握不足。没有可信早搏时由分拍环节停止。
+相似波形仅供示意。对概率最高的五个部位，各自在该部位全部分块的模拟库中选八导联拼接后 Pearson 相关最高的一拍。每块有 64 拍。相关系数不参与判断。v4 的模拟波形差异门槛在 234 人中标出 24 人，他们的左右判对率为 91.7%，其余人为 94.6%，没有显示该门槛能区分对错。
 
 ## 已知局限
 
-真人参与了选档，试验组成绩不能当独立验证。单人的相似度门槛未经独立验证，波形相似也可能[猜错部位](../research/worlds.md)。模拟距离的验收标准没有达到，见[当前进度](../roadmap.md)。
+单人模型用同一家医院的 314 人训练，报告引用[嵌套交叉验证](../research/origin-network.md)。通用考场的真人题与训练人群重合，且题目没有逐次长窗输入，不能用来评价这个模型。v4 的模拟距离验收标准没有达到，见[当前进度](../roadmap.md)。

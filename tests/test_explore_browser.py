@@ -296,6 +296,10 @@ def test_explore_reasons(page: Page) -> None:
 def test_explore_scope(page: Page, exploration: dict) -> None:
     """核对六行的分母、比例和名单长度，交代第一名、训练重叠与真人比较的局限。"""
     page.goto(PAGE)
+    assert (
+        "只学过虚拟病人，与单人报告中用真人训练的模型不同"
+        in page.locator("body").inner_text()
+    )
     top = page.locator("header").inner_text()
     assert "形成十二导联心电图，再看模型凭心电图能认出多少，为什么会认错。" in top
     assert "平均心脏的模拟" in top and "不能用于诊断" in top

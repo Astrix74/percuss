@@ -47,7 +47,7 @@ def test_report_layout(
     )
     assert page.locator("#simulated").is_visible()
     assert page.locator("#decision").inner_text() == "模型判断起点更可能在右侧。"
-    assert page.locator("#model-left").inner_text() == "<0.1%"
+    assert page.locator("#model-left").inner_text() == "0.3%"
     assert page.locator("#rule-left").inner_text() == "11.3%"
     body = page.locator("main").inner_text()
     assert (
@@ -64,8 +64,12 @@ def test_report_layout(
         "不能用于诊断",
         "234 人中的 215 人",
         "202 人",
-        "86%",
-        "5.0 个",
+        "85.8%",
+        "4.3 个",
+        "五次交叉验证",
+        "不能直接比较",
+        "约 42 人判对",
+        "约 178 人判对",
         "一家医院",
         "结构性心脏病",
         "起搏器",
@@ -74,8 +78,8 @@ def test_report_layout(
     ):
         assert value in body
     assert "48 个分块" not in body
-    assert "21.2%" in page.locator("#outside").inner_text()
-    assert "未经检验" in page.locator("#outside").inner_text()
+    assert "其他起点也会得到一份名单" in page.locator("#assumption").inner_text()
+    assert not page.locator("#outside").count()
     assert page.locator("#groups tr").count() == 2
     assert page.locator("#traces polyline").count() == 24
     assert page.locator("#overlay polyline").count() == 24
@@ -84,7 +88,7 @@ def test_report_layout(
     assert "percuss locate RECORD.csv --fs 2000 --beat 编号 --out report.html" in (
         page.locator("#command").text_content() or ""
     )
-    assert page.locator("#hashes dd").count() == 7
+    assert page.locator("#hashes dd").count() == 5
     assert not page.locator("#simulation,#spread,#time").count()
     assert page.locator("#map").evaluate(
         "e=>e.getBoundingClientRect().right<=document.querySelector('#sites').getBoundingClientRect().left"
@@ -98,22 +102,17 @@ def test_report_layout(
         page.screenshot(path=Path(directory) / f"{theme}-{width}.png", full_page=True)
 
 
-@pytest.mark.parametrize(
-    "case", ["abstain", "no_sinus", "disagree", "manual", "no_webgl"]
-)
+@pytest.mark.parametrize("case", ["abstain", "disagree", "manual", "no_webgl"])
 def test_report_variants(page: Page, example: Path, tmp_path: Path, case: str) -> None:
-    """把不确定性、缺拍和改选明确展示。无 WebGL 时保留全部文字和波形。"""
+    """把不确定性和改选明确展示。无 WebGL 时保留全部文字和波形。"""
     data = json.loads(example.with_suffix(".json").read_text())
     if case == "abstain":
         data.update(left=0.49, abstain="左右两侧的概率都低于八成")
-    if case == "no_sinus":
-        data["leads"]["sinus"] = None
-        data["record"]["sinus"] = None
     if case == "disagree":
         data["v2"]["left"] = 0.72
     if case == "manual":
         data["record"]["manual"] = True
-        data["record"]["warnings"].append("真人检验没有包含人工改选的情况。")
+        data["record"]["warnings"].append("交叉验证没有包含人工改选的情况。")
     if case == "no_webgl":
         page.add_init_script("HTMLCanvasElement.prototype.getContext=()=>null")
     injected = '</script><script>window.injected=1</script>"&\u2028\u2029'
@@ -133,20 +132,17 @@ def test_report_variants(page: Page, example: Path, tmp_path: Path, case: str) -
             and "更可能" not in decision
         )
         assert page.locator("#model-left").inner_text() == "49.0%"
-        assert "57 人，判对 42 人" in page.locator("#direction").inner_text()
-        assert "177 人" not in page.locator("#direction").inner_text()
+        assert "约 30 人，约 24 人判对" in page.locator("#direction").inner_text()
+        assert "204 人" not in page.locator("#direction").inner_text()
         caution = page.locator("#locations > p").first
         assert caution.is_visible()
         assert (
             caution.inner_text()
             == "模型对这份记录不下结论，名单只供查看，不能当作判断。"
         )
-    if case in ("manual", "no_sinus"):
+    if case == "manual":
         body = page.locator("body").inner_text()
-        assert "177 人" not in body and "86%" not in body and "234 人中的" not in body
-    if case == "no_sinus":
-        assert "未找到正常心跳" in page.locator("#beat-title").inner_text()
-        assert page.locator("#traces .sinus").count() == 0
+        assert "204 人" not in body and "85.8%" not in body and "234 人中的" not in body
     if case == "disagree":
         assert "方向不一致" in decision
     if case == "manual":
@@ -159,29 +155,19 @@ def test_report_variants(page: Page, example: Path, tmp_path: Path, case: str) -
         assert page.locator("#overlay polyline").count() == 24
 
 
-@pytest.mark.parametrize("left", [0.2, 0.8, 0.99999, None])
-def test_confidence(
-    page: Page, example: Path, tmp_path: Path, left: float | None
-) -> None:
-    """边界两侧都算八成把握，模拟心跳差别过大时不套用真人检验正确人数。"""
+@pytest.mark.parametrize("left", [0.2, 0.8, 0.99999])
+def test_confidence(page: Page, example: Path, tmp_path: Path, left: float) -> None:
+    """八成边界计入高把握组，分别引用交叉验证和原 V2 检验。"""
     data = json.loads(example.with_suffix(".json").read_text())
-    if left is None:
-        data.update(left=0.98, abstain="与最接近的模拟心跳差别过大")
-    else:
-        data["left"] = left
+    data["left"] = left
     path = tmp_path / "confidence.html"
     path.write_text(html(json.dumps(data)))
     page.goto(path.as_uri())
     section = page.locator("#direction").inner_text()
-    if left is None:
-        assert data["abstain"] in section
-        assert "真人检验" not in section and "判对" not in section
-        assert "名单只供查看" in page.locator("#locations").inner_text()
-    else:
-        assert "177 人，判对 173 人" in section and "57 人" not in section
-        assert "234 人中的 215 人" in section
-        assert "概率接近 0 或 100% 也不代表确定" in section
-        assert "名单只供查看" not in page.locator("#locations").inner_text()
+    assert "约 204 人，约 197 人判对" in section and "约 30 人" not in section
+    assert "234 人中的 215 人" in section
+    assert "概率接近 0 或 100% 也不代表确定" in section
+    assert "名单只供查看" not in page.locator("#locations").inner_text()
 
 
 def test_duration_display(page: Page, example: Path, tmp_path: Path) -> None:
@@ -201,22 +187,17 @@ def test_duration_display(page: Page, example: Path, tmp_path: Path) -> None:
 
 
 def test_match_order(page: Page, example: Path) -> None:
-    """JSON 保留分块概率顺序，页面单独按相关系数降序编号并对应正确波形。"""
+    """JSON 保留部位概率顺序，页面单独按相关系数降序编号并对应正确波形。"""
     page.goto(example.as_uri())
     data = json.loads(example.with_suffix(".json").read_text())
     matches = data["matches"]
-    assert [round(m["correlation"], 3) for m in matches] == [
-        0.927,
-        0.904,
-        0.886,
-        0.882,
-        0.894,
-    ]
+    assert [m["site"] for m in matches] == [s["name"] for s in data["sites"][:5]]
+    assert "仅作示意" in page.locator("#similar").inner_text()
     ordered = sorted(matches, key=lambda m: -m["correlation"])
     assert page.locator("#matches strong").all_text_contents() == [
         f"{m['correlation']:.3f}" for m in ordered
     ]
-    assert "概率最高的五个分块" in page.locator(".compare").locator("..").inner_text()
+    assert "概率最高的五个部位" in page.locator(".compare").locator("..").inner_text()
     button = page.locator("#matches button").nth(2)
     button.press("Enter")
     assert button.inner_text().startswith("3.")
@@ -350,8 +331,8 @@ def test_site_keyboard(page: Page, example: Path) -> None:
     assert [s.strip() for s in labels[:11]] == [
         s["name"]
         for s in sorted(
-            (s for s in data["sites"] if s["conditional"] is not None),
-            key=lambda s: -s["conditional"],
+            data["sites"],
+            key=lambda s: -s["probability"],
         )
     ]
     assert page.locator("#sites [data-candidate=true]").count() == sum(
@@ -362,8 +343,8 @@ def test_site_keyboard(page: Page, example: Path) -> None:
     choice.press("Enter")
     assert choice.get_attribute("aria-pressed") == "true"
     assert choice.evaluate("b=>getComputedStyle(b).outlineStyle") == "solid"
-    assert "右室流出道游离壁" in page.locator("#selection").inner_text()
-    assert "39.5%" in page.locator("#selection").inner_text()
+    assert "肺动脉瓣右窦" in page.locator("#selection").inner_text()
+    assert "21.2%" in page.locator("#selection").inner_text()
     assert initial != drawing(page, "#map")
     assert page.locator("#sites .track i").count() == 11
     trace = page.locator("#overlay .sinus").first

@@ -10,17 +10,17 @@ from scipy.spatial.distance import cdist
 from checks.explore import ATLAS
 from checks.reference import TARGET
 from percuss.anatomy.heart import alignment, load_heart
-from percuss.anatomy.sites import patches
+from percuss.anatomy.sites import DETAILED, NAMES, patches
 from percuss.anatomy.torso import load_torso
 from percuss.audit.worlds import arrival, changes, moved, raised
 from percuss.infer.bundle import MODEL, verify
-from percuss.infer.locate import locate
+from percuss.infer.locate import locate, region
+from percuss.metrics.classification import detailed
 from percuss.physics.activation import Tissue
 from percuss.physics.ecg import ecg
 from percuss.physics.leadfield import Grid, cached_boundary
 from percuss.signal.prepare import INDEPENDENT, prepare
 from percuss.simulate.patient import Pose, position
-from percuss.viewer.prediction import sites
 
 pytestmark = pytest.mark.realdata
 
@@ -99,8 +99,7 @@ def test_explore_physics(exploration: dict) -> None:
                 expected_answer = world["answers"][i]
                 assert expected_answer["left"] == pytest.approx(answer.left, abs=1e-6)
                 assert expected_answer["reason"] == answer.abstain
-                rows, _ = sites(answer)
-                ordered = sorted(
-                    (r for r in rows if r["candidate"]), key=lambda r: -r["conditional"]
-                )
-                assert expected_answer["list"] == [r["name"] for r in ordered]
+                prob = detailed(answer.patches[None])[0]
+                assert expected_answer["list"] == [
+                    NAMES[i] for i in DETAILED[region(prob)]
+                ]

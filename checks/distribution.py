@@ -15,6 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 def check_archives(dist: Path) -> None:
     """按清单逐字节验证运行资源，禁止把开发机目录或原始记录带入压缩包。"""
     (wheel,) = dist.glob("*.whl")
+    if wheel.stat().st_size > 40_000_000:
+        raise ValueError("含两套模型的安装包超过 40 MB")
     (source,) = dist.glob("*.tar.gz")
     with tarfile.open(source) as archive:
         paths = set()
@@ -54,6 +56,31 @@ def check_archives(dist: Path) -> None:
         "docs/research/comparisons.json",
         "docs/research/comparison-plan.md",
         "docs/research/svm-plan.md",
+        "docs/research/origin-network-plan.md",
+        "docs/research/origin-network.md",
+        "docs/research/origin-network.json",
+        "checks/origin.py",
+        "checks/origin_final.py",
+        "checks/origin_founder.py",
+        "checks/origin_models.py",
+        "checks/origin_scores.py",
+        "checks/origin_selection.py",
+        "checks/origin_transfer.py",
+        "tests/test_origin.py",
+        "tests/test_origin_founder.py",
+        "tests/test_origin_package.py",
+        "tests/test_origin_selection.py",
+        "tests/test_viewer_realdata.py",
+        "src/percuss/infer/structure.py",
+        "src/percuss/infer/waves.py",
+        "src/percuss/infer/ensemble.py",
+        "src/percuss/infer/origin.py",
+        "src/percuss/infer/origin-v5/model.json",
+        "src/percuss/infer/origin-v5/per-beat/settings.json",
+        "src/percuss/infer/origin-v5/per-beat/weights.safetensors",
+        "src/percuss/infer/origin-v5/transfer/settings.json",
+        "src/percuss/infer/origin-v5/transfer/weights.safetensors",
+        "src/percuss/viewer/origin-pairs.json",
         "docs/release.md",
         "viewer/explore.bin",
         "checks/literature.py",
@@ -178,9 +205,14 @@ def smoke(python: Path) -> None:
             raise ValueError("独立答卷核对失败")
         data = json.loads((work / "report.json").read_text())
         if (
-            len(data["patches"]) != 48
+            data["version"] != 2
+            or data["model"]["name"] != "origin-v5"
             or not data["record"]["simulated"]
-            or abs(sum(data["patches"]) - 1) > 1e-6
+            or {"patches", "outside", "conditional"}.intersection(data)
+            or len(data["sites"]) != 11
+            or len({s["name"] for s in data["sites"]}) != 11
+            or any("conditional" in s for s in data["sites"])
+            or abs(sum(s["probability"] for s in data["sites"]) - 1) > 1e-6
         ):
             raise ValueError("模拟报告不完整")
         if not all(

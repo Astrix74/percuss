@@ -30,9 +30,6 @@ def conclusion(data: dict) -> str:
     record = data["record"]
     lines = ["模拟数据"] if record["simulated"] else []
     for key, title in (("pvc", "选中的早搏"), ("sinus", "对照的正常心跳")):
-        if record[key] is None:
-            lines.append("未找到正常心跳。")
-            continue
         group = record["groups"][record[key] - 1]
         lines.append(
             f"{title}：第 {group['number']} 组，{group['count']} 次，宽度 {group['width']} ms"
@@ -46,24 +43,28 @@ def conclusion(data: dict) -> str:
             f"左右：{decision}模型给左侧的概率 {percent(p)}，只看 V2 的规则 {percent(rule)}。",
         ]
     )
-    comparable = not reason or reason == "左右两侧的概率都低于八成"
-    if comparable and (p >= 0.5) != (rule >= 0.5):
+    if (p >= 0.5) != (rule >= 0.5):
         lines.append("模型与 V2 规则的方向不一致。")
     if reason:
         lines.append("名单只供查看，不能当作判断。")
-    lines.append("候选部位，合计至少 80%，假定起点属于检验过的 11 个部位：")
+    lines.append("候选部位，合计至少 80%，假定起点属于这 11 个部位：")
     candidates = [s for s in data["sites"] if s["candidate"]]
     width = max(len(CHINESE[s["name"]]) for s in candidates)
     for site in candidates:
         name = CHINESE[site["name"]]
         lines.append(
-            f"  {name}{'  ' * (width - len(name) + 1)}{percent(site['conditional'])}"
+            f"  {name}{'  ' * (width - len(name) + 1)}{percent(site['probability'])}"
         )
-    if comparable and not record["manual"] and record["sinus"] is not None:
-        group = (
-            "至少八成的 177 人里左右判对 173 人"
-            if max(p, 1 - p) >= 0.8
-            else "不到八成的 57 人里左右判对 42 人"
+    if (e := data["evidence"]) and not record["manual"]:
+        sure = max(p, 1 - p) >= 0.8
+        key = "confident" if sure else "uncertain"
+        lines.extend(
+            [
+                "",
+                f"同一家医院 {e['patients']} 人五次交叉验证的平均结果，左侧 {e['left']} 人中约 {e['left_correct']:.0f} 人判对，右侧 {e['right']} 人中约 {e['right_correct']:.0f} 人判对。",
+                f"把握{'至少' if sure else '不到'}八成的约 {e[key]:.0f} 人中，约 {e[key + '_correct']:.0f} 人判对。",
+                f"已知部位的 {e['named']} 人中，名单覆盖率 {e['coverage']:.1%}，平均列出 {e['size']:.1f} 个部位。",
+                f"V2 规则在原真人检验中判对 {e['patients']} 人中的 {e['v2_correct']} 人。两种评估方法不同，不能直接比较。",
+            ]
         )
-        lines.extend(["", f"真人检验中，把握{group}，这种名单有 86% 包含真实部位。"])
     return "\n".join(lines)

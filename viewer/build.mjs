@@ -4,11 +4,17 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { build } from "vite";
 
 const reference = read("reference.json");
-const comparisons = JSON.stringify(JSON.parse(read("../src/percuss/viewer/pairs.json"))).replaceAll(
-  "<",
-  "\\u003c",
-);
-const pairs = read("pairs.html").replace("@@comparisons@@", comparisons);
+// 单人报告只使用真人交叉验证汇总，互动页保留 v4 的两种数据来源。
+function comparisons(explore) {
+  const file = explore ? "pairs.json" : "origin-pairs.json";
+  const values = JSON.stringify(JSON.parse(read("../src/percuss/viewer/" + file))).replaceAll("<", "\\u003c");
+  return read("pairs.html")
+    .replace("@@comparisons@@", values)
+    .replaceAll("@@number@@", explore ? "图 2" : "图 4")
+    .replace("@@columns@@", explore ? "<th>模拟</th><th>真人检验</th>" : "<th>交叉验证</th>")
+    .replace("@@modes@@", explore ? '<div role="group" aria-label="比较数据来源"><button aria-pressed="true">真人检验</button><button aria-pressed="false">模拟</button></div>' : "")
+    .replace("@@source@@", explore ? "真人和模拟数据均来自有部位记录的心跳。真人统计是在真人检验后才定的。" : "统计来自同一家医院有部位记录的病人。五次交叉验证各自只用留出预测，分别计算后取平均。");
+}
 
 // 按 UTF-8 读取源码，换行与浏览器解析 HTML 后一致。
 function read(file) {
@@ -36,7 +42,7 @@ async function page(name, entry, template) {
   const script = bundle.output[0].code.replace(/<\/script/gi, "<\\/script");
   const style = read("style.css") + read("pairs.css") + (explore ? read("explore.css") : "");
   const fields = {
-    pairs: pairs.replaceAll("@@number@@", explore ? "图 2" : "图 4"),
+    pairs: comparisons(explore),
     script,
     style,
     codeHash: digest(script),

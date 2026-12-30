@@ -1,4 +1,4 @@
-"""从模拟检验和公开的真人记录生成两页共用的部位比较汇总。"""
+"""分别生成互动页的 v4 部位比较和单人报告的交叉验证汇总。"""
 
 import argparse
 import json
@@ -17,6 +17,7 @@ from percuss.simulate.library import assignments
 from percuss.study.records import people
 
 OUTPUT = Path("src/percuss/viewer") / "pairs.json"
+PACKAGE = OUTPUT.with_name("origin-pairs.json")
 TRAIN = Path("runs/library-layerspeed-v4/train-4500-paired")
 SITES = [NAMES[i] for i in DETAILED]
 GROUPS = ("一左一右", "同在左侧", "同在右侧")
@@ -32,16 +33,20 @@ def auc(
     """只用两处的对数概率比计算秩和。首项是原样本，其后按部位分别有放回重抽。"""
     groups = []
     for label in (a, b):
-        rows = prob[site == label]
-        if not len(rows):
+        rows = prob[..., site == label, :]
+        if not rows.shape[-2]:
             raise ValueError("比较的两个部位都必须有样本。")
-        score = np.log(rows[:, a] / rows[:, b])
+        score = np.log(rows[..., a] / rows[..., b])
         if rng is not None:
-            score = np.vstack([score, rng.choice(score, size=(RESAMPLES, len(score)))])
+            # 每次重抽在各分法复用同一批人，保留同一个人的五次预测之间的相关性。
+            n = score.shape[-1]
+            index = np.vstack([np.arange(n), rng.integers(n, size=(RESAMPLES, n))])
+            score = score[..., index]
         groups.append(score)
     n, m = (v.shape[-1] for v in groups)
     ranks = rankdata(np.concatenate(groups, axis=-1), axis=-1)
-    return np.atleast_1d((ranks[..., :n].mean(axis=-1) - (n + 1) / 2) / m)
+    values = (ranks[..., :n].mean(axis=-1) - (n + 1) / 2) / m
+    return np.atleast_1d(values.mean(axis=0) if prob.ndim == 3 else values)
 
 
 def eligible(people: dict) -> list[str]:
@@ -58,11 +63,19 @@ def human(archive: Path, diagnosis: Path) -> dict:
         predict(MODEL / f"model-{i}.safetensors", rows["x"][keep]) for i in range(5)
     ]
     prob = calibrated(np.mean(seeds, axis=0, dtype=float))
-    counts = {NAMES[i]: int(np.sum(site == i)) for i in DETAILED}
+    return comparisons(
+        prob[..., DETAILED],
+        np.where(np.isin(site, DETAILED), np.searchsorted(DETAILED, site), -1),
+    )
+
+
+def comparisons(prob: np.ndarray, site: np.ndarray) -> dict:
+    """同一人的多种分法先各自排名，再平均逐对的 AUC。"""
+    counts = {name: int(np.sum(site == i)) for i, name in enumerate(SITES)}
     pairs = []
     rng = np.random.default_rng(RESAMPLE_SEED)
     for a, b in combinations(eligible(counts), 2):
-        scores = auc(prob, site, NAMES.index(a), NAMES.index(b), rng)
+        scores = auc(prob, site, SITES.index(a), SITES.index(b), rng)
         low, high = np.quantile(scores[1:], [0.025, 0.975])
         pairs.append(
             {
@@ -74,6 +87,34 @@ def human(archive: Path, diagnosis: Path) -> dict:
             }
         )
     return {"people": counts, "pairs": pairs}
+
+
+def package_summary(path: Path, archive: Path, diagnosis: Path) -> dict:
+    """只读随包流程在外折留下的预测，按检验组行号与五种分法核对。"""
+    from percuss.learn.records import dataset
+    from percuss.learn.validation import folds
+
+    data = dataset(archive, diagnosis)
+    rows = np.flatnonzero(data.test)
+    with np.load(path, allow_pickle=False) as z:
+        if not np.array_equal(z["rows"], np.tile(rows, 5)) or not np.array_equal(
+            z["repeat"], np.repeat(np.arange(5), len(rows))
+        ):
+            raise ValueError("留出预测的行号或分法不一致。")
+        for r in range(5):
+            for i, fold in enumerate(folds(data.test, r)):
+                mask = (z["repeat"] == r) & (z["fold"] == i)
+                if not np.array_equal(z["rows"][mask], fold.test):
+                    raise ValueError("留出预测的外折不一致。")
+        prob = z["site"].reshape(5, len(rows), 11)
+        if not (np.all(prob > 0) and np.allclose(prob.sum(-1), 1)):
+            raise ValueError("十一部位概率无效。")
+    source = comparisons(prob, data.labels.site[rows])
+    return {
+        **source,
+        "sites": eligible(source["people"]),
+        "groups": groups(source["pairs"], package=True),
+    }
 
 
 def simulations(root: Path, sites: list[str]) -> dict:
@@ -100,7 +141,7 @@ def simulations(root: Path, sites: list[str]) -> dict:
     return {pair: round(float(np.mean(values)), 4) for pair, values in scores.items()}
 
 
-def groups(pairs: list[dict]) -> list[dict]:
+def groups(pairs: list[dict], *, package: bool = False) -> list[dict]:
     """按两处的左右归属分组，用发布表中的同一组数字计算中位数。"""
     left = side(np.arange(len(NAMES)))
     buckets: list[list[dict]] = [[], [], []]
@@ -110,7 +151,7 @@ def groups(pairs: list[dict]) -> list[dict]:
     result = []
     for name, rows in zip(GROUPS, buckets, strict=True):
         item = {"name": name, "count": len(rows)}
-        for key in ("simulated", "real"):
+        for key in ("real",) if package else ("simulated", "real"):
             item[key] = (
                 round(float(np.median([r[key] for r in rows])), 4) if rows else None
             )
@@ -118,7 +159,7 @@ def groups(pairs: list[dict]) -> list[dict]:
     return result
 
 
-def validate(data: dict) -> None:
+def validate(data: dict, *, package: bool = False) -> None:
     """写出前限定所有键、行数和标量类型，拒绝夹带逐人字段或数组。"""
     if set(data) != {"people", "sites", "pairs", "groups"} or set(
         data["people"]
@@ -132,21 +173,21 @@ def validate(data: dict) -> None:
         or len(data["pairs"]) != len(sites) * (len(sites) - 1) // 2
     ):
         raise ValueError("部位或比较数量与人数不符。")
+    metrics = (
+        {"real", "low", "high"} if package else {"real", "low", "high", "simulated"}
+    )
     for row, (a, b) in zip(data["pairs"], combinations(sites, 2), strict=True):
-        if set(row) != {"a", "b", "real", "low", "high", "simulated"} or (
+        if set(row) != {"a", "b"} | metrics or (
             row["a"],
             row["b"],
         ) != (a, b):
-            raise ValueError("每对只能保存两个部位名称和四项统计。")
+            raise ValueError("每对只能保存两个部位名称和统计值。")
         if (
-            not all(
-                type(row[k]) in (float, int) and 0 <= row[k] <= 1
-                for k in ("real", "simulated", "low", "high")
-            )
+            not all(type(row[k]) in (float, int) and 0 <= row[k] <= 1 for k in metrics)
             or row["low"] > row["high"]
         ):
             raise ValueError("AUC 和区间端点必须是零到一之间的单个数值。")
-    if data["groups"] != groups(data["pairs"]):
+    if data["groups"] != groups(data["pairs"], package=package):
         raise ValueError("三组汇总与逐对比较不一致。")
 
 
@@ -168,11 +209,26 @@ def generate(source: dict, root: Path) -> dict:
 def main() -> None:
     """默认只更新模拟结果，同时给出两份公开文件时才重算真人汇总。"""
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--package",
+        type=Path,
+        help="指定随包流程的外折预测，只重算单人报告的真人比较。",
+    )
     parser.add_argument("--archive", type=Path, help="指定原始心电图压缩包。")
     parser.add_argument("--diagnosis", type=Path, help="指定原始诊断表。")
     args = parser.parse_args()
     if bool(args.archive) != bool(args.diagnosis):
         parser.error("请同时指定 --archive 和 --diagnosis。")
+    if args.package:
+        if not args.archive:
+            parser.error("随包流程需要两份公开原件。")
+        data = package_summary(args.package, args.archive, args.diagnosis)
+        validate(data, package=True)
+        PACKAGE.write_text(
+            json.dumps(data, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
+        )
+        print(f"已将 {len(data['pairs'])} 对部位的交叉验证汇总写入 {PACKAGE.name}。")
+        return
     verify()
     source = (
         human(args.archive, args.diagnosis)

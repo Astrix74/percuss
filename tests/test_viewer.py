@@ -13,10 +13,9 @@ from typer.testing import CliRunner
 
 from percuss.anatomy.sites import DETAILED, NAMES, PATCH_SITE
 from percuss.cli import app
-from percuss.infer import bundle
-from percuss.infer.locate import locate
-from percuss.metrics.classification import detailed
-from percuss.signal.beats import Cluster, choose, read_csv, split
+from percuss.infer import bundle, origin
+from percuss.infer.locate import similarity
+from percuss.signal.beats import Cluster, paired_windows, read_csv
 from percuss.signal.prepare import LEADS
 from percuss.viewer.record import parse
 
@@ -159,23 +158,38 @@ def test_manual_group(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
             ]
         )
     ]
-    monkeypatch.setattr(beats, "split", lambda *_: groups)
+    signal = np.random.default_rng(10).normal(size=(12, 18000))
+    positions = [
+        np.arange(g.count) * 600 + 800 + i * 2500 for i, g in enumerate(groups)
+    ]
+    calls = []
+
+    def detect(*_):
+        """每次调用只做一次检测，给每组各自的峰位置。"""
+        calls.append(1)
+        return groups, signal, positions
+
+    monkeypatch.setattr(beats, "_groups", detect)
     for num, reason in [("0", "编号"), ("6", "编号"), ("4", "边界"), ("1", "宽度")]:
         assert reason in run(path, "--fs", "500", "--beat", num, code=2)
     assert "整数" in run(path, "--fs", "500", "--beat", "三", code=2)
+    calls.clear()
     run(path, "--fs", "500", "--beat", "5")
+    assert len(calls) == 1
     data = json.loads((tmp_path / "result.json").read_text())
     record = data["record"]
     assert record["manual"] and (record["pvc"], record["sinus"]) == (5, 1)
     assert "人工" in str(record["warnings"])
-    assert data["abstain"] == "与最接近的模拟心跳差别过大"
-    assert data["left"] is not None and len(data["sites"]) == 15
+    assert data["evidence"] is None and len(data["sites"]) == 11
+    pair = beats.Segmentation(groups, signal, positions).windows(groups[4], groups[0])
+    assert len(pair.pvc) == groups[4].count
+    assert data["left"] == origin.probabilities([pair])[0, :5].sum()
     assert np.array_equal(data["leads"]["pvc"], groups[4].beat("ectopic").signal)
     assert np.array_equal(data["leads"]["sinus"], groups[0].beat("sinus").signal)
 
 
 def test_no_sinus(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """只检出可信早搏时保留定位，说明缺少正常心跳。"""
+    """只检出可信早搏时停止并给出分组，不写任何报告。"""
     from percuss.signal import beats
 
     path = tmp_path / "record.csv"
@@ -183,12 +197,28 @@ def test_no_sinus(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     group = Cluster(
         2, 135, 245, True, 1.0, np.random.default_rng(3).normal(size=(12, 460))
     )
-    monkeypatch.setattr(beats, "split", lambda *_: [group])
-    run(path, "--fs", "500")
-    data = json.loads((tmp_path / "result.json").read_text())
-    assert data["record"]["sinus"] is data["leads"]["sinus"] is None
-    assert "正常心跳" in str(data["record"]["warnings"])
-    assert data["left"] == locate(MODEL, group.beat("ectopic")).left
+    monkeypatch.setattr(beats, "_groups", lambda *_: ([group], x, []))
+    x = np.zeros((12, 3000))
+    message = run(path, "--fs", "500", code=3)
+    assert "未找到正常心跳" in message and "第 1 组 2 次，宽度 110 ms" in message
+    assert (
+        not (tmp_path / "result.json").exists()
+        and not (tmp_path / "result.html").exists()
+    )
+
+
+def test_origin_package(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """每个发布文件都必须逐字节校验，损坏时拒绝运行。"""
+    model = shutil.copytree(origin.MODEL, tmp_path / origin.MODEL.name)
+    monkeypatch.setattr(origin, "MODEL", model)
+    for name, expected in origin.SHA256.items():
+        file = model / name
+        raw = file.read_bytes()
+        assert sha256(raw).hexdigest() == expected
+        file.write_bytes(raw[:-1])
+        with pytest.raises(RuntimeError, match="校验"):
+            origin.verify()
+        file.write_bytes(raw)
 
 
 def test_frozen_package(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -234,8 +264,8 @@ def test_simulated_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     assert r["simulated"] and not r["manual"] and r["fs"] == 2000
     assert r["duration"] == 5.5 and r["pvc"] != r["sinus"] and r["sinus"] is not None
     assert data["abstain"] is None and data["left"] < 0.2
-    assert data["model"]["name"] == MODEL.name
-    assert len(data["model"]["sha256"]) == 7 and data["version"] == 1
+    assert data["model"]["name"] == "origin-v5"
+    assert data["version"] == 2 and data["model"]["sha256"] == origin.SHA256
     assert len(data["matches"]) == 5
     assert np.shape(data["matches"][0]["wave"]) == (8, 40)
     assert np.shape(data["leads"]["pvc"]) == (8, 40)
@@ -257,29 +287,71 @@ def test_exam_candidates(tmp_path: Path) -> None:
     run(path, "--fs", "2000")
     data = json.loads((tmp_path / "result.json").read_text())
     assert not data["record"]["simulated"]
-    pvc, sinus = choose(split(read_csv(path)))
-    assert pvc and sinus
-    answer = locate(MODEL, pvc.beat("ectopic"), sinus.beat("sinus"))
-    assert data["left"] == answer.left and np.array_equal(
-        data["patches"], answer.patches
-    )
-    probs = detailed(answer.patches[None])[0]
+    pair = paired_windows(read_csv(path))
+    assert pair is not None
+    probs = origin.probabilities([pair])[0]
+    assert data["left"] == probs[:5].sum()
+    assert not {"patches", "outside"} & data.keys()
+    assert all("conditional" not in row for row in data["sites"])
     order = np.argsort(-probs, kind="stable")
     size = 1 + int((probs[order].cumsum() < 0.8).sum())
-    expected = [NAMES[i] for i in DETAILED[order[:size]]]
-    assert expected != answer.region
-    assert [s["name"] for s in data["sites"] if s["candidate"]] == expected
-    sites = {s["name"]: s for s in data["sites"]}
-    assert set(sites) == set(NAMES)
-    for i, name in enumerate(NAMES):
-        s = sites[name]
-        assert s["probability"] == pytest.approx(answer.patches[PATCH_SITE == i].sum())
-        assert s["side"] == ("左" if i < 6 or i == 13 else "右")
-        if i in DETAILED:
-            assert s["conditional"] == pytest.approx(probs[list(DETAILED).index(i)])
-        else:
-            assert s["conditional"] is None and not s["candidate"]
-    assert data["outside"] == pytest.approx(
-        sum(sites[k]["probability"] for k in ("NCC", "RVOTOther", "LV", "RV"))
+    assert [s["name"] for s in data["sites"] if s["candidate"]] == [
+        NAMES[i] for i in DETAILED[order[:size]]
+    ]
+    assert [s["name"] for s in data["sites"]] == [NAMES[i] for i in DETAILED[order]]
+    np.testing.assert_array_equal(
+        [s["probability"] for s in data["sites"]], probs[order]
     )
-    assert "未经检验" in str(data["record"]["warnings"])
+    assert probs.sum() == pytest.approx(1)
+    with np.load(MODEL / "calibration.npz") as z:
+        examples = z["examples"]
+    scores = similarity(pair.short[:8], examples)[0]
+    for m, i in zip(data["matches"], DETAILED[order[:5]], strict=True):
+        assert m["site"] == NAMES[i]
+        mask = PATCH_SITE == i
+        assert m["correlation"] == pytest.approx(scores[mask].max())
+        np.testing.assert_array_equal(
+            m["wave"], examples[mask].reshape(-1, 8, 40)[scores[mask].argmax()]
+        )
+    assert "其他起点" in str(data["record"]["warnings"])
+
+
+@pytest.mark.parametrize("left", [0.2, 0.2001, 0.5, 0.7999, 0.8])
+def test_side_threshold(monkeypatch: pytest.MonkeyPatch, left: float) -> None:
+    """左右恰好八成就给出判断，模拟波形相关再低也不触发额外拒绝。"""
+    from percuss.viewer.prediction import report
+    from percuss.viewer.record import read
+
+    prob = np.zeros((1, 11))
+    prob[0, [0, 5]] = [left, 1 - left]
+    monkeypatch.setattr(origin, "probabilities", lambda _: prob)
+    monkeypatch.setattr(origin, "similarity", lambda *_: np.zeros((1, 48, 64)))
+    result = report(read(EXAMPLE, None), None)
+    assert bool(result["abstain"]) == (0.2 < left < 0.8)
+    assert len(result["sites"]) == 11
+
+
+def test_record_scale() -> None:
+    """整份记录换单位后，部位、左右和 V2 规则的概率都保持不变。"""
+    from dataclasses import replace
+
+    from percuss.viewer.prediction import report
+    from percuss.viewer.record import read
+
+    record = read(EXAMPLE, None)
+
+    def values(factor: float) -> list[float]:
+        """取出全部概率，避免仅核对名单。"""
+        r = report(replace(record, signal=record.signal * factor), None)
+        return [
+            r["left"],
+            r["v2"]["left"],
+            *[
+                s["probability"]
+                for s in sorted(r["sites"], key=lambda row: row["name"])
+            ],
+        ]
+
+    base = values(1.0)
+    for factor in (1e-200, 0.001, 3.7, 1000, 1e200):
+        np.testing.assert_allclose(values(factor), base, atol=1e-6, rtol=0)

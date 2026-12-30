@@ -1,4 +1,4 @@
-// 在单人报告和互动页显示同一份部位比较，名单只影响标记和默认选中项。
+// 在单人报告和互动页分别显示各自的部位比较，名单只影响标记和默认选中项。
 import { byId, names, text } from "./shared";
 
 // 由浅至深，五个百分点一档。
@@ -20,7 +20,7 @@ interface Pair {
   a: string;
   b: string;
   real: number;
-  simulated: number;
+  simulated?: number;
   low: number;
   high: number;
 }
@@ -29,7 +29,7 @@ interface Pair {
 interface Comparison {
   sites: string[];
   people: Record<string, number>;
-  groups: { name: string; count: number; real: number | null; simulated: number | null }[];
+  groups: { name: string; count: number; real: number | null; simulated?: number | null }[];
   pairs: Pair[];
 }
 
@@ -47,6 +47,7 @@ function verdict(row: Pair) {
 // 建立下三角表。切换数据来源时仍显示同一对的详细比较。
 export function pairs(candidates?: string[]) {
   const data: Comparison = JSON.parse(byId("pair-data").textContent!);
+  const source = candidates ? "交叉验证" : "真人检验";
   const chosen = new Set(candidates);
   const listed = data.pairs.filter((row) => chosen.has(row.a) && chosen.has(row.b));
   if (candidates) {
@@ -63,7 +64,7 @@ export function pairs(candidates?: string[]) {
     tr.append(
       th,
       text("td", String(group.count)),
-      text("td", rate(group.simulated)),
+      ...(group.simulated === undefined ? [] : [text("td", rate(group.simulated))]),
       text("td", rate(group.real)),
     );
   }
@@ -76,7 +77,7 @@ export function pairs(candidates?: string[]) {
     return (chosen.has(site) ? "● " : "") + names[site];
   }
 
-  // 详情始终同时给出真人和模拟结果，证据只按真人区间判断。
+  // 只有互动页补充模拟结果，证据按真人区间判断。
   function select(row: Pair) {
     buttons.forEach((button, item) => button.setAttribute("aria-pressed", String(item === row)));
     const title = text("strong", `${names[row.a]}与${names[row.b]}`);
@@ -84,7 +85,8 @@ export function pairs(candidates?: string[]) {
       title,
       text(
         "p",
-        `真人检验为 ${rate(row.real)}，95% 区间为 ${rate(row.low)} 至 ${rate(row.high)}，${verdict(row)}。模拟为 ${rate(row.simulated)}。`,
+        `${source}为 ${rate(row.real)}，95% 区间为 ${rate(row.low)} 至 ${rate(row.high)}，${verdict(row)}。` +
+          (row.simulated === undefined ? "" : `模拟为 ${rate(row.simulated)}。`),
       ),
     );
   }
@@ -137,6 +139,7 @@ export function pairs(candidates?: string[]) {
     );
     buttons.forEach((button, row) => {
       const value = row[key];
+      if (value === undefined) throw Error("没有这一项比较数据。");
       button.textContent = rate(value);
       const blank = key === "real" && row.low <= 0.5 && row.high >= 0.5;
       const shade = Math.min(9, Math.max(0, Math.floor((value - 0.5) * 20)));
@@ -144,12 +147,14 @@ export function pairs(candidates?: string[]) {
       button.style.color = !blank && shade >= 6 ? "white" : "#101010";
       button.setAttribute(
         "aria-label",
-        `${names[row.a]}与${names[row.b]}，${key === "real" ? "真人检验" : "模拟"} ${rate(value)}`,
+        `${names[row.a]}与${names[row.b]}，${key === "real" ? source : "模拟"} ${rate(value)}`,
       );
     });
   }
-  modes[0].onclick = () => show("real");
-  modes[1].onclick = () => show("simulated");
+  if (modes.length) {
+    modes[0].onclick = () => show("real");
+    modes[1].onclick = () => show("simulated");
+  }
   show("real");
   if (buttons.size) select(listed[0] ?? data.pairs[0]);
   const small = Object.entries(data.people)

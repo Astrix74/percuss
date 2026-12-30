@@ -20,12 +20,13 @@
   <h2>左右判断</h2>
   <p id="decision"></p>
   <table>
-    <thead><tr><th>判断方法</th><th>左侧概率</th><th class="accuracy">真人检验判对人数</th></tr></thead>
+    <thead><tr><th>判断方法</th><th>左侧概率</th><th class="accuracy">参考成绩</th></tr></thead>
     <tbody>
-      <tr><td>神经网络模型</td><td id="model-left"></td><td class="accuracy">234 人中的 215 人</td></tr>
-      <tr><td>只看 V2 的规则</td><td id="rule-left"></td><td class="accuracy">234 人中的 215 人</td></tr>
+      <tr><td>神经网络模型</td><td id="model-left"></td><td class="accuracy" id="model-score"></td></tr>
+      <tr><td>只看 V2 的规则</td><td id="rule-left"></td><td class="accuracy" id="rule-score"></td></tr>
     </tbody>
   </table>
+  <p id="study" class="accuracy"></p>
   <p id="confidence"></p>
   <p id="ratio"></p>
 </section>
@@ -38,13 +39,13 @@
     <thead><tr><th>组号</th><th>出现次数</th><th>宽度</th><th>本次用途</th></tr></thead>
     <tbody id="groups"></tbody>
   </table>
-  <details><summary>怎样改选早搏？</summary><p>将 RECORD.csv 换成原文件路径，将编号换成上表的组号。真人检验没有包含人工改选的情况。</p><code id="command"></code></details>
+  <details><summary>怎样改选早搏？</summary><p>将 RECORD.csv 换成原文件路径，将编号换成上表的组号。交叉验证没有包含人工改选的情况。</p><code id="command"></code></details>
 </section>
 <section id="locations">
   <h2 id="site-title"></h2>
   <p id="view-only" hidden>模型对这份记录不下结论，名单只供查看，不能当作判断。</p>
-  <p>假定起点属于真人检验比较的 11 个部位，按概率从高到低列入名单，直到累计达到 80%。<span class="accuracy">真人检验中，202 人里有 86% 的真实部位在名单内，平均每人列出 5.0 个部位。</span></p>
-  <p id="outside"></p>
+  <p>按概率从高到低列入名单，直到累计达到 80%。<span class="accuracy" id="coverage"></span></p>
+  <p id="assumption">模型假定起点属于这 11 个部位，其他起点也会得到一份名单。</p>
   <div class="pair anatomy">
     <div>
       <div class="heart" id="map"></div>
@@ -64,13 +65,13 @@
     <div id="matches"></div>
     <div><div class="legend"><span class="pvc">选中的早搏</span><span class="sinus">模拟早搏</span></div><div id="overlay"></div></div>
   </div>
-  <p class="caption">图 3　橙色粗线来自本次记录，深灰细线来自模拟。横轴是时间（ms），每拍分别归一化。模型从概率最高的五个分块各取一个最相似的模拟早搏。相关系数越接近 1，波形越相似，但不能证明起点相同。</p>
+  <p class="caption">图 3　橙色粗线来自本次记录，深灰细线来自模拟。横轴是时间（ms），每拍分别归一化。从概率最高的五个部位各取一个最相似的模拟早搏，仅作示意，模型不靠它判断。相关系数越接近 1，波形越相似，但不能证明起点相同。</p>
 </section>
 @@pairs@@
 <footer>
   <h2>适用范围</h2>
   <p id="calibration">左侧概率按左侧约占两成的病人校准，左侧更常见的人群可能不准。</p>
-  <p>真人检验只检验了一家医院的流出道早搏。流出道是血液离开心室时经过的区域。其他起点、有结构性心脏病或佩戴起搏器的人没有经过验证，程序也不能可靠地识别这些情况。</p>
+  <p>交叉验证只涉及一家医院的流出道早搏。流出道是血液离开心室时经过的区域。其他起点、有结构性心脏病或佩戴起搏器的人没有经过验证，程序也不能可靠地识别这些情况。</p>
   <p>参考心脏来自 Cristobal Rodero 等人的四腔心形状模型（doi:10.5281/zenodo.4593739），经心室提取、网格简化和瓣膜拟合。模拟采用 Jule Bender 等人的平均躯干和电极（doi:10.5281/zenodo.20086105）。两份数据均按 CC BY 4.0 授权（creativecommons.org/licenses/by/4.0/）。</p>
   <details><summary id="version"></summary><p>以下是各文件的 SHA-256 校验值。</p><dl id="hashes"></dl></details>
 </footer>

@@ -31,7 +31,7 @@
 | [`origin_scores.py`](../checks/origin_scores.py) | 汇总留出概率，在每人五次损失取平均后按人配对重抽。 | — |
 | [`origin_selection.py`](../checks/origin_selection.py) | 只按训练折内的留出概率挑选方法，再把所选规则应用到外折。 | — |
 | [`origin_transfer.py`](../checks/origin_transfer.py) | 从选中的早搏构造两种十秒输入，为固定网络和五个随机网络缓存无标签特征。 | [`FeatureChoice`](../checks/origin_transfer.py#L113)　两个输入形式在相同内折上竞争，随机网络先平均概率再选形式。 |
-| [`pairs.py`](../checks/pairs.py) | 从模拟检验和公开的真人记录生成两页共用的部位比较汇总。 | — |
+| [`pairs.py`](../checks/pairs.py) | 分别生成互动页的 v4 部位比较和单人报告的交叉验证汇总。 | — |
 | [`patient_groups.py`](../checks/patient_groups.py) | 为“虚拟病人值多少真人”组好彩排卷和真人卷，运行后只保存汇总。 | — |
 | [`patient_recheck.py`](../checks/patient_recheck.py) | 复核虚拟病人的价值，另写一套求解，并用多组随机初值重复网络对照。 | — |
 | [`patient_value.py`](../checks/patient_value.py) | 回答一批虚拟病人顶得上多少位真人，规则见 docs/research/patient-value-plan.md。 | [`Group`](../checks/patient_value.py#L24)　一道考题的全部病人。scores 和 features 按名称存放不同来源，行号与病人一致。<br>[`Arm`](../checks/patient_value.py#L43)　一种做法打开哪一份网络答案、哪一份波形，None 表示关闭。<br>[`Basis`](../checks/patient_value.py#L60)　把波形标准化后换到训练样本张成的空间，结果相同而未知数更少。 |
@@ -104,7 +104,7 @@
 | [`test_transfer_rebuild.py`](../tests/test_transfer_rebuild.py) | 独立复算交接测试，验证计数、摘要和数值不能互相抵消。 | — |
 | [`test_viewer.py`](../tests/test_viewer.py) | 用合成记录核对单人命令、模型完整性和 JSON 的含义。 | — |
 | [`test_viewer_browser.py`](../tests/test_viewer_browser.py) | 用隔离的 Chromium 断网打开报告。所有变体都从随包模拟记录生成。 | — |
-| [`test_viewer_realdata.py`](../tests/test_viewer_realdata.py) | 用试验组原始记录逐人比较命令与研究流程，只保留汇总。 | [`Comparison`](../tests/test_viewer_realdata.py#L26)　汇总原采样率和降采样的选拍及概率差异。 |
+| [`test_viewer_realdata.py`](../tests/test_viewer_realdata.py) | 用试验组原始记录逐人比较命令与研究流程，只保留汇总。 | [`Comparison`](../tests/test_viewer_realdata.py#L48)　汇总原采样率和降采样的选拍及概率差异。 |
 
 ## 历史独立复算，仅供核对
 

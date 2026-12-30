@@ -25,17 +25,17 @@ flowchart LR
 | 一拍 | [Activation.pace](../src/percuss/physics/activation.py) 从一个起点计算信号到达时间。[ecg](../src/percuss/physics/ecg.py) 合成十二导联 | 前者回答什么时候到，后者回答电极能记录到什么 |
 | 一对输入 | [Beat 和 paired_inputs](../src/percuss/signal/prepare.py) 把早搏和同一人的正常拍组成 16 × 40 矩阵 | 每拍保留八条独立导联。其余四条可由 I、II 算出 |
 | 一批人 | [Library](../src/percuss/simulate/library.py) 每人 40 次早搏和一次正常拍。[Fold](../src/percuss/infer/folds.py) 先按解剖划人 | 若先打散心跳，训练集和测试集可能见到同一个人 |
-| 一次训练 | [training](../src/percuss/infer/training.py) 组织选档、训练和核对。[network](../src/percuss/infer/network.py) 定义一维卷积、扰动和优化 | 只有模拟的起点能直接监督 48 类。训练损失用已知分块计算，反向传播只更新网络权重 |
+| 一次训练 | [training](../src/percuss/infer/training.py) 组织选档、训练和核对。[structure](../src/percuss/infer/structure.py) 定义一维卷积，[network](../src/percuss/infer/network.py) 负责扰动和优化 | 只有模拟的起点能直接监督 48 类。训练损失用已知分块计算，反向传播只更新网络权重 |
 
 ## 第二遍，从真人心电图倒推部位
 
 从 [locate 命令](../src/percuss/cli.py) 开始，在 [report](../src/percuss/viewer/prediction.py) 看输入变成结果。单人模式不运行建库或训练。
 
-1. [Recording](../src/percuss/viewer/record.py) 保存采样率和十二导联。[Cluster](../src/percuss/signal/beats.py) 把同一记录中相似的拍归组，取代表波形。找不到可信早搏就停止。
-2. [locate](../src/percuss/infer/locate.py) 取五个网络输出的平均值。[Calibration](../src/percuss/infer/calibrate.py) 调整左右概率与同侧分布。早搏和正常拍都来自心电图，不传患者影像。
-3. [Answer 与 Match](../src/percuss/infer/locate.py) 保存 48 块概率、左右概率、保留意见以及相似的模拟波形。分块使用公共解剖规则，显示在参考心脏上，不能据此量个体坐标误差。
-4. [分类指标](../src/percuss/metrics/classification.py) 把 48 块累加成 15 个部位。真人有足够标签评分的只有 11 类。单人报告只在这 11 类内重新归一，选累计至少八成的最短名单，并单列其余 4 类的概率。左右判断使用全部 48 块。
-5. [output](../src/percuss/viewer/output.py) 从同一个结果对象生成终端文字与网页。先看是否拒绝判断，再看名单。手工选拍或缺少正常拍时，不能引用自动双拍人群的命中统计。
+1. [Recording](../src/percuss/viewer/record.py) 保存采样率和十二导联。[Segmentation](../src/percuss/signal/beats.py) 保存一次分拍得到的心跳组和峰位置。缺少可信早搏或正常心跳就停止。
+2. [Waves](../src/percuss/infer/waves.py) 整理两种输入。逐拍网络看每次早搏的长窗和相对幅度，迁移网络看两类心跳的短窗中位波形。
+3. [Ensemble](../src/percuss/infer/ensemble.py) 按人平均各拍和五组权重的联合概率，分别调温。[origin](../src/percuss/infer/origin.py) 核对文件，平均两种网络的结果，从首选五个部位分别找出最相似的模拟早搏作示意。
+4. [report](../src/percuss/viewer/prediction.py) 由 11 类概率算出左右和累计至少八成的最短名单。模型假定起点在这 11 类中。两侧概率都低于八成时保留名单，不下左右结论。
+5. [output](../src/percuss/viewer/output.py) 从同一个结果对象生成终端文字与网页。人工选拍时不引用自动选拍的交叉验证统计。
 
 ## 第三遍，分清不同的评测入口
 
@@ -100,7 +100,7 @@ flowchart LR
 
 ## 对一张心电图给出答案
 
-`percuss locate` 调用 `viewer/record.py` 校验 CSV，再由 `percuss.viewer.prediction.report` 选拍、核对随包模型，调用 `percuss.infer.locate.locate` 并生成 [JSON](specs/viewer.md)。`percuss.viewer.output.html` 转义同一份 JSON 后写入模板，生成不依赖其他文件的网页。
+`percuss locate` 调用 `viewer/record.py` 校验 CSV，再由 `percuss.viewer.prediction.report` 选拍、核对随包模型，调用 `percuss.infer.origin.probabilities` 并生成 [JSON](specs/viewer.md)。`percuss.viewer.output.html` 转义同一份 JSON 后写入模板，生成不依赖其他文件的网页。
 
 ## 网页源码
 
@@ -118,34 +118,32 @@ flowchart LR
 
 仓库根目录的 `viewer/` 保存前端源码。`main.ts` 负责报告，`explore.ts` 负责[互动页面](specs/explore.md)。两页共用 `heart.ts` 的心脏、`ecg.ts` 的波形、`shared.ts` 的播放器和部位名称，以及 `style.css` 的样式。
 
-`checks/reference.py` 计算平均心脏网格、激动时间和报告演示波形，写入 `viewer/reference.json`。`checks/explore.py` 复用表面节点和波形截取函数，用错误分析模块的条件和随包模型计算 192 个起点的结果，写入 `viewer/explore.bin`。浏览器只读取数据、组合肢体导联和比较波形，无需运行物理或模型。
+`checks/reference.py` 计算平均心脏网格、激动时间和报告演示波形，写入 `viewer/reference.json`。`checks/explore.py` 复用表面节点和波形截取函数，用错误分析模块的条件和 v4 模型计算 192 个起点的结果，写入 `viewer/explore.bin`。浏览器只读取数据、组合肢体导联和比较波形，无需运行物理或模型。
 
-`checks/pairs.py` 生成[逐对部位比较](specs/pairs.md)，只把各部位人数、排序正确率、区间和分组汇总写进 `src/percuss/viewer/pairs.json`。两页都由 `viewer/pairs.ts` 读取这份内嵌数据。
+`checks/pairs.py` 生成[逐对部位比较](specs/pairs.md)，只保留各部位人数、排序正确率、区间和分组汇总。互动页使用 v4 的 `pairs.json`，单人报告使用随包流程五次交叉验证得到的 `origin-pairs.json`。两页由 `viewer/pairs.ts` 读取各自的内嵌数据。
 
 `viewer/build.mjs` 用 Vite 打包 TypeScript 和 three.js，内嵌样式、脚本、参考数据和内容安全策略，生成 `src/percuss/viewer/report.html` 与 `src/percuss/viewer/explore.html`。两者随 wheel 安装，运行时不需要 Node。`percuss explore` 直接复制完整页面。修改前端后须[重建并核对两份文件](../CONTRIBUTING.md)。
 
 ```mermaid
 flowchart TD
     A[十二导联记录] --> B[分拍并选出两类心跳]
-    B -->|未找到可信早搏| C[停止定位]
-    B -->|找到早搏| D[对齐并统一幅度]
-    D --> E[预测分块概率]
+    B -->|缺少可信早搏或正常心跳| C[停止定位]
+    B -->|两类齐全| D[整理短窗和逐拍长窗]
+    D --> E[预测 11 类联合概率]
     F[本地模型权重] --> E
-    E --> G[校准并汇总部位和左右]
+    E --> G[调温并平均两个网络的概率]
     G --> H[单人答案]
-    D --> I[与模拟早搏比较]
+    G --> I[为首选五个部位找模拟示例]
     I --> H
 ```
 
-- `signal/beats.py` 读记录，找形状相似的心跳组，从中选出早搏和正常心跳。没有可信早搏时由调用方停止。`signal/prepare.py` 把每组的中位波形转成一个 `Beat`，每拍八路，每路 40 点。正常心跳缺失时可传 `None`。
-- `infer/locate.py` 依次加载五组权重，用 `infer/network.py` 做预测。对五组概率取平均后，调用 `infer/calibrate.py` 调整概率。`metrics/classification.py` 提供分块到部位的对应矩阵。
-- `Answer` 保留各分块概率、左侧概率、候选部位、相似的模拟波形和不下结论的原因。调用方应先看 `abstain`。详细格式见[单人推断](specs/infer.md)。报告的候选名单与真人检验一样只在 11 类内计算，不能直接使用 `Answer.region` 的 15 类名单。
+单人报告的推断路径只读随包参数，详见[推断规格](specs/infer.md)。`infer/locate.py` 中预测 48 块的 v4 模型供互动页、考试和历史复算使用。通用考场的真人题与 origin-v5 训练人群重合，不接入该模型。
 
 ## 用真人训练起点网络
 
 按[实验方案](research/origin-network-plan.md)，`learn/records.py` 与历史复算共用原件读取和导联排序，`checks/origin.py` 复算随包成绩。`signal/beats.py` 保留每组的峰位置，复用旧选拍规则。长窗从各拍能量中心前 100 ms 取到后 400 ms，每 4 ms 平均一次，共 125 点。仅当整组都没有完整窗口时才用组中位波形，缺失尾部延用端点。
 
-`learn/data.py` 把连续多拍映射回同一个人。`learn/network.py` 每轮每人抽一拍，预测时先乘出十一部位概率，再按人平均。扰动沿用随包网络的导联混合与钟形波，零倍保留原波形。幅度取均方根，两个对数幅度特征按训练者等权标准化后接在卷积特征后。每轮把训练者平均分成每批约 64 人。
+`infer/waves.py` 把连续多拍映射回同一个人。`learn/network.py` 每轮每人抽一拍，预测时先乘出十一部位概率，再按人平均。扰动沿用随包网络的导联混合与钟形波，零倍保留原波形。幅度取均方根，两个对数幅度特征按训练者等权标准化后接在卷积特征后。每轮把训练者平均分成每批约 64 人。
 
 `learn/validation.py` 只按行号分折。试验组在内外折都参与训练。内折一组设置用每折一个种子，按调温后的联合损失选定设置，补齐五个种子，用内折平均概率重新确定左右和同侧部位的温度。外折用五个种子重训后按相同温度调温。各方法的左右分界都在内折最大化两侧平均准确率。`checks/origin_models.py` 登记对照和候选，回归的三个分支各自在相同内折上选惩罚。
 

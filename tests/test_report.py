@@ -1,17 +1,43 @@
 """只用模拟波形核对离线报告的内容、安全转义和文件大小。"""
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 from typer.testing import CliRunner
 
 from percuss.cli import app
+from percuss.infer import origin
 from percuss.infer.bundle import MODEL
 from percuss.viewer import output as viewer
 from percuss.viewer.prediction import CALIBRATION_WARNING
 
 PACKAGE = Path(viewer.__file__).parent
 EXAMPLE = PACKAGE / "simulated-outflow.csv"
+
+
+def test_inference_only(tmp_path: Path) -> None:
+    """在没有预先导入测试模块的新进程中执行定位，确认没有载入训练代码。"""
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            """
+import sys
+from typer.testing import CliRunner
+from percuss.cli import app
+
+result = CliRunner().invoke(app, ["locate", sys.argv[1]])
+assert result.exit_code == 0
+for name in ("sklearn", "percuss.learn", "percuss.infer.network", "percuss.infer.training"):
+    assert name not in sys.modules, name
+""",
+            str(EXAMPLE),
+        ],
+        cwd=tmp_path,
+        check=True,
+    )
 
 
 def embedded(page: str, key: str) -> str:
@@ -42,9 +68,10 @@ def test_offline_pair(tmp_path: Path) -> None:
     assert "unsafe-inline" not in page
     assert (
         sum(f.stat().st_size for f in MODEL.iterdir())
+        + sum(f.stat().st_size for f in origin.MODEL.rglob("*") if f.is_file())
         + EXAMPLE.stat().st_size
         + out.stat().st_size
-        < 20_000_000
+        < 40_000_000
     )
 
 
@@ -74,31 +101,43 @@ def test_locate_terminal(tmp_path: Path) -> None:
             in result.stdout
         )
     for literal in (
-        "<0.1%",
+        "0.3%",
         "V2",
         "11.3%",
         "右室流出道游离壁",
-        "39.5%",
+        "20.4%",
         "肺动脉瓣前窦",
-        "26.7%",
+        "20.2%",
         "肺动脉瓣右窦",
-        "14.4%",
-        "177 人",
-        "173 人",
-        "86%",
+        "21.2%",
+        "约 204 人",
+        "约 197 人",
+        "85.8%",
+        "4.3 个部位",
+        "五次交叉验证",
+        "不能直接比较",
         str(out),
         str(out.with_suffix(".json")),
     ):
         assert literal in result.stdout
     assert "不能用于诊断" in result.stderr and CALIBRATION_WARNING in result.stderr
     assert "终考" not in result.output + str(data["record"]["warnings"])
-    for reason in ("左右两侧的概率都低于八成", "与最接近的模拟心跳差别过大"):
-        data.update(abstain=reason, left=0.49)
-        summary = viewer.conclusion(data)
-        assert (
-            reason in summary and "名单只供查看" in summary and "更可能" not in summary
-        )
-        assert ("42 人" in summary) == ("八成" in reason)
+    data.update(abstain="左右两侧的概率都低于八成", left=0.49)
+    summary = viewer.conclusion(data)
+    assert "名单只供查看" in summary and "更可能" not in summary
+    assert "约 30 人中，约 24 人判对" in summary
+
+
+def test_reference_numbers() -> None:
+    """文件内的参考数字须与已登记的随包流程汇总相同。"""
+    source = json.loads(Path("docs/research/origin-network.json").read_text())
+    evidence = origin.evidence()
+    assert all(evidence[k] == v for k, v in source["report_counts"]["package"].items())
+    assert all(
+        evidence[k] == source[k]
+        for k in ("patients", "left", "right", "named", "repeats")
+    )
+    assert evidence["v2_correct"] == 215
 
 
 def test_report_alias(tmp_path: Path) -> None:
@@ -111,12 +150,11 @@ def test_report_alias(tmp_path: Path) -> None:
 
 
 def test_scope(tmp_path: Path) -> None:
-    """手动选拍或缺拍时不引用主要检验组的成绩。"""
+    """手动选拍时不引用自动选拍的成绩。"""
     page = tmp_path / "r.html"
     result = CliRunner().invoke(app, ["locate", str(EXAMPLE), "--out", str(page)])
     assert result.exit_code == 0
     data = json.loads(page.with_suffix(".json").read_text())
     data["abstain"] = None
-    for overrides in ({"manual": True}, {"manual": False, "sinus": None}):
-        data["record"].update(overrides)
-        assert "真人检验中" not in viewer.conclusion(data)
+    data["record"]["manual"] = True
+    assert "五次交叉验证" not in viewer.conclusion(data)
