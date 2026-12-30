@@ -124,6 +124,27 @@ def compare(results: dict[str, dict[str, np.ndarray]], reference: str) -> dict:
     }
 
 
+def selections(root: Path, name: str) -> dict:
+    """把各外折选择的设置汇成次数，两个温度只报范围。"""
+    selected = []
+    for r in range(REPEATS):
+        for i in range(5):
+            with np.load(
+                root / "folds" / f"{r}-{i}" / f"{name}.npz", allow_pickle=False
+            ) as z:
+                selected.append(z["settings"])
+    values = np.stack(selected)
+    options, counts = np.unique(values[:, :2], axis=0, return_counts=True)
+    return {
+        "choices": [
+            {"strength": int(s), "epochs": int(e), "count": int(n)}
+            for (s, e), n in zip(options, counts, strict=True)
+        ],
+        "side_temperature": [float(values[:, 2].min()), float(values[:, 2].max())],
+        "site_temperature": [float(values[:, 3].min()), float(values[:, 3].max())],
+    }
+
+
 def summarize(root: Path, out: Path, data: Dataset, names: list[str]) -> dict:
     """写出复算所需的数值数组，只返回汇总数字。"""
     y = data.labels.take(np.flatnonzero(data.test))
@@ -139,6 +160,7 @@ def summarize(root: Path, out: Path, data: Dataset, names: list[str]) -> dict:
         "named": int((y.site >= 0).sum()),
         "fallback": data.fallback,
         "repeats": REPEATS,
+        "selected": {k: selections(root, k) for k in ("candidate1", "candidate2")},
         "methods": {
             name: {key: float(v[0]) for key, v in scores.items()}
             for name, scores in results.items()

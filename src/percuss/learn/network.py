@@ -1,7 +1,6 @@
 """用两类心跳学习左右和同侧部位，每轮每人只贡献一次损失。"""
 
 from dataclasses import dataclass
-from math import ceil
 
 import numpy as np
 import torch
@@ -110,10 +109,12 @@ def train(
     """每轮独立抽每人的一拍，打乱病人后按随包网络的单周期学习率训练。"""
     torch.set_num_threads(1)
     torch.manual_seed(seed)
+    waves = waves.standardized(people)
+    batches = max(1, round(len(people) / 64))
     model = Origin(waves.x.shape[2], waves.amplitude.shape[1])
     optimizer = torch.optim.AdamW(model.parameters(), lr=0.002, weight_decay=0.01)
     schedule = torch.optim.lr_scheduler.OneCycleLR(
-        optimizer, 0.004, total_steps=setting.epochs * ceil(len(people) / BATCH)
+        optimizer, 0.004, total_steps=setting.epochs * batches
     )
     x, amp = torch.from_numpy(waves.x), torch.from_numpy(waves.amplitude)
     side, site = torch.from_numpy(y.side), torch.from_numpy(y.site)
@@ -122,7 +123,7 @@ def train(
         sampled = torch.from_numpy(
             rng.integers(waves.offsets[people], waves.offsets[people + 1])
         )
-        for batch in torch.randperm(len(people)).split(BATCH):
+        for batch in torch.randperm(len(people)).tensor_split(batches):
             rows = sampled[batch]
             optimizer.zero_grad(set_to_none=True)
             scores = model(perturb(x[rows], setting.strength), amp[rows])

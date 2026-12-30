@@ -28,6 +28,23 @@ class Waves:
     amplitude: np.ndarray
     offsets: np.ndarray
 
+    def standardized(self, people: np.ndarray) -> "Waves":
+        """只用训练者估计幅度尺度。每人总权重相同，恒定列的除数取一。"""
+        if not self.amplitude.shape[1]:
+            return self
+        start = self.offsets[:-1]
+        counts = np.diff(self.offsets)[:, None]
+
+        def average(a: np.ndarray) -> np.ndarray:
+            """先按人平均各拍，再在训练者之间平均。"""
+            return (np.add.reduceat(a, start, axis=0)[people] / counts[people]).mean(0)
+
+        a = self.amplitude.astype(float)
+        center = average(a)
+        scale = np.sqrt(average((a - center) ** 2))
+        normalized = (a - center) / np.where(scale > 0, scale, 1)
+        return Waves(self.x, normalized.astype(np.float32), self.offsets)
+
     @classmethod
     def single(cls, x: np.ndarray) -> "Waves":
         """每人只有一个短窗，幅度不另作输入。"""

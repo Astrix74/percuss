@@ -125,26 +125,36 @@ class Neural:
         """先按内折十一部位损失选设置，再拟合温度并重训。"""
         validation = y.take(fold.validation)
         known = validation.site >= 0
-        answers = []
-        for option in self.options:
-            answers.append(
-                np.concatenate(
-                    [
-                        train(
-                            self.waves,
-                            fold.train[a],
-                            y.take(a),
-                            fold.train[b],
-                            option,
-                            fold.seed + i,
-                        )
-                        for i, (a, b) in enumerate(fold.inner)
-                    ]
-                )
+
+        def inner(option: Setting, number: int) -> np.ndarray:
+            """各设置共用第一个种子，只有胜出的设置补齐其余种子。"""
+            return np.concatenate(
+                [
+                    train(
+                        self.waves,
+                        fold.train[a],
+                        y.take(a),
+                        fold.train[b],
+                        option,
+                        fold.seed + 20 * number + i,
+                    )
+                    for i, (a, b) in enumerate(fold.inner)
+                ]
             )
-        best = int(np.argmin([nll(p[known], validation.site[known]) for p in answers]))
+
+        def score(p: np.ndarray) -> float:
+            """用内折标签确定临时温度，按调温后的部位损失比较设置。"""
+            return nll(
+                calibrate(p, temperatures(p, validation))[known], validation.site[known]
+            )
+
+        answers = [inner(option, 0) for option in self.options]
+        best = int(np.argmin([score(p) for p in answers]))
         option = self.options[best]
-        temps = temperatures(answers[best], validation)
+        pooled = np.mean(
+            [answers[best], *[inner(option, i) for i in range(1, self.seeds)]], axis=0
+        )
+        temps = temperatures(pooled, validation)
         pred = np.mean(
             [
                 train(self.waves, fold.train, y, fold.test, option, fold.seed + 10 + i)
@@ -153,7 +163,7 @@ class Neural:
             axis=0,
         )
         return Fit(
-            calibrate(answers[best], temps),
+            calibrate(pooled, temps),
             calibrate(pred, temps),
             (option.strength, option.epochs, *temps),
         )

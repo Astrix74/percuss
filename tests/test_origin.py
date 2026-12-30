@@ -1,6 +1,7 @@
 """用合成波形检查分层损失、逐人学习以及留出标签隔离。"""
 
 import numpy as np
+import pytest
 import torch
 
 from checks.origin_models import Regression
@@ -129,3 +130,106 @@ def test_paired_scores() -> None:
     )
     np.testing.assert_allclose(scores["side_loss"][0], -np.log(side).mean())
     assert scores["first"][0] == 2.5 and scores["auc"][0] == 0.5
+
+
+def test_choose_calibrated() -> None:
+    """过度自信但可调温的一组，原始损失更高，调温后胜出。"""
+    from unittest.mock import patch
+
+    from percuss.learn.validation import combine
+
+    waves, y, test = synthetic()
+    fold = next(folds(test, 0))
+
+    def answers(waves, people, labels, rows, option, seed, *extra):
+        """第一组每五人错一人，第二组每三人错一人。"""
+        wrong = rows % (5 if option.strength == 0 else 3) == 0
+        claim = 0.999999 if option.strength == 0 else 0.65
+        p = np.where((y.side[rows] == 0) ^ wrong, claim, 1 - claim)
+        return combine(
+            np.column_stack((p, 1 - p)),
+            np.full((len(p), 5), 0.2),
+            np.full((len(p), 6), 1 / 6),
+        )
+
+    with patch("percuss.learn.validation.train", side_effect=answers):
+        result = evaluate(Neural(waves, (Setting(0, 30), Setting(1, 30)), 1), y, fold)
+    assert result.settings[0] == 0
+
+
+def test_ensemble_temperature() -> None:
+    """每折第一份预测只算一次，最终用五份未调温概率的均值确定温度和分界。"""
+    from unittest.mock import patch
+
+    from percuss.learn.validation import calibrate, temperatures, threshold
+
+    waves, y, test = synthetic()
+    fold = next(folds(test, 0))
+    rng = np.random.default_rng(71)
+    sample = rng.dirichlet(np.ones(11), size=(5, len(test)))
+    seen: dict[tuple[int, ...], int] = {}
+
+    def answers(waves, people, labels, rows, option, seed, *extra):
+        """用同一批预测的调用次数标记种子序号。"""
+        key = tuple(rows)
+        index = seen.get(key, 0)
+        seen[key] = index + 1
+        return sample[index, rows]
+
+    with patch("percuss.learn.validation.train", side_effect=answers):
+        result = evaluate(Neural(waves, (Setting(0, 30),), 5), y, fold)
+    assert len(seen) == 6 and set(seen.values()) == {5}
+    rows = fold.train[fold.validation]
+    raw = sample[:, rows].mean(0)
+    temps = temperatures(raw, y.take(rows))
+    np.testing.assert_allclose(result.settings[2:4], temps)
+    assert np.isclose(
+        result.threshold,
+        threshold(calibrate(raw, temps)[:, :5].sum(1), y.side[rows] == 0),
+    )
+    np.testing.assert_allclose(
+        result.prob, calibrate(sample[:, fold.test].mean(0), temps)
+    )
+
+
+@pytest.mark.parametrize("n", [230, 267])
+def test_batches_and_amplitude(n: int) -> None:
+    """内外折都平均分四批，幅度只按训练者计算尺度，留出者的极端值不影响训练。"""
+    from unittest.mock import patch
+
+    from percuss.learn.network import Origin
+
+    x = np.zeros((n + 1, 16, 40), np.float32)
+    amp = np.column_stack((np.arange(n + 1), np.ones(n + 1))).astype(np.float32)
+    amp[-1] = 1e6
+    waves = Waves(x, amp, np.arange(n + 2))
+    y = Labels(np.arange(n) % 2, np.full(n, -1))
+    observed = []
+    forward = Origin.forward
+
+    def record(model, x, a):
+        """记录送进网络的批量和幅度，不改变预测。"""
+        observed.append(a.detach().numpy())
+        return forward(model, x, a)
+
+    with patch.object(Origin, "forward", record):
+        train(waves, np.arange(n), y, np.array([n]), Setting(0, 1), 45)
+    sizes = list(map(len, observed[:-1]))
+    assert len(sizes) == 4 and sum(sizes) == n and max(sizes) - min(sizes) <= 1
+    values = np.concatenate(observed[:-1])
+    np.testing.assert_allclose(values.mean(0), 0, atol=1e-6)
+    np.testing.assert_allclose(values.std(0), [1, 0], atol=1e-6)
+    assert np.isclose(
+        observed[-1][0, 0], (1e6 - amp[:-1, 0].mean()) / amp[:-1, 0].std()
+    )
+
+
+def test_amplitude_train_only() -> None:
+    """即使训练者拍数不同，每个人的统计权重也相同，留出者完全不参与。"""
+    waves = Waves(
+        np.zeros((4, 16, 125), np.float32),
+        np.array([[2], [2], [4], [1000]], np.float32),
+        np.array([0, 2, 3, 4]),
+    )
+    normalized = waves.standardized(np.arange(2))
+    np.testing.assert_allclose(normalized.amplitude[:, 0], [-1, -1, 1, 997])

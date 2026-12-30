@@ -1,14 +1,10 @@
 """从公开原件重建双拍人群，核对随包模型，再按折运行可续算的训练。"""
 
-import csv
 import hashlib
-import re
 import subprocess
 import sys
-from io import TextIOWrapper
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from time import perf_counter
-from zipfile import ZipFile
 
 import numpy as np
 import torch
@@ -16,56 +12,13 @@ import torch
 from checks.origin_models import OPTIONS, SEEDS, Regression, methods
 from checks.origin_scores import REPEATS, collect, shuffled, summarize
 from percuss.anatomy.sites import PATCH_LEFT
-from percuss.data.otva import rows
-from percuss.data.pilot import pilot_ids
 from percuss.infer.bundle import MODEL, calibration, verify
 from percuss.infer.folds import predict
 from percuss.learn.data import Dataset, Labels, Waves
+from percuss.learn.records import dataset
 from percuss.learn.validation import Neural, evaluate, folds
 from percuss.metrics.classification import binary_loss, detailed, nll
 from percuss.run import save, write_json
-from percuss.signal.beats import paired_windows
-from percuss.signal.prepare import LEADS
-from percuss.sources import SOURCES, check_zip, matches
-from percuss.study.records import DIAGNOSIS, WAVES, SourceError, labels
-
-
-def dataset(archive: Path, diagnosis: Path) -> Dataset:
-    """只解析校验通过的原件，按试验组在前、组内编号递增的顺序生成行号。"""
-    for path, name in ((archive, WAVES), (diagnosis, DIAGNOSIS)):
-        if not matches(path, SOURCES["otva"][name]["md5"]):
-            raise SourceError(f"{name} 缺失或校验失败。")
-    pilot = set(pilot_ids())
-    pairs = []
-    ids = []
-    with ZipFile(archive) as source:
-        check_zip(source)
-        files = {}
-        for member in source.infolist():
-            path = PurePosixPath(member.filename)
-            if path.suffix.lower() == ".csv" and not path.name.startswith("._"):
-                (key,) = re.findall(r"(?<!\d)\d+(?!\d)", path.stem)
-                files[key] = member
-        if len(files) != 334 or not pilot.issubset(files):
-            raise SourceError("公开记录与固定分组不符。")
-        for key in sorted(files, key=lambda k: (k not in pilot, int(k))):
-            with (
-                source.open(files[key]) as raw,
-                TextIOWrapper(raw, encoding="utf-8-sig") as stream,
-            ):
-                header = [s.strip().lower() for s in next(csv.reader(stream))]
-                order = [header.index(name.lower()) for name in LEADS]
-                signal = np.loadtxt(stream, delimiter=",", usecols=order).T
-            pair = paired_windows(signal)
-            if pair is not None:
-                pairs.append(pair)
-                ids.append(key)
-    targets = labels(rows(diagnosis), np.array(ids))
-    test = np.array([k not in pilot for k in ids])
-    data = Dataset.build(pairs, targets["left"], targets["site"], test)
-    if (len(test), test.sum(), (data.labels.site[test] >= 0).sum()) != (314, 234, 202):
-        raise SourceError("双拍人数或已知部位人数与公布的不符。")
-    return data
 
 
 def published(data: Dataset) -> dict:

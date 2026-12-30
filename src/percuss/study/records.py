@@ -4,7 +4,7 @@ import csv
 import re
 import warnings
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from io import TextIOWrapper
 from pathlib import Path, PurePosixPath
 from typing import TextIO
@@ -88,8 +88,8 @@ class RecordError(ValueError):
     """可公开的记录错误类别，不带文件名或原始数值。"""
 
 
-def beats(stream: TextIO) -> tuple[np.ndarray, bool, bool]:
-    """沿用试验组的分拍、统一处理和导联顺序。缺失时保留空位和标志。"""
+def signal_array(stream: TextIO) -> np.ndarray:
+    """恢复统一的十二导联顺序，拒绝缺失和非有限数。"""
     header = [s.strip().lower() for s in next(csv.reader(stream))]
     if len(header) != 12 or set(header) != {name.lower() for name in LEADS}:
         raise RecordError("导联缺失或名称异常")
@@ -101,6 +101,12 @@ def beats(stream: TextIO) -> tuple[np.ndarray, bool, bool]:
         raise RecordError("记录缺数值")
     if not np.isfinite(signal).all():
         raise RecordError("心电记录数值异常")
+    return signal
+
+
+def beats(stream: TextIO) -> tuple[np.ndarray, bool, bool]:
+    """沿用试验组的分拍、统一处理和导联顺序。缺失时保留空位和标志。"""
+    signal = signal_array(stream)
     pvc, sinus = choose(split(signal))
     x = np.zeros((16, 40), dtype=np.float32)
     if pvc:
@@ -134,6 +140,13 @@ def cohort(data: Path) -> Arrays:
 
 def extract(path: Path, *, include_pilot: bool = False) -> Arrays:
     """先核对固定分组与编号，再按编号读检验组，复算对照时同时读取试验组。"""
+    return pack(*read_archive(path, beats, include_pilot=include_pilot))
+
+
+def read_archive[T](
+    path: Path, read: Callable[[TextIO], T], *, include_pilot: bool
+) -> tuple[list[str], list[T]]:
+    """统一检查文件名和固定分组，按相同顺序向每种提取程序传入单份记录。"""
     with ZipFile(path) as archive:
         check_zip(archive)
         files: dict[str, ZipInfo] = {}
@@ -174,7 +187,7 @@ def extract(path: Path, *, include_pilot: bool = False) -> Arrays:
                     archive.open(files[key]) as raw,
                     TextIOWrapper(raw, encoding="utf-8-sig") as stream,
                 ):
-                    records.append(beats(stream))
+                    records.append(read(stream))
             except RecordError as error:
                 issues.append({"id": key, "category": str(error)})
             except (
@@ -191,14 +204,19 @@ def extract(path: Path, *, include_pilot: bool = False) -> Arrays:
                 issues.append({"id": key, "category": "记录格式或分拍异常"})
         if issues:
             raise Problems(issues)
-    return pack(ids, records)
+    return ids, records
+
+
+def verify_sources(archive: Path, diagnosis: Path) -> None:
+    """打开两份公开原件前核对校验值。"""
+    for path, name in ((archive, WAVES), (diagnosis, DIAGNOSIS)):
+        if not matches(path, SOURCES["otva"][name]["md5"]):
+            raise SourceError(f"{name} 缺失或校验失败，请提供原始文件。")
 
 
 def _read(archive: Path, diagnosis: Path, *, include_pilot: bool) -> Arrays:
     """在打开两份文件前核对校验值，按同一顺序对齐波形与标签。"""
-    for path, name in ((archive, WAVES), (diagnosis, DIAGNOSIS)):
-        if not matches(path, SOURCES["otva"][name]["md5"]):
-            raise SourceError(f"{name} 缺失或校验失败，请提供原始文件。")
+    verify_sources(archive, diagnosis)
     data = extract(archive, include_pilot=include_pilot)
     return {**data, **labels(rows(diagnosis), data["ids"])}
 
