@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 import numpy as np
+import torch
 from scipy.optimize import minimize_scalar
 from scipy.special import softmax
 from sklearn.model_selection import KFold
@@ -120,6 +121,13 @@ class Neural:
     waves: Waves
     options: tuple[Setting, ...]
     seeds: int
+    initial: tuple[dict[str, torch.Tensor], ...] = ()
+
+    def start(self, number: int) -> dict[str, torch.Tensor] | None:
+        """有起始参数时，内外折同一序号都用同一份参数。"""
+        if self.initial and len(self.initial) != self.seeds:
+            raise ValueError("初始参数份数与种子数不符。")
+        return self.initial[number] if self.initial else None
 
     def fit(self, fold: Fold, y: Labels) -> Fit:
         """先按内折十一部位损失选设置，再拟合温度并重训。"""
@@ -137,6 +145,7 @@ class Neural:
                         fold.train[b],
                         option,
                         fold.seed + 20 * number + i,
+                        self.start(number),
                     )
                     for i, (a, b) in enumerate(fold.inner)
                 ]
@@ -157,7 +166,15 @@ class Neural:
         temps = temperatures(pooled, validation)
         pred = np.mean(
             [
-                train(self.waves, fold.train, y, fold.test, option, fold.seed + 10 + i)
+                train(
+                    self.waves,
+                    fold.train,
+                    y,
+                    fold.test,
+                    option,
+                    fold.seed + 10 + i,
+                    self.start(i),
+                )
                 for i in range(self.seeds)
             ],
             axis=0,
@@ -165,7 +182,7 @@ class Neural:
         return Fit(
             calibrate(pooled, temps),
             calibrate(pred, temps),
-            (option.strength, option.epochs, *temps),
+            (option.strength, option.epochs, *temps, option.rate),
         )
 
 

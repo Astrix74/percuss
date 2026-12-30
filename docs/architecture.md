@@ -149,6 +149,10 @@ flowchart TD
 
 `learn/validation.py` 只按行号分折。试验组在内外折都参与训练。内折一组设置用每折一个种子，按调温后的联合损失选定设置，补齐五个种子，用内折平均概率重新确定左右和同侧部位的温度。外折用五个种子重训后按相同温度调温。各方法的左右分界都在内折最大化两侧平均准确率。`checks/origin_models.py` 登记对照和候选，回归的三个分支各自在相同内折上选惩罚。
 
+`checks/origin_transfer.py` 登记两种迁移方法。第一种从随包网络的卷积层和 192 维隐层继续训练，选设置时用第一组权重，之后用全部五组。第二种固定 ECGFounder，用每人最多五段居中的原始记录或每秒重复的中位早搏生成特征，前者取各段特征的均值。两个输入形式在内折按十一部位损失选择。随机对照也在两种形式间选择，比较时先平均五组初值的概率。
+
+把[指定版本的十二导联权重](https://huggingface.co/PKUDigitalHealth/ECGFounder/tree/d9b1793951b2342f5f7e84f1ac03cd37f8a08724)放入 `runs/models/ecgfounder/12_lead_ECGFounder.pth`。`checks/origin_founder.py` 首次核对字节数和 SHA-256，限制反序列化类型，逐层核对后只另存参数。后续只读取校验过的 safetensors。
+
 运行 `uv run python -m checks origin --archive <压缩包> --diagnosis <诊断表> --jobs 5`。中间数组和逐人预测只保存在 `runs/origin/`。每种分法分别计算指标，命中数取五次平均，损失先按人平均再配对重抽。部位列依次对应 `anatomy/sites.py` 的 `DETAILED`。结果只用于本院人群的交叉验证。
 
 ## 考试与真人检验

@@ -13,16 +13,19 @@ from percuss.learn.data import Labels, Waves
 
 @dataclass(frozen=True)
 class Setting:
-    """一次小网络训练的波形扰动倍数和训练轮数。"""
+    """一次小网络训练的扰动倍数、轮数和单周期峰值学习率。"""
 
     strength: int
     epochs: int
+    rate: float = 0.004
 
 
 class Origin(nn.Module):
     """沿用随包网络的卷积层，将可选的幅度信息和卷积输出一起交给全连接层。"""
 
-    def __init__(self, length: int, extra: int):
+    def __init__(
+        self, length: int, extra: int, initial: dict[str, torch.Tensor] | None = None
+    ):
         """两次池化后向下取整，最后十三列分别给出二、五、六类分数。"""
         super().__init__()
         self.body = network()[:-6]
@@ -33,6 +36,12 @@ class Origin(nn.Module):
             nn.Dropout(0.2),
             nn.Linear(192, 13),
         )
+        if initial is not None:
+            # 由原结构严格检查全部起始权重，再拷贝卷积主干和 192 维隐层。
+            base = network()
+            base.load_state_dict(initial, strict=True)
+            self.body.load_state_dict(base[:-6].state_dict())
+            self.head[1].load_state_dict(base[-4].state_dict())
 
     def forward(self, x: torch.Tensor, amplitude: torch.Tensor) -> torch.Tensor:
         """将同一次早搏的两类特征拼在一起。"""
@@ -105,16 +114,17 @@ def train(
     test: np.ndarray,
     setting: Setting,
     seed: int,
+    initial: dict[str, torch.Tensor] | None = None,
 ) -> np.ndarray:
     """每轮独立抽每人的一拍，打乱病人后按随包网络的单周期学习率训练。"""
     torch.set_num_threads(1)
     torch.manual_seed(seed)
     waves = waves.standardized(people)
     batches = max(1, round(len(people) / 64))
-    model = Origin(waves.x.shape[2], waves.amplitude.shape[1])
+    model = Origin(waves.x.shape[2], waves.amplitude.shape[1], initial)
     optimizer = torch.optim.AdamW(model.parameters(), lr=0.002, weight_decay=0.01)
     schedule = torch.optim.lr_scheduler.OneCycleLR(
-        optimizer, 0.004, total_steps=setting.epochs * batches
+        optimizer, setting.rate, total_steps=setting.epochs * batches
     )
     x, amp = torch.from_numpy(waves.x), torch.from_numpy(waves.amplitude)
     side, site = torch.from_numpy(y.side), torch.from_numpy(y.site)

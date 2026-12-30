@@ -134,10 +134,25 @@ def selections(root: Path, name: str) -> dict:
             ) as z:
                 selected.append(z["settings"])
     values = np.stack(selected)
-    options, counts = np.unique(values[:, :2], axis=0, return_counts=True)
+    if values.shape[1] == 1:
+        return {
+            "raw": int((values[:, 0] == 1).sum()),
+            "repeated": int((values[:, 0] == 0).sum()),
+        }
+    options, counts = np.unique(
+        values[:, [4, 1] if name == "candidate3" else [0, 1]],
+        axis=0,
+        return_counts=True,
+    )
     return {
         "choices": [
-            {"strength": int(s), "epochs": int(e), "count": int(n)}
+            {
+                **(
+                    {"rate": float(s)} if name == "candidate3" else {"strength": int(s)}
+                ),
+                "epochs": int(e),
+                "count": int(n),
+            }
             for (s, e), n in zip(options, counts, strict=True)
         ],
         "side_temperature": [float(values[:, 2].min()), float(values[:, 2].max())],
@@ -153,6 +168,13 @@ def summarize(root: Path, out: Path, data: Dataset, names: list[str]) -> dict:
         values = collect(root, "folds", data, name, REPEATS)
         save(out / f"{name}.npz", **values)
         results[name] = metrics(values, y)
+
+    def paired(name: str, reference: str) -> dict:
+        """沿用相同的按人重抽，直接比较两个指定做法。"""
+        return {
+            k: interval(v - results[reference][k]) for k, v in results[name].items()
+        }
+
     return {
         "patients": len(y.side),
         "left": int((y.side == 0).sum()),
@@ -160,13 +182,23 @@ def summarize(root: Path, out: Path, data: Dataset, names: list[str]) -> dict:
         "named": int((y.site >= 0).sum()),
         "fallback": data.fallback,
         "repeats": REPEATS,
-        "selected": {k: selections(root, k) for k in ("candidate1", "candidate2")},
+        "selected": {
+            k: selections(root, k)
+            for k in (
+                "candidate1",
+                "candidate2",
+                "candidate3",
+                "candidate4",
+                "founder_random",
+            )
+        },
         "methods": {
             name: {key: float(v[0]) for key, v in scores.items()}
             for name, scores in results.items()
         },
         "minus_linear": compare(results, "linear"),
-        "candidate2_minus_candidate1": compare(
-            {k: results[k] for k in ("candidate1", "candidate2")}, "candidate1"
-        )["candidate2"],
+        "candidate2_minus_candidate1": paired("candidate2", "candidate1"),
+        "candidate3_minus_candidate1": paired("candidate3", "candidate1"),
+        "candidate4_minus_random": paired("candidate4", "founder_random"),
+        "candidate4_minus_linear": paired("candidate4", "linear"),
     }

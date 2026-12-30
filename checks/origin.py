@@ -11,6 +11,7 @@ import torch
 
 from checks.origin_models import OPTIONS, SEEDS, Regression, methods
 from checks.origin_scores import REPEATS, collect, shuffled, summarize
+from checks.origin_transfer import additional, prepare_features
 from percuss.anatomy.sites import PATCH_LEFT
 from percuss.infer.bundle import MODEL, calibration, verify
 from percuss.infer.folds import predict
@@ -76,9 +77,10 @@ def load(path: Path) -> Dataset:
         )
 
 
-def cache(root: Path, data: Dataset) -> Path:
+def cache(root: Path, data: Dataset, features: Path) -> Path:
     """按实际输入及拟合代码隔离断点，避免把两次不同的实验拼起来。"""
     digest = hashlib.sha256()
+    digest.update(features.name.encode())
     for a in (
         data.short.x,
         data.long.x,
@@ -91,6 +93,7 @@ def cache(root: Path, data: Dataset) -> Path:
         digest.update(a.tobytes())
     for path in (
         "checks/origin_models.py",
+        "checks/origin.py",
         "checks/patient_value.py",
         "checks/patient_groups.py",
         "src/percuss/learn/data.py",
@@ -105,14 +108,16 @@ def cache(root: Path, data: Dataset) -> Path:
     return directory
 
 
-def worker(root: Path, phase: str, repeat: int, index: int, jobs: int) -> None:
+def worker(
+    root: Path, phase: str, repeat: int, index: int, jobs: int, features: Path
+) -> None:
     """进程间只传工作目录和分工，每种方法每个外折完成即落盘。"""
     torch.set_num_threads(1)
     data = load(root / "data.npz")
     models = (
         {"frequency": Regression(), "shuffled": Neural(data.short, OPTIONS, SEEDS)}
         if phase == "shuffle"
-        else methods(data)
+        else {**methods(data), **additional(data, features)}
     )
     for i, fold in enumerate(folds(data.test, repeat)):
         if i % jobs != index:
@@ -133,7 +138,7 @@ def worker(root: Path, phase: str, repeat: int, index: int, jobs: int) -> None:
             )
 
 
-def run_split(root: Path, phase: str, repeat: int, jobs: int) -> float:
+def run_split(root: Path, phase: str, repeat: int, jobs: int, features: Path) -> float:
     """主进程也承担训练，连同子进程总共最多五个。"""
     start = perf_counter()
     children = [
@@ -147,12 +152,13 @@ def run_split(root: Path, phase: str, repeat: int, jobs: int) -> float:
                 str(repeat),
                 str(i),
                 str(jobs),
+                str(features),
             ]
         )
         for i in range(1, jobs)
     ]
     try:
-        worker(root, phase, repeat, 0, jobs)
+        worker(root, phase, repeat, 0, jobs, features)
     finally:
         codes = [child.wait() for child in children]
     if any(codes):
@@ -168,10 +174,13 @@ def origin(
     torch.set_num_threads(1)
     data = dataset(archive, diagnosis)
     reference = published(data)
-    directory = cache(root, data)
-    names = list(methods(data))
     timing["prepare"] = perf_counter() - start
-    timing["shuffle"] = run_split(directory, "shuffle", 0, jobs)
+    start = perf_counter()
+    features = prepare_features(archive, root, data)
+    timing["features"] = perf_counter() - start
+    directory = cache(root, data, features)
+    names = [*methods(data), *additional(data, features)]
+    timing["shuffle"] = run_split(directory, "shuffle", 0, jobs, features)
     control = shuffled(directory, data)
     print(
         f"打乱训练标签后损失 {control['shuffled']:.4f}，频率对照 {control['frequency']:.4f}。",
@@ -179,12 +188,12 @@ def origin(
     )
     for repeat in range(REPEATS):
         first = not (directory / "folds").exists()
-        elapsed = run_split(directory, "folds", repeat, jobs)
+        elapsed = run_split(directory, "folds", repeat, jobs, features)
         timing[f"split_{repeat}"] = elapsed
         print(f"已完成第 {repeat + 1} 种分法，本次用时 {elapsed:.1f} 秒。", flush=True)
         if first:
             print(f"估计五种分法合计 {REPEATS * elapsed / 60:.1f} 分钟。", flush=True)
-    timing["replay"] = run_split(directory, "replay", 0, jobs)
+    timing["replay"] = run_split(directory, "replay", 0, jobs, features)
     for name in names:
         original = collect(directory, "folds", data, name, 1)
         replay = collect(directory, "replay", data, name, 1)
@@ -204,4 +213,5 @@ if __name__ == "__main__":
         int(sys.argv[3]),
         int(sys.argv[4]),
         int(sys.argv[5]),
+        Path(sys.argv[6]),
     )

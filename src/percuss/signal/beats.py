@@ -152,15 +152,34 @@ class Windows:
     fallback: bool
 
 
+def _centers(y: np.ndarray, peaks: np.ndarray, group: Cluster) -> np.ndarray:
+    """以毫秒为单位给出同组各次心跳在连续记录中的能量中心。"""
+    centers = []
+    for peak in peaks:
+        start = peak - BEFORE_MS
+        _, center = aligned(y[:, start : start + WINDOW_MS], group.window)
+        centers.append(start + center - 150)
+    return np.array(centers)
+
+
+def selected_ectopics(
+    signal: np.ndarray, fs: int = 2000
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """仅对双拍齐全者返回十二导联中位早搏和每次早搏的能量中心。"""
+    groups, y, positions = _groups(signal, fs)
+    pvc, normal = choose(groups)
+    if pvc is None or normal is None:
+        return None
+    peaks = next(p for group, p in zip(groups, positions, strict=True) if group is pvc)
+    return pvc.median, _centers(y, peaks, pvc)
+
+
 def _long(
     y: np.ndarray, filtered: np.ndarray, peaks: np.ndarray, group: Cluster
 ) -> tuple[np.ndarray, bool]:
     """逐拍对齐后取前 100 至后 400 ms。全组不够长时用中位波形，缺失的尾部延用端点。"""
     beats = []
-    for peak in peaks:
-        start = peak - BEFORE_MS
-        _, center = aligned(y[:, start : start + WINDOW_MS], group.window)
-        zero = start + center - 150
+    for zero in _centers(y, peaks, group):
         if zero >= 100 and zero + 400 <= y.shape[1]:
             beats.append(filtered[:, zero - 100 : zero + 400])
     fallback = not beats
