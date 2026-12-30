@@ -176,11 +176,12 @@ AUC 是从左右两侧各抽一人，模型把两人排对次序的可能性。�
 | 第三节的真人成绩和图 2 | `uv run python -m checks results` |
 | 图 3 | 见[完整重算参数](guides/run.md#重画和重新计算)，只运行 `uv run python -m checks pairs` 会复用真人统计 |
 | 图 4，第四节表格的前两行 | `uv run python -m checks gap` |
+| 第四节表格后五行和取消传导限制的比较 | `uv run python -m checks cause`，见[准备步骤](research/site-gap.md#怎样重算) |
 | 物理检查和模拟误差 | `uv run python -m checks physics`、`uv run python -m checks inference` |
 | 报警方法 | `uv run python -m checks alarm` |
 | 全部插图 | `uv run python -m checks figures` |
 
-第四节表格后五行和取消传导限制的比较来自一次性试验，程序没有收进仓库，不能直接重算。设定、数值和失败见[原始实验记录](research/README.md)。独立评分复算有一项误差略超原容差，见[差异说明](../study/results.md#独立复算)。
+设定、数值和失败见[原始实验记录](research/README.md)。独立评分复算有一项误差略超原容差，见[差异说明](../study/results.md#独立复算)。
 
 ## 术语
 
