@@ -45,7 +45,7 @@
 | 文件 | 职责 | 主要类型及用途 |
 |---|---|---|
 | [`__init__.py`](../src/percuss/signal/__init__.py) | 从真人记录中挑出早搏和正常心跳。模拟和真人波形按同一规则对齐，供模型和波形检查使用。 | — |
-| [`beats.py`](../src/percuss/signal/beats.py) | 从真人心电记录中分出早搏与正常心跳，供试验组和终考使用。 | [`Cluster`](../src/percuss/signal/beats.py#L27)　保存一类心跳的中位波形、间期和可信边界，供选择和逐例复核。 |
+| [`beats.py`](../src/percuss/signal/beats.py) | 从真人心电记录中分出早搏与正常心跳，供试验组和终考使用。 | [`Cluster`](../src/percuss/signal/beats.py#L27)　保存一类心跳的中位波形、间期和可信边界，供选择和逐例复核。<br>[`Windows`](../src/percuss/signal/beats.py#L146)　保存原来的双拍输入、未归一的逐次早搏与正常中位波形，标记早搏回退。 |
 | [`prepare.py`](../src/percuss/signal/prepare.py) | 对齐模拟与真人心跳，提取方向、宽度和波形检索所需的特征。 | [`Beat`](../src/percuss/signal/prepare.py#L15)　网络和波形检查都接收八导联、四十点的心跳。 |
 
 ## 四、构建虚拟病人和案例库
@@ -121,7 +121,18 @@
 | [`records.py`](../src/percuss/study/records.py) | 在内存里读取公开压缩包和诊断表，核对编号和标签，不解压到磁盘。 | [`Problems`](../src/percuss/study/records.py#L38)　异常消息只含分类计数，不带编号或原始内容，逐条明细另存在属性里。<br>[`SourceError`](../src/percuss/study/records.py#L83)　公开文件缺失或内容不符，消息可以直接显示给使用者。<br>[`RecordError`](../src/percuss/study/records.py#L87)　可公开的记录错误类别，不带文件名或原始数值。 |
 | [`scoring.py`](../src/percuss/study/scoring.py) | 按终考细则从固定预测打分。拟合组和考试组始终分开，区间固定所有预测。 | — |
 
-## 十、接入和比较模型
+## 十、用真人波形学习左右和部位
+
+`src/percuss/learn/`
+
+| 文件 | 职责 | 主要类型及用途 |
+|---|---|---|
+| [`__init__.py`](../src/percuss/learn/__init__.py) | 用真人波形和消融部位学习，在训练折内选择设置并校准。 | — |
+| [`data.py`](../src/percuss/learn/data.py) | 将两种长度的心跳按人排列，标签与波形分开传递。 | [`Labels`](../src/percuss/learn/data.py#L12)　左右分别记作零和一。部位按十一类的列号编码，未知为负一。<br>[`Waves`](../src/percuss/learn/data.py#L24)　每人连续存放若干对心跳，起止下标由累计拍数确定。<br>[`Dataset`](../src/percuss/learn/data.py#L56)　按相同行号保存两种输入、学习标签、检验组标记与使用中位早搏的人数。 |
+| [`network.py`](../src/percuss/learn/network.py) | 用两类心跳学习左右和同侧部位，每轮每人只贡献一次损失。 | [`Setting`](../src/percuss/learn/network.py#L16)　一次小网络训练的波形扰动倍数和训练轮数。<br>[`Origin`](../src/percuss/learn/network.py#L23)　沿用随包网络的卷积层，将可选的幅度信息和卷积输出一起交给全连接层。 |
+| [`validation.py`](../src/percuss/learn/validation.py) | 按人分内外折，训练折内选择网络设置、温度与判左右的分界线。 | [`Fold`](../src/percuss/learn/validation.py#L18)　外折用总表行号，内折只用训练表的局部行号。<br>[`Fit`](../src/percuss/learn/validation.py#L47)　保存按内折顺序的留出概率、外折概率和选定的训练设置。<br>[`Method`](../src/percuss/learn/validation.py#L55)　模型只能接收外折训练标签，输出十一列联合概率。<br>[`Neural`](../src/percuss/learn/validation.py#L117)　内折用同一个随机起点比较各设置，外折用多个独立种子平均。<br>[`Prediction`](../src/percuss/learn/validation.py#L163)　保留外折联合概率、训练折学到的分界与设置。 |
+
+## 十一、接入和比较模型
 
 `src/percuss/bench/`
 
@@ -141,7 +152,7 @@
 | [`scoring.py`](../src/percuss/bench/scoring.py) | 沿用各世界的病人顺序和重抽权重计分，先求配对差再取区间。 | — |
 | [`tasks.py`](../src/percuss/bench/tasks.py) | 外部文件版协议的类别顺序、输入格式和训练声明。 | — |
 
-## 十一、单人报告
+## 十二、单人报告
 
 `src/percuss/viewer/`
 
@@ -152,7 +163,7 @@
 | [`prediction.py`](../src/percuss/viewer/prediction.py) | 核对真人检验模型及 V2 对照的文件，组合单人报告所需的数据。 | [`NoEctopic`](../src/percuss/viewer/prediction.py#L17)　自动分拍没有找到可信早搏时，停止定位并保留各组摘要。 |
 | [`record.py`](../src/percuss/viewer/record.py) | 逐行校验用户的十二导联 CSV，保留研究读取函数原有的缺值处理方式。 | [`Recording`](../src/percuss/viewer/record.py#L17)　保存标准导联顺序的波形、整数采样率和文件内的模拟标记。 |
 
-## 十二、大语言模型离线试题
+## 十三、大语言模型离线试题
 
 `src/percuss/quiz/`
 

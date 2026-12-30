@@ -16,7 +16,7 @@ from scipy.signal import (
     sosfiltfilt,
 )
 
-from percuss.signal.prepare import INDEPENDENT, LEADS, Beat, prepare
+from percuss.signal.prepare import INDEPENDENT, LEADS, LOW, Beat, aligned, prepare
 
 BEFORE_MS = 200
 AFTER_MS = 260
@@ -41,9 +41,12 @@ class Cluster:
 
     def beat(self, kind: Literal["ectopic", "sinus"]) -> Beat:
         """在检出的 QRS 两端各放宽十毫秒，避免对齐到其他波段。"""
-        return prepare(
-            self.median, kind, (max(0, self.start - 10), min(self.end + 10, WINDOW_MS))
-        )
+        return prepare(self.median, kind, self.window)
+
+    @property
+    def window(self) -> tuple[int, int]:
+        """短窗和逐拍长窗用同一范围搜索能量中心。"""
+        return max(0, self.start - 10), min(self.end + 10, WINDOW_MS)
 
 
 def read_csv(path: Path) -> np.ndarray:
@@ -87,6 +90,13 @@ def bounds(median: np.ndarray) -> tuple[int, int, bool]:
 
 def split(signal: np.ndarray, fs: int = 2000) -> list[Cluster]:
     """检测心跳，按八导联形态的相关距离作平均连接聚类。"""
+    return _groups(signal, fs)[0]
+
+
+def _groups(
+    signal: np.ndarray, fs: int
+) -> tuple[list[Cluster], np.ndarray, list[np.ndarray]]:
+    """同时保留滤波后的连续记录与每组的峰位置，旧接口只取分组。"""
     filtered = band(signal, 0.7, 100, fs)
     y = filtered[:, ::2] if fs == 2000 else resample_poly(filtered, 1000, fs, axis=1)
     for freq in (50, 100, 150):
@@ -104,7 +114,7 @@ def split(signal: np.ndarray, fs: int = 2000) -> list[Cluster]:
     )
     keep = (peaks > BEFORE_MS) & (peaks < y.shape[1] - AFTER_MS)
     if not keep.any():
-        return []
+        return [], y, []
     prev = prev[keep]
     windows = np.stack([y[:, t - BEFORE_MS : t + AFTER_MS] for t in peaks[keep]])
     windows -= windows[:, :, 40:80].mean(axis=2, keepdims=True)
@@ -115,8 +125,10 @@ def split(signal: np.ndarray, fs: int = 2000) -> list[Cluster]:
         tree = linkage(distances[np.triu_indices(len(windows), 1)], method="average")
         labels = fcluster(tree, 0.2, criterion="distance")
     groups = []
+    positions = []
     for label in np.unique(labels):
         mask = labels == label
+        positions.append(peaks[keep][mask])
         median = np.median(windows[mask], axis=0)
         good = prev[mask & np.isfinite(prev)]
         groups.append(
@@ -127,7 +139,55 @@ def split(signal: np.ndarray, fs: int = 2000) -> list[Cluster]:
                 median,
             )
         )
-    return groups
+    return groups, y, positions
+
+
+@dataclass(frozen=True)
+class Windows:
+    """保存原来的双拍输入、未归一的逐次早搏与正常中位波形，标记早搏回退。"""
+
+    short: np.ndarray
+    pvc: np.ndarray
+    normal: np.ndarray
+    fallback: bool
+
+
+def _long(
+    y: np.ndarray, filtered: np.ndarray, peaks: np.ndarray, group: Cluster
+) -> tuple[np.ndarray, bool]:
+    """逐拍对齐后取前 100 至后 400 ms。全组不够长时用中位波形，缺失的尾部延用端点。"""
+    beats = []
+    for peak in peaks:
+        start = peak - BEFORE_MS
+        _, center = aligned(y[:, start : start + WINDOW_MS], group.window)
+        zero = start + center - 150
+        if zero >= 100 and zero + 400 <= y.shape[1]:
+            beats.append(filtered[:, zero - 100 : zero + 400])
+    fallback = not beats
+    if fallback:
+        wave, center = aligned(group.median, group.window)
+        beats.append(
+            np.pad(wave, ((0, 0), (0, 400)), mode="edge")[
+                :, center - 100 : center + 400
+            ]
+        )
+    segments = np.stack(beats)
+    segments -= segments[:, :, :8].mean(2, keepdims=True)
+    return segments.reshape(-1, 8, 125, 4).mean(3), fallback
+
+
+def paired_windows(signal: np.ndarray, fs: int = 2000) -> Windows | None:
+    """从同一次分组中提取两种输入，缺任意一类心跳时不纳入学习。"""
+    groups, y, positions = _groups(signal, fs)
+    pvc, normal = choose(groups)
+    if pvc is None or normal is None:
+        return None
+    filtered = sosfiltfilt(LOW, y[INDEPENDENT], axis=1)
+    peaks = {id(group): times for group, times in zip(groups, positions, strict=True)}
+    beats, fallback = _long(y, filtered, peaks[id(pvc)], pvc)
+    sinus, _ = _long(y, filtered, peaks[id(normal)], normal)
+    short = np.concatenate((pvc.beat("ectopic").signal, normal.beat("sinus").signal))
+    return Windows(short, beats, np.median(sinus, axis=0), fallback)
 
 
 def baseline(groups: list[Cluster]) -> int:

@@ -137,6 +137,7 @@ def main() -> int:
             "value-rehearsal",
             "value",
             "value-recheck",
+            "origin",
         ],
     )
     parser.add_argument("--data", type=Path, default=Path("data"))
@@ -149,7 +150,11 @@ def main() -> int:
         args.runs,
         args.stage,
         jobs=args.jobs,
-        seed=20261229 if args.stage.startswith("literature") else 20261227,
+        seed=20261230
+        if args.stage == "origin"
+        else 20261229
+        if args.stage.startswith("literature")
+        else 20261227,
         physics_version=batch.PHYSICS_VERSION,
     ) as timing:
         if args.stage == "figures":
@@ -169,10 +174,16 @@ def main() -> int:
             "literature-svm",
             "value",
             "value-recheck",
+            "origin",
         ):
             source = args.data / "otva"
             archive = args.archive or source / "PVCVTRawECGData.zip"
             diagnosis = args.diagnosis or source / "Diagnosis.xlsx"
+            if args.stage == "origin":
+                from checks.origin import origin
+
+                origin(archive, diagnosis, args.runs / "origin", args.jobs, timing)
+                return 0
             if args.stage == "value-recheck":
                 from checks.patient_recheck import recheck
 

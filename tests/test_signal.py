@@ -40,6 +40,36 @@ def test_no_ectopic() -> None:
     assert choose(split(np.zeros((12, 12000)))) == (None, None)
 
 
+def test_long_beats() -> None:
+    """对照旧版分拍的固定结果，检查逐拍提取与短窗共用所选的组。"""
+    from percuss.signal.beats import paired_windows
+
+    x = sequence(2, False, 0)
+    groups = split(x)
+    assert [(c.count, c.start, c.end) for c in groups] == [(2, 61, 294), (12, 161, 240)]
+    pvc, sinus = choose(groups)
+    assert pvc is not None and sinus is not None
+    assert pvc is groups[0] and sinus is groups[1]
+    assert pvc.median.sum() == pytest.approx(-430.3056265878453)
+    assert pvc.beat("ectopic").signal.sum() == pytest.approx(-158.06796)
+    pair = paired_windows(x)
+    assert pair is not None and not pair.fallback
+    assert pair.pvc.shape == (2, 8, 125) and pair.normal.shape == (8, 125)
+    assert np.array_equal(pair.short[:8], pvc.beat("ectopic").signal)
+    assert np.array_equal(pair.short[8:], sinus.beat("sinus").signal)
+    assert paired_windows(sequence(0, False, 0)) is None
+
+
+def test_edge_beats() -> None:
+    """截去最后一次早搏的尾部，有完整早搏时舍弃残拍，否则用组中位波形。"""
+    from percuss.signal.beats import paired_windows
+
+    for n, end in [(1, 3030), (2, 7030)]:
+        pair = paired_windows(sequence(n, False, 0)[:, : end * 2])
+        assert pair is not None and pair.fallback == (n == 1)
+        assert pair.pvc.shape == (1, 8, 125) and np.isfinite(pair.pvc).all()
+
+
 def test_center() -> None:
     """整体移动和改变幅度后，八导联归一波形和宽度保持不变。"""
     raw = sequence(0, False, 0)[:, 800:1800:2]

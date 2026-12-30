@@ -25,6 +25,15 @@ def prepare(
     window: tuple[int, int] | None = None,
 ) -> Beat:
     """将一千赫兹心跳对齐到八导联共同的斜率能量中心。"""
+    filtered, center = aligned(raw, window)
+    segment = filtered[:, center - 90 : center + 110].copy()
+    segment -= segment[:, :8].mean(axis=1, keepdims=True)
+    pooled = segment.reshape(8, 40, 5).mean(axis=2)
+    return Beat((pooled / np.sqrt(np.mean(pooled**2))).astype(np.float32), kind)
+
+
+def aligned(raw: np.ndarray, window: tuple[int, int] | None) -> tuple[np.ndarray, int]:
+    """返回两端补过 150 ms 的低通波形和在该波形中的能量中心。"""
     padded = np.pad(raw[INDEPENDENT], ((0, 0), (150, 150)), mode="edge")
     filtered = sosfiltfilt(LOW, padded, axis=1)
     energy = np.sum(np.gradient(filtered, axis=1) ** 2, axis=0)
@@ -35,10 +44,7 @@ def prepare(
     if not energy.sum() > 0:
         raise ValueError("没有可对齐的 QRS")
     center = round(float(np.average(np.arange(len(energy)), weights=energy)))
-    segment = filtered[:, center - 90 : center + 110].copy()
-    segment -= segment[:, :8].mean(axis=1, keepdims=True)
-    pooled = segment.reshape(8, 40, 5).mean(axis=2)
-    return Beat((pooled / np.sqrt(np.mean(pooled**2))).astype(np.float32), kind)
+    return filtered, center
 
 
 def qrs_area(signal: np.ndarray) -> np.ndarray:

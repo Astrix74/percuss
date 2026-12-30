@@ -24,6 +24,9 @@
 | [`gap.py`](../checks/gap.py) | 比较真人和虚拟病人的部位差别，查明细分部位为什么认不出来。只输出汇总，不写逐人数值。 | — |
 | [`inference.py`](../checks/inference.py) | 只读五折模拟考试与五个正式网络，复核分组、误差、覆盖和真人留一成绩。 | — |
 | [`literature.py`](../checks/literature.py) | 按两份事后方案，在相同病例上比较公开公式和模拟训练的左右分类器。 | — |
+| [`origin.py`](../checks/origin.py) | 从公开原件重建双拍人群，核对随包模型，再按折运行可续算的训练。 | — |
+| [`origin_models.py`](../checks/origin_models.py) | 给同一批训练者拟合频率、公式、线性对照和两种小网络。 | [`Regression`](../checks/origin_models.py#L19)　按三个输出分别拟合，未提供特征时只看人数。公式只拟合左右。<br>[`Average`](../checks/origin_models.py#L89)　对独立拟合的五组随机特征取联合概率平均。 |
+| [`origin_scores.py`](../checks/origin_scores.py) | 汇总留出概率，在每人五次损失取平均后按人配对重抽。 | — |
 | [`pairs.py`](../checks/pairs.py) | 从模拟检验和公开的真人记录生成两页共用的部位比较汇总。 | — |
 | [`patient_groups.py`](../checks/patient_groups.py) | 为“虚拟病人值多少真人”组好彩排卷和真人卷，运行后只保存汇总。 | — |
 | [`patient_recheck.py`](../checks/patient_recheck.py) | 复核虚拟病人的价值，另写一套求解，并用多组随机初值重复网络对照。 | — |
@@ -75,6 +78,7 @@
 | [`test_infer_training.py`](../tests/test_infer_training.py) | 核对模拟训练与试验组的边界，以及根据留一损失选择误差档的规则。 | — |
 | [`test_layers.py`](../tests/test_layers.py) | 按包的职责检查所有静态导入，防止底层代码反过来依赖考场。 | — |
 | [`test_metrics.py`](../tests/test_metrics.py) | 检查按病人重抽的配对区间、并列处理和带权中位数。 | — |
+| [`test_origin.py`](../tests/test_origin.py) | 用合成波形检查分层损失、逐人学习以及留出标签隔离。 | — |
 | [`test_pairs.py`](../tests/test_pairs.py) | 用模拟记录和公开汇总独立核对部位比较，不读取真人留档。 | — |
 | [`test_pairs_browser.py`](../tests/test_pairs_browser.py) | 在断网浏览器中核对两个页面的部位表、区间、候选标记和可读性。 | — |
 | [`test_papers.py`](../tests/test_papers.py) | 用合成波形独立核对两条文献公式、配对比较与缺测处理。 | — |
