@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 
 from checks.origin_models import SHUFFLES, VARIANTS
+from checks.pairs import within_auc
 from percuss.infer.locate import region
 from percuss.learn.data import Dataset, Labels
 from percuss.learn.validation import folds
@@ -131,7 +132,9 @@ def metrics(values: dict[str, np.ndarray], y: Labels) -> dict[str, np.ndarray]:
         "side_named": named.mean(side_loss[known]),
         "conditional": named.mean(total - side_loss[known]),
         "side_loss": all_people.mean(side_loss),
-        "auc": np.mean([all_people.auc(left, p) for p in side[:, :, 0]], axis=0),
+        "auc": within_auc(
+            side, y.side, 0, 1, values["fold"].reshape(-1, n), all_people.counts
+        ),
         "left_correct": sensitivity * left.sum(),
         "right_correct": specificity * (~left).sum(),
         "balanced_accuracy": (sensitivity + specificity) / 2,

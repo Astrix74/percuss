@@ -208,7 +208,8 @@ def test_package_auc() -> None:
     fold = np.array([[0, 0, 0, 0], [0, 1, 0, 1]])
     p = np.array([[0.8, 0.4, 0.3, 0.5], [0.6, 0.2, 0.6, 0.3]])
     prob = np.stack([p, 1 - p], axis=-1)
-    actual = pairs.within_auc(prob, labels, 0, 1, fold, np.random.default_rng(0))
+    counts = pairs.stratified_counts(labels, [0, 1], np.random.default_rng(0))
+    actual = pairs.within_auc(prob, labels, 0, 1, fold, counts)
     assert actual[0] == pytest.approx(3.5 / 6)
     # 两次分法共用重抽样本。对角人对各比较两次，另外两对各比较一次。
     a, b = np.random.default_rng(0).integers(2, size=(2, 2000, 2))

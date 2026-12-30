@@ -155,7 +155,7 @@ flowchart TD
 
 随包流程（`package`）把候选 2 换成仅保留幅度比的 `relative`，沿用同一个挑选函数。另三个变体只做输入分析。`median` 先取各次长窗早搏的中位波形再做幅度归一，`compact` 从毫秒波形重取前 90 至后 110 ms 的逐拍短窗，每 5 ms 一点，`no_amplitude` 去掉两项幅度。报告人数按 0.5 判左右，部位名单取累计概率首次达到八成的最短前缀。
 
-运行 `uv run python -m checks origin --archive <压缩包> --diagnosis <诊断表> --jobs 7`。以一种方法的一个外折为单位分派任务，最多七个进程，每个进程一个线程。中间数组和逐人预测只保存在 `runs/origin/`。每种分法分别计算指标，命中数取五次平均，损失先按人平均再配对重抽。部位列依次对应 `anatomy/sites.py` 的 `DETAILED`。结果只用于本院人群的交叉验证。
+运行 `uv run python -m checks origin --archive <压缩包> --diagnosis <诊断表> --jobs 7`。以一种方法的一个外折为单位分派任务，最多七个进程，每个进程一个线程。中间数组和逐人预测只保存在 `runs/origin/`。命中数取五次平均，损失先按人平均再配对重抽。左右 AUC 和单人报告的部位 AUC 共用 `checks/pairs.py` 的同折比较。每次只比较同一分法、同一个外折模型给出的预测，合并各折的得分与可比人对数后相除，并列得半分。部位列依次对应 `anatomy/sites.py` 的 `DETAILED`。结果只用于本院人群的交叉验证。
 
 沿用相同的原件参数，`origin-shuffle` 可单独重算第一种分法的三次标签打乱，排列种子为外折种子依次加 0、100000、200000，训练种子不变。完整的 `origin` 也会运行这项检查。主分析按人重抽 2000 次。仅为复算原报告的两项事后比较，`procedure_minus_posthoc` 沿用种子 11 重抽 10000 次。
 

@@ -11,7 +11,7 @@ from scipy.stats import rankdata
 from percuss.anatomy.sites import DETAILED, NAMES, PATCH_SITE
 from percuss.infer.bundle import MODEL, calibrated, verify
 from percuss.infer.folds import predict, split_cases
-from percuss.metrics.bootstrap import RESAMPLE_SEED, RESAMPLES
+from percuss.metrics.bootstrap import RESAMPLE_SEED, RESAMPLES, ratio
 from percuss.metrics.classification import side
 from percuss.simulate.library import assignments
 from percuss.study.records import people
@@ -48,33 +48,42 @@ def auc(
     return np.atleast_1d(values)
 
 
+def stratified_counts(
+    site: np.ndarray,
+    labels: list[int],
+    rng: np.random.Generator,
+    draws: int = RESAMPLES,
+) -> np.ndarray:
+    """在各部位内按人有放回重抽。首行是原样本，其余每行记录各人入样次数。"""
+    counts = np.zeros((draws + 1, len(site)))
+    counts[0] = 1
+    for label in labels:
+        members = np.flatnonzero(site == label)
+        chosen = rng.choice(members, size=(draws, len(members)))
+        np.add.at(counts[1:], (np.arange(draws)[:, None], chosen), 1)
+    return counts
+
+
 def within_auc(
     prob: np.ndarray,
-    site: np.ndarray,
+    labels: np.ndarray,
     a: int,
     b: int,
     fold: np.ndarray,
-    rng: np.random.Generator,
+    counts: np.ndarray,
 ) -> np.ndarray:
-    """只比较同一分法同一外折的两人。每次同折算一对，排对得一分，并列得半分。"""
-    first, second = site == a, site == b
+    """按同一外折内的人对比较左右或两个部位，重复同折重复计数，并列得半分。"""
+    first, second = labels == a, labels == b
     score = np.log(prob[:, :, a] / prob[:, :, b])
     x, y = score[:, first, None], score[:, None, second]
     same = fold[:, first, None] == fold[:, None, second]
-    # 对每个人对先汇总五次分法中的得分与可比次数，使重抽在所有分法中共用。
+    # 先按人对汇总历次得分与可比次数，再乘上两人的入样次数。
     points = (same * ((x > y) + 0.5 * (x == y))).sum(axis=0)
     totals = same.sum(axis=0)
-    n, m = totals.shape
     if not totals.any():
         raise ValueError("这两个部位没有同折留出的人对。")
-    rows = rng.integers(n, size=(RESAMPLES, n))
-    cols = rng.integers(m, size=(RESAMPLES, m))
-    index = rows[:, :, None], cols[:, None, :]
-    counts = totals[index].sum(axis=(1, 2))
-    if not counts.all():
-        raise ValueError("重抽样本中没有同折留出的人对。")
-    samples = points[index].sum(axis=(1, 2)) / counts
-    return np.r_[points.sum() / totals.sum(), samples]
+    rows, cols = counts[:, first], counts[:, second]
+    return ratio(((rows @ points) * cols).sum(1), ((rows @ totals) * cols).sum(1))
 
 
 def eligible(people: dict) -> list[str]:
@@ -109,8 +118,12 @@ def comparisons(
         scores = (
             auc(prob, site, i, j, rng)
             if fold is None
-            else within_auc(prob, site, i, j, fold, rng)
+            else within_auc(
+                prob, site, i, j, fold, stratified_counts(site, [i, j], rng)
+            )
         )
+        if not np.isfinite(scores).all():
+            raise ValueError("重抽样本中没有同折留出的人对。")
         low, high = np.quantile(scores[1:], [0.025, 0.975])
         pairs.append(
             {

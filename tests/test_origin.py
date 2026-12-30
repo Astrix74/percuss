@@ -122,7 +122,15 @@ def test_paired_scores() -> None:
     site = np.column_stack(
         (np.repeat(side[:, :1] / 5, 5, 1), np.repeat(side[:, 1:] / 6, 6, 1))
     )
-    scores = metrics({"side": side, "site": site, "threshold": np.full(40, 0.5)}, y)
+    scores = metrics(
+        {
+            "side": side,
+            "site": site,
+            "threshold": np.full(40, 0.5),
+            "fold": np.zeros(40, dtype=int),
+        },
+        y,
+    )
     np.testing.assert_allclose(
         scores["loss"], scores["side_named"] + scores["conditional"]
     )
@@ -131,6 +139,29 @@ def test_paired_scores() -> None:
     )
     np.testing.assert_allclose(scores["side_loss"][0], -np.log(side).mean())
     assert scores["first"][0] == 2.5 and scores["auc"][0] == 0.5
+
+
+def test_side_frequency_auc() -> None:
+    """各折左右人数不同，只按训练者比例预测时，每个同折人对都应并列。"""
+    side = np.repeat([0, 1], 25)
+    y = Labels(side, side * 5)
+    fold = np.array([np.random.default_rng(i).permutation(50) % 5 for i in range(5)])
+    left = np.empty(fold.shape, dtype=float)
+    for row, split in zip(left, fold, strict=True):
+        for i in range(5):
+            row[split == i] = (side[split != i] == 0).mean()
+    assert (left[:, :25, None] > left[:, None, 25:]).mean() < 0.5
+    prob = np.column_stack((left.ravel(), 1 - left.ravel()))
+    site = np.column_stack(
+        (np.repeat(prob[:, :1] / 5, 5, 1), np.repeat(prob[:, 1:] / 6, 6, 1))
+    )
+    values = {
+        "side": prob,
+        "site": site,
+        "fold": fold.ravel(),
+        "threshold": np.full(left.size, 0.5),
+    }
+    assert np.all(metrics(values, y)["auc"] == 0.5)
 
 
 def test_choose_calibrated() -> None:
