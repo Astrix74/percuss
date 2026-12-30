@@ -1,4 +1,4 @@
-"""分清两道题：相同人数下哪组更好学，增加训练人数是否仍有收益。checks cause --part learning 把两种分类器的成绩分别写进 docs/research/cause.json。"""
+"""增加训练人数，真人、打乱标签的真人和虚拟病人的收益各怎样变化？checks cause --part learning 写进 docs/research/cause.json。"""
 
 import numpy as np
 from sklearn.decomposition import PCA
@@ -8,7 +8,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from checks.cause.stats import Sample
-from checks.clinical.gap import NOISE, job, virtual
+from checks.clinical.gap import NOISE, virtual
 from percuss.simulate.library import Library
 
 
@@ -62,12 +62,10 @@ def summarize(rows: list[tuple[float, float, float]]) -> dict:
 
 
 def analyze(library: Library, real: Sample) -> dict:
-    """配平对照沿用十折内选惩罚的做法。人数曲线用另一种模型，十二次划分分别与打乱标签比较。"""
+    """三组用相同的人数、部位比例和十二次划分。人数固定时的比较见 checks/clinical/gap.py。"""
     labels = np.searchsorted(real.sites, real.labels)
-    matched = {}
     curves = {}
-    for kind, repeats in (("real", 6), ("shuffled", 12), ("simulation", 8)):
-        fixed = []
+    for kind in ("real", "shuffled", "simulation"):
         scores = {size: [] for size in (40, 80, 120, 161)}
         for seed in range(12):
             target = (
@@ -80,10 +78,7 @@ def analyze(library: Library, real: Sample) -> dict:
                 if kind == "simulation"
                 else real.x
             )
-            if seed < repeats:
-                fixed.append(job((waves, target, seed)))
             for size, values in scores.items():
                 values.append(curve(waves, target, size, seed))
-        matched[kind] = summarize(fixed)
         curves[kind] = {str(size): summarize(values) for size, values in scores.items()}
-    return {"n": len(real.labels), "matched": matched, "curve": curves}
+    return {"n": len(real.labels), "curve": curves}

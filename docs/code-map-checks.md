@@ -62,7 +62,7 @@
 | [`chest.py`](../checks/cause/chest.py) | 肺和心腔血液怎样放进同一个躯干？checks cause --part torso 用公开 CT 重建肺形，在 runs/cause/recomputed/ 下保存点云。 | — |
 | [`factors.py`](../checks/cause/factors.py) | 固定姿势、电极或传导，比较同一人同一起点的右侧早搏。checks cause --part factors 把配对波形存入 runs/cause/recomputed/factors/。 | — |
 | [`fast_layer.py`](../checks/cause/fast_layer.py) | 哪种快速层规则能同时符合导管测量、阻滞与人群波形？checks cause --part regions 依次比较七组，汇总写到 docs/research/cause.json。 | — |
-| [`learning.py`](../checks/cause/learning.py) | 分清两道题：相同人数下哪组更好学，增加训练人数是否仍有收益。checks cause --part learning 把两种分类器的成绩分别写进 docs/research/cause.json。 | — |
+| [`learning.py`](../checks/cause/learning.py) | 增加训练人数，真人、打乱标签的真人和虚拟病人的收益各怎样变化？checks cause --part learning 写进 docs/research/cause.json。 | — |
 | [`paired.py`](../checks/cause/paired.py) | 同一个人换了规则会怎样？checks cause 的配对分析按人重抽，保留每次抽到的全部心跳，汇总写到 docs/research/cause.json。 | — |
 | [`population.py`](../checks/cause/population.py) | 人群比例和起点离中心的距离能解释多出的分散吗？checks cause --part population 重加权正式案例库，汇总写到 docs/research/cause.json。 | [`LibrarySample`](../checks/cause/population.py#L14)　保留右侧每拍在案例库中的人和列，按人赋权、按拍取波形和位置。 |
 | [`regions.py`](../checks/cause/regions.py) | 改变快速层后，起搏时长、束支阻滞和人群波形能否同时符合测量？checks cause --part regions 的结果存入 runs/cause/recomputed/regions/。 | — |

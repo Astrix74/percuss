@@ -149,8 +149,8 @@ def differences(t: dict, origin: dict) -> Figure:
 def pairs(t: dict, rows: list[dict], right: dict) -> Figure:
     """左图只用 v4 逐对连接，右图从同折比较的汇总读取均值和区间。"""
     fig = page(7.8)
-    left = fig.add_axes((0.105, 0.2, 0.42, 0.65))
-    means = fig.add_axes((0.75, 0.2, 0.23, 0.65))
+    left = fig.add_axes((0.105, 0.2, 0.385, 0.65))
+    means = fig.add_axes((0.76, 0.2, 0.22, 0.65))
     labels = []
     for i, (sides, title) in enumerate(
         ((1, "both"), (2, "both_left"), (0, "both_right"))

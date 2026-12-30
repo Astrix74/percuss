@@ -10,7 +10,7 @@
 
 | 右侧 202 人，6 个部位 | 比只按人数猜低 | 第一名答对 |
 |---|---:|---:|
-| 虚拟病人，加测量噪声 | 0.73 | 63% |
+| 虚拟病人，加测量噪声 | 0.72 | 63% |
 | 真人 | 0.11 | 37% |
 | 真人，打乱标签 | 0.00 | 34% |
 
@@ -194,7 +194,7 @@
 
 运行 `uv run python -m checks cause` 重算本文和[快速层规则试验](fast-layer.md)。真人输入只用公开的 `data/otva/PVCVTRawECGData.zip` 和 `data/otva/Diagnosis.xlsx`，也可分别用 `--archive` 和 `--diagnosis` 指定。按[运行指南](../guides/run.md)准备心脏、躯干、导联场、4500 人案例库和 `checks audit` 的 18 个世界。肺和血液对照还需要 Apple GPU 和 `data/totalseg/s*/` 中的五个肺叶及心脏标注（`lung_*.nii.gz` 和 `heart.nii.gz`）。
 
-默认最多三个进程，显卡求解逐人进行。中间数组放在 `runs/cause/recomputed/`，中断后重跑可补齐。结果写入 [cause.json](cause.json)。用 `--part` 加下表的名称可以只更新对应一节。
+默认最多三个进程，显卡求解逐人进行。中间数组放在 `runs/cause/recomputed/`，中断后重跑可补齐。结果写入 [cause.json](cause.json)。用 `--part` 加下表的名称可以只更新对应一节。配平人数和学习方法的第一张表取自[数字汇总](../numbers.json)，用 `uv run python -m checks gap` 重算核对。
 
 读数时要区分三种抽样。报告的总方差先配齐 11 个部位再取右侧，对应 `spread.report_total`。本文投影表只抽右侧，对应 `spread.projections`。重新加权从完整案例库开始，对应 `population.uniform`。快速层试验的宽度标准差按部位配平，肺和血液试验直接合并右侧所有模拟早搏。
 
@@ -202,7 +202,7 @@
 
 | 名称 | 比较内容 |
 |---|---|
-| `learning` | 配平学习条件及增加训练人数 |
+| `learning` | 增加训练人数 |
 | `spread` | 部位间和部位内方差、方向、投影及 18 个世界 |
 | `factors` | 摆放、电极、传导和起点深度 |
 | `regions` | 七种快速层规则 |

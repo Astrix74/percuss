@@ -15,7 +15,13 @@ def test_languages() -> None:
     """两版使用相同取数请求、参考文献和插图，两套插图都在仓库里。"""
     zh, en = SOURCES_TEX
     assert set(requests(zh)) == set(requests(en))
-    assert {item.command for item in requests(zh)} == {"val", "pct", "ci", "cipct"}
+    assert {item.command for item in requests(zh)} == {
+        "val",
+        "pct",
+        "points",
+        "ci",
+        "cipoints",
+    }
     cited, figures = [], []
     bib = (PAPER / "references.bib").read_text()
     for source, lang in zip(SOURCES_TEX, ("zh", "en"), strict=True):
@@ -47,7 +53,7 @@ def test_numbers() -> None:
 
 
 def test_tables() -> None:
-    """表格必须列全两组各部位、全部方法和三种报告口径，不能漏掉罕见部位。"""
+    """表格必须列全两组各部位、全部方法和三种报告口径，主表的每个损失都带差值和区间。"""
     data = json.loads(SOURCES["origin-network"].read_text())
     for source in SOURCES_TEX:
         text = source.read_text()
@@ -55,6 +61,7 @@ def test_tables() -> None:
             "sites",
             "main",
             "report",
+            "all",
         }
         paths = {item.path for item in requests(source)}
         for group in ("pilot", "test"):
@@ -71,6 +78,12 @@ def test_tables() -> None:
                 "right_correct",
             ):
                 assert f"origin-network.methods.{name}.{metric}" in paths
+        main = text.split(r"\label{tab:main}")[1].split(r"\end{table}")[0]
+        listed = re.findall(r"\\val\{origin-network\.methods\.(\w+)\.loss\}", main)
+        assert len(listed) > 1
+        for name in set(listed) - {"linear"}:
+            assert rf"\val{{origin-network.minus_linear.{name}.loss.estimate}}" in main
+            assert rf"\ci{{origin-network.minus_linear.{name}.loss}}" in main
         for name in data["report_counts"]:
             for metric in (
                 "claim",
@@ -83,13 +96,14 @@ def test_tables() -> None:
 
 
 def test_formats(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """小例锁住数学负号、两端百分号、区间连接词、中文键和跨行请求。"""
+    """小例锁住数学负号、两端百分号、百分点、两种区间键、区间连接词、中文键和跨行请求。"""
     path = tmp_path / "example.json"
     path.write_text(
         json.dumps(
             {
                 "差值": {"estimate": -0.012, "ci95": [-0.034, 0.021]},
                 "门槛": {"0.8": 0.87},
+                "好处": {"ci": [-0.0104, 0.031]},
             }
         )
     )
@@ -103,6 +117,7 @@ def test_formats(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         r"\ci{example.差值}{3}\cipct"
         "\n"
         r"{example.差值}{1}\pct{example.门槛.0.8}{0}"
+        r"\points{example.差值.estimate}{1}\cipoints{example.好处}{1}"
     )
     result = definitions([source])
     assert r"{\ensuremath{-0.012}}" in result
@@ -110,7 +125,9 @@ def test_formats(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert r"{\ensuremath{-0.034}\rangejoin{}\ensuremath{0.021}}" in result
     assert r"{\ensuremath{-3.4}\%\rangejoin{}\ensuremath{2.1}\%}" in result
     assert r"{\ensuremath{87}\%}" in result
-    assert format_number(-0.0001, 2, False) == r"\ensuremath{0.00}"
+    assert r"{\ensuremath{-1.2}}" in result
+    assert r"{\ensuremath{-1.0}\rangejoin{}\ensuremath{3.1}}" in result
+    assert format_number(-0.0001, 2) == r"\ensuremath{0.00}"
 
 
 @pytest.mark.parametrize(

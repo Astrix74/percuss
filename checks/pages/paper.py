@@ -16,7 +16,7 @@ SOURCES = {
         Path("study/bench-results.json"),
     ]
 }
-COMMAND = re.compile(r"\\(val|pct|ci|cipct)\b")
+COMMAND = re.compile(r"\\(val|pct|points|ci|cipct|cipoints)\b")
 ARGUMENTS = re.compile(r"\s*\{([^{}]+)\}\s*\{([0-9]+)\}")
 
 
@@ -41,18 +41,18 @@ def requests(source: Path) -> dict[Request, str]:
     return found
 
 
-def format_number(value: float, digits: int, percent: bool) -> str:
+def format_number(value: float, digits: int, scale: int = 1, unit: str = "") -> str:
     """用数学模式印负号，四舍五入成零时去掉负号。"""
     if type(value) not in (float, int) or not math.isfinite(value):
         raise ValueError("不是有限的数字")
-    text = f"{value * (100 if percent else 1):.{digits}f}"
+    text = f"{value * scale:.{digits}f}"
     if float(text) == 0:
         text = text.removeprefix("-")
-    return rf"\ensuremath{{{text}}}" + (r"\%" if percent else "")
+    return rf"\ensuremath{{{text}}}{unit}"
 
 
 def render(item: Request, data: dict) -> str:
-    """从指定文件逐层查键或数组下标，区间只使用公布的两个端点。"""
+    """从指定文件逐层查键或数组下标，区间只使用公布的两个端点。比例印成百分数或百分点。"""
     name, *keys = item.path.split(".")
     if name not in data:
         data[name] = json.loads(SOURCES[name].read_text(encoding="utf-8"))
@@ -66,13 +66,15 @@ def render(item: Request, data: dict) -> str:
             while key not in value and keys:
                 key += "." + keys.pop(0)
             value = value[key]
-    if item.command in {"ci", "cipct"}:
-        low, high = value["ci95"]
+    if item.command.startswith("ci"):
+        low, high = value["ci95"] if "ci95" in value else value["ci"]
         values = [low, high]
     else:
         values = [value]
+    scale = 100 if item.command.endswith(("pct", "points")) else 1
+    unit = r"\%" if item.command.endswith("pct") else ""
     return r"\rangejoin{}".join(
-        format_number(v, item.digits, item.command.endswith("pct")) for v in values
+        format_number(v, item.digits, scale, unit) for v in values
     )
 
 
