@@ -14,4 +14,4 @@ tectonic --outdir ../runs/paper paper.en.tex
 
 取数时写汇总文件名（去掉 .json）、逐层键名和小数位，例如 `\val{origin-network.methods.package.loss}{3}`。
 只读 `docs/research/*.json`、`docs/numbers.json`、`study/results.json` 和 `study/bench-results.json`。
-`\pct` 印百分数，`\points` 印不带百分号的百分点。`\ci`、`\cipct` 和 `\cipoints` 取指定项的区间，键名是 `ci95` 或 `ci`。改动正文或汇总后重新生成，勿手改 `numbers.tex` 和图。
+`\pct` 印百分数，`\points` 印不带百分号的百分点。`\ci` 和 `\cipoints` 取指定项的区间，键名是 `ci95` 或 `ci`。改动正文或汇总后重新生成，勿手改 `numbers.tex` 和图。

@@ -31,7 +31,7 @@ This list shows where the paper answers each item of [TRIPOD+AI](https://doi.org
 | 12e | Performance measures | Yes | 2.8 |
 | 12f | Model updating | Yes | 2.4, 2.5, 2.10 |
 | 12g | Calculation of predictions | Yes | 2.7, program in the repository |
-| 13 | Class imbalance | Yes | No correction was used. Class frequencies enter the probabilities as they are |
+| 13 | Class imbalance | Yes | 2.5, no reweighting or resampling |
 | 14 | Fairness | No | Not examined, see Limitations |
 | 15 | Model output and thresholds | Yes | 2.5, 2.8 |
 | 16 | Development and evaluation data | Yes | 2.2, one random split of the same patients |

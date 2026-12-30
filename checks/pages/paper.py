@@ -16,7 +16,7 @@ SOURCES = {
         Path("study/bench-results.json"),
     ]
 }
-COMMAND = re.compile(r"\\(val|pct|points|ci|cipct|cipoints)\b")
+COMMAND = re.compile(r"\\(val|pct|points|ci|cipoints)\b")
 ARGUMENTS = re.compile(r"\s*\{([^{}]+)\}\s*\{([0-9]+)\}")
 
 

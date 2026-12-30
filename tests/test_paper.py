@@ -96,7 +96,7 @@ def test_tables() -> None:
 
 
 def test_formats(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """小例锁住数学负号、两端百分号、百分点、两种区间键、区间连接词、中文键和跨行请求。"""
+    """小例锁住数学负号、百分号、百分点、两种区间键、区间连接词、中文键和跨行请求。"""
     path = tmp_path / "example.json"
     path.write_text(
         json.dumps(
@@ -114,7 +114,7 @@ def test_formats(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         "\n"
         r"\val{example.差值.estimate}{3}\%\pct{example.差值.estimate}{1}"
         "\n"
-        r"\ci{example.差值}{3}\cipct"
+        r"\ci{example.差值}{3}\cipoints"
         "\n"
         r"{example.差值}{1}\pct{example.门槛.0.8}{0}"
         r"\points{example.差值.estimate}{1}\cipoints{example.好处}{1}"
@@ -123,7 +123,7 @@ def test_formats(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert r"{\ensuremath{-0.012}}" in result
     assert r"{\ensuremath{-1.2}\%}" in result
     assert r"{\ensuremath{-0.034}\rangejoin{}\ensuremath{0.021}}" in result
-    assert r"{\ensuremath{-3.4}\%\rangejoin{}\ensuremath{2.1}\%}" in result
+    assert r"{\ensuremath{-3.4}\rangejoin{}\ensuremath{2.1}}" in result
     assert r"{\ensuremath{87}\%}" in result
     assert r"{\ensuremath{-1.2}}" in result
     assert r"{\ensuremath{-1.0}\rangejoin{}\ensuremath{3.1}}" in result
