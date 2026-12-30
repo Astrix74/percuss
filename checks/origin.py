@@ -34,8 +34,8 @@ from percuss.metrics.classification import binary_loss, detailed, nll
 from percuss.run import save, write_json
 
 
-def published(data: Dataset) -> dict:
-    """只用原有五组权重和原校准器核对历史数字。"""
+def published(data: Dataset) -> tuple[dict, dict[str, np.ndarray]]:
+    """核对公布的 v4。左右概率从全部 48 块按侧相加，只有部位名单和部位损失等细分指标在 11 类内归一。"""
     verify()
     x = data.short.x[data.test]
     y = data.labels.take(data.test)
@@ -48,18 +48,18 @@ def published(data: Dataset) -> dict:
     left = p[:, PATCH_LEFT].sum(1)
     target = y.side == 0
     known = y.site >= 0
-    site = detailed(p[known])
+    site = detailed(p)
     correct = (left >= 0.5) == target
     result = {
         "left_correct": int(correct[target].sum()),
         "right_correct": int(correct[~target].sum()),
         "side_loss": binary_loss(left, target),
-        "first": int((site.argmax(1) == y.site[known]).sum()),
-        "loss": nll(site, y.site[known]),
+        "first": int((site[known].argmax(1) == y.site[known]).sum()),
+        "loss": nll(site[known], y.site[known]),
     }
     if tuple(round(v, 3) for v in result.values()) != (35, 180, 0.246, 74, 1.782):
         raise ValueError(f"未重现随包模型的成绩。{result}")
-    return result
+    return result, {"side": np.column_stack((left, 1 - left)), "site": site}
 
 
 def store(path: Path, data: Dataset) -> None:
@@ -262,7 +262,7 @@ def origin(
     start = perf_counter()
     torch.set_num_threads(1)
     data, pairs = records(archive, diagnosis)
-    reference = published(data)
+    reference, published_v4 = published(data)
     timing["prepare"] = perf_counter() - start
     start = perf_counter()
     features = prepare_features(archive, root, data)
@@ -295,7 +295,7 @@ def origin(
     )
     previous = [k for k in names if (out / f"{k}.npz").exists()]
     verify_previous(directory, out, data, previous)
-    summary = summarize(directory, out, data, names)
+    summary = summarize(directory, out, data, names, published_v4)
     target = Path("docs/research/origin-network.json")
     control = shuffle_check(root, data, jobs)
     write_json(

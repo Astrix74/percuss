@@ -3,10 +3,44 @@
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from checks.origin_scores import report_counts
 from percuss.infer.waves import Waves
 from percuss.learn.data import Labels
+
+
+def test_separation() -> None:
+    """三处各十人。两对跨侧全排对，同右首轮五十对排对、五十对并列，次轮五十对全排对。"""
+    from checks.origin_scores import separation
+
+    site = np.repeat([0, 5, 6], 10)
+    fold = np.zeros((2, 30), dtype=int)
+    fold[1, 15:20] = 1
+    prob = np.ones((2, 30, 11))
+    prob[:, :10, 0] = 2
+    prob[:, 10:15, 5] = 2
+    prob /= prob.sum(axis=2, keepdims=True)
+    models = {
+        "package": prob,
+        "linear": prob.copy(),
+        "published_v4": np.full((1, 30, 11), 1 / 11),
+    }
+    stats = separation(models, site, fold)
+    for name, n, estimate in (("right", 1, 125 / 150), ("all", 3, 17 / 18)):
+        row = stats[name]
+        assert row["pairs"] == n
+        assert row["package"]["estimate"] == pytest.approx(estimate)
+        assert row["published_v4"]["estimate"] == 0.5
+        assert row["package_minus_linear"]["ci95"] == [0, 0]
+        assert row["package_minus_published_v4"]["estimate"] == pytest.approx(
+            estimate - 0.5
+        )
+    # 跨侧两对恒为一，所有重抽中三对均值都应为同右的三分之一加三分之二。
+    np.testing.assert_allclose(
+        stats["all"]["package"]["ci95"],
+        (2 + np.array(stats["right"]["package"]["ci95"])) / 3,
+    )
 
 
 def test_report_counts() -> None:

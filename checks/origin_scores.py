@@ -1,11 +1,12 @@
 """汇总留出概率，在每人五次损失取平均后按人配对重抽。"""
 
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
 
 from checks.origin_models import SHUFFLES, VARIANTS
-from checks.pairs import within_auc
+from checks.pairs import SITES, eligible, stratified_counts, within_auc
 from percuss.infer.locate import region
 from percuss.learn.data import Dataset, Labels
 from percuss.learn.validation import folds
@@ -13,6 +14,8 @@ from percuss.metrics.bootstrap import Sample, interval, weights
 from percuss.run import save
 
 REPEATS = 5
+POSTHOC_SEED = 11
+POSTHOC_DRAWS = 10000
 
 
 def collect(
@@ -75,7 +78,10 @@ def shuffled(root: Path, data: Dataset) -> dict:
 
 
 def report_counts(values: dict[str, np.ndarray], y: Labels) -> dict[str, float]:
-    """按 0.5 判侧，逐人取累计概率首次达到八成的部位名单，再平均各分法。"""
+    """按 0.5 判侧，取累计达到八成的最短名单，再平均各分法。
+
+    公布的 v4 只算一次，左右沿用全部 48 块按侧相加的概率，名单使用 11 类内归一的部位概率。
+    """
     repeats = len(values["side"]) // len(y.side)
     left = np.tile(y.side == 0, repeats)
     side = values["side"]
@@ -215,36 +221,98 @@ def verify_previous(root: Path, out: Path, data: Dataset, names: list[str]) -> N
     print(f"{len(names)} 种方法的预测与上一轮逐位一致。", flush=True)
 
 
-def posthoc(losses: dict[str, np.ndarray]) -> dict:
-    """复算原报告两项事后检查。沿用当时的种子和一万次按人配对重抽。"""
-    n = len(losses["procedure"])
-    draws = np.random.default_rng(11).integers(0, n, (10000, n))
+def posthoc(predictions: dict[str, np.ndarray], truth: np.ndarray, method: str) -> dict:
+    """先把同一个人的各次结果取平均，再按人配对重抽。首选差以人数报告。"""
+    n = len(truth)
+    draws = np.random.default_rng(POSTHOC_SEED).integers(0, n, (POSTHOC_DRAWS, n))
+    base = predictions[method]
+    base_loss = loss(base, truth)
     result = {}
-    for name in ("linear_calibrated", "control_mean"):
-        diff = losses["procedure"] - losses[name]
+    controls = ["linear_calibrated", "control_mean"]
+    if method == "package":
+        controls.append("published_v4")
+    for name in controls:
+        control = predictions[name]
+        diff = base_loss - loss(control, truth)
         samples = np.r_[diff.mean(), diff[draws].mean(1)]
         result[name] = {"loss": interval(samples)}
+        if name == "published_v4":
+            hits = (base.argmax(2) == truth).mean(0) - (
+                control.argmax(2) == truth
+            ).mean(0)
+            result[name]["first"] = interval(np.r_[hits.sum(), hits[draws].sum(1)])
     return result
 
 
-def summarize(root: Path, out: Path, data: Dataset, names: list[str]) -> dict:
+def separation(
+    models: dict[str, np.ndarray], site: np.ndarray, fold: np.ndarray
+) -> dict:
+    """各部位对等权。所有方法、分法和部位对共用按部位分层的一次重抽。"""
+    people = {name: int(np.sum(site == i)) for i, name in enumerate(SITES)}
+    labels = [SITES.index(name) for name in eligible(people)]
+    counts = stratified_counts(
+        site, labels, np.random.default_rng(POSTHOC_SEED), POSTHOC_DRAWS
+    )
+    pairs = list(combinations(labels, 2))
+    right = np.array([a >= 5 and b >= 5 for a, b in pairs])
+    scores = {
+        name: np.stack([within_auc(prob, site, a, b, fold, counts) for a, b in pairs])
+        for name, prob in models.items()
+    }
+
+    def summary(keep: np.ndarray) -> dict:
+        """先按部位对取均值，再从同次重抽的差值求区间。"""
+        means = {name: rows[keep].mean(0) for name, rows in scores.items()}
+        return {
+            "pairs": int(keep.sum()),
+            **{name: interval(v) for name, v in means.items()},
+            **{
+                f"package_minus_{name}": interval(means["package"] - means[name])
+                for name in ("linear", "published_v4")
+            },
+        }
+
+    return {"right": summary(right), "all": summary(np.ones_like(right))}
+
+
+def summarize(
+    root: Path,
+    out: Path,
+    data: Dataset,
+    names: list[str],
+    published_v4: dict[str, np.ndarray],
+) -> dict:
     """写出复算所需的数值数组，只返回汇总数字。"""
     y = data.labels.take(np.flatnonzero(data.test))
     results = {}
     counts = {}
-    losses = {}
     known = y.site >= 0
+    predictions = {"published_v4": published_v4["site"][None, known]}
+    held_out = None
     for name in names:
         values = collect(root, "folds", data, name, REPEATS)
         path = out / f"{name}.npz"
         if not path.exists():
             save(path, **values)
         results[name] = metrics(values, y)
-        if name in ("procedure", "linear_calibrated", "control_mean"):
+        if name in (
+            "procedure",
+            "linear_calibrated",
+            "control_mean",
+            "linear",
+            "package",
+        ):
             p = values["site"].reshape(REPEATS, len(known), 11)
-            losses[name] = loss(p[:, known], y.site[known])
+            predictions[name] = p[:, known]
         if name in ("linear", "package"):
             counts[name] = report_counts(values, y)
+            split = values["fold"].reshape(REPEATS, len(known))[:, known]
+            if held_out is not None and not np.array_equal(split, held_out):
+                raise ValueError("随包流程和线性模型的外折不一致。")
+            held_out = split
+    counts["published_v4"] = report_counts(published_v4, y)
+    if held_out is None:
+        raise ValueError("缺少随包流程的外折。")
 
     def paired(name: str, reference: str) -> dict:
         """沿用相同的按人重抽，直接比较两个指定做法。"""
@@ -277,7 +345,13 @@ def summarize(root: Path, out: Path, data: Dataset, names: list[str]) -> dict:
         "minus_linear": compare(results, "linear"),
         "report_counts": counts,
         "minus_candidate2": {name: paired(name, "candidate2") for name in VARIANTS},
-        "procedure_minus_posthoc": posthoc(losses),
+        "procedure_minus_posthoc": posthoc(predictions, y.site[known], "procedure"),
+        "package_posthoc": posthoc(predictions, y.site[known], "package"),
+        "separation": separation(
+            {k: predictions[k] for k in ("package", "linear", "published_v4")},
+            y.site[known],
+            held_out,
+        ),
         "candidate2_minus_candidate1": paired("candidate2", "candidate1"),
         "candidate3_minus_candidate1": paired("candidate3", "candidate1"),
         "candidate4_minus_random": paired("candidate4", "founder_random"),
