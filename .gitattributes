@@ -3,3 +3,7 @@ src/percuss/viewer/explore.html binary linguist-generated=true
 viewer/explore.bin binary linguist-generated=true
 src/percuss/viewer/report.html binary linguist-generated=true
 viewer/reference.json binary linguist-generated=true
+
+# 事后分析记录了这两份方案的原始字节校验值。
+docs/research/*-plan.md text eol=lf
+docs/specs/benchmark.md text eol=lf

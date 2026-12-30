@@ -24,6 +24,23 @@ NAMES = (
     "LV",
     "RV",
 )
+CHINESE = {
+    "LCC": "左冠窦",
+    "RCC": "右冠窦",
+    "LCC-RCC": "左右冠窦交界",
+    "NCC": "无冠窦",
+    "AMC": "主动脉瓣与二尖瓣连接处",
+    "Summit": "左室顶部",
+    "AC": "肺动脉瓣前窦",
+    "LC": "肺动脉瓣左窦",
+    "RC": "肺动脉瓣右窦",
+    "AnteriorSeptal": "右室流出道前间隔",
+    "PosteriorSeptal": "右室流出道后间隔",
+    "FreeWall": "右室流出道游离壁",
+    "RVOTOther": "右室流出道其他",
+    "LV": "左室其余位置",
+    "RV": "右室其余位置",
+}
 COUNTS = (1, 1, 1, 1, 2, 1, 2, 2, 2, 2, 2, 3, 2, 14, 12)
 PATCH_SITE = np.repeat(np.arange(len(NAMES)), COUNTS)
 PATCH_LEFT = (PATCH_SITE < 6) | (PATCH_SITE == 13)

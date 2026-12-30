@@ -1,0 +1,103 @@
+# 研究检查与测试速查
+
+这些文件不随安装包分发，安装包的文件见[文件与类速查](code-map.md)。
+
+本表由 `uv run python -m checks.catalog` 从 Python 文件和类说明生成。
+
+## 研究检查与插图
+
+`checks/`
+
+| 文件 | 职责 | 主要类型及用途 |
+|---|---|---|
+| [`__init__.py`](../checks/__init__.py) | 研究检查和随包数据的生成程序，只在源码仓库里使用，不随包安装。 | — |
+| [`__main__.py`](../checks/__main__.py) | 执行指定的研究检查，任一项目未通过时返回非零退出码。 | — |
+| [`bench_demo.py`](../checks/bench_demo.py) | 从第零折提取每个分块首个模拟考试样本，不读真人，也不按模型结果选题。 | — |
+| [`bench_history.py`](../checks/bench_history.py) | 只读核对六模型的历史预测、成绩和可选的逐折权重重放。 | — |
+| [`bench_v2.py`](../checks/bench_v2.py) | 从两份公开原件或五折模拟库临时出卷，核对 v2 汇总，不保留逐人答卷。 | — |
+| [`catalog.py`](../checks/catalog.py) | 从源码说明生成可点击的文件和类索引，不导入模型或执行实验。 | — |
+| [`comparison.py`](../checks/comparison.py) | 生成 CT 心脏与躯干的全组合对照，所有真人输入只来自试验组。 | — |
+| [`distribution.py`](../checks/distribution.py) | 核对源码包和 wheel，在隔离目录用已安装的命令生成离线成果。 | — |
+| [`explore.py`](../checks/explore.py) | 生成互动页面的模拟起点、五种条件下的波形和预先计算的模型答案。 | — |
+| [`external_sites.py`](../checks/external_sites.py) | 按预先写定的探索方案重训外部方法，经 Bench v2 交卷，仅保留汇总。 | — |
+| [`figures.py`](../checks/figures.py) | 生成技术报告的插图。成绩只取自仓库里公布的汇总，心脏图由平均心脏重新计算。 | — |
+| [`gap.py`](../checks/gap.py) | 比较真人和虚拟病人的部位差别，查明细分部位为什么认不出来。只输出汇总，不写逐人数值。 | — |
+| [`inference.py`](../checks/inference.py) | 只读五折模拟考试与五个正式网络，复核分组、误差、覆盖和真人留一成绩。 | — |
+| [`literature.py`](../checks/literature.py) | 按两份事后方案，在相同病例上比较公开公式和模拟训练的左右分类器。 | — |
+| [`pairs.py`](../checks/pairs.py) | 从模拟检验和公开的真人记录生成两页共用的部位比较汇总。 | — |
+| [`physics.py`](../checks/physics.py) | 复核解析解、两种独立场算法、刚体旋转和全部心脏的起搏形态。 | — |
+| [`plots.py`](../checks/plots.py) | 生成本地逐例分拍核查图和模拟、真人中位波形对照。 | — |
+| [`published.py`](../checks/published.py) | 把重算的汇总与仓库里公布的数字逐项比较，供真人成绩、文献对照和部位差别检查共用。 | — |
+| [`quiz.py`](../checks/quiz.py) | 固定生成十一道模拟题，或在临时目录用指定的两份资料核对公布的汇总。 | — |
+| [`reference.py`](../checks/reference.py) | 从平均心脏和平均躯干生成两页共用的心室网格、瓣膜和部位标签。 | — |
+| [`report.py`](../checks/report.py) | 逐项比较原始数值，表格只在展示时舍入。 | [`Check`](../checks/report.py#L12)　保存一个检查项和它的原始阈值，供终端和 JSON 使用。 |
+| [`results.py`](../checks/results.py) | 从公开原始记录重算真人成绩，与仓库里公布的汇总逐项比较。 | — |
+| [`site_models.py`](../checks/site_models.py) | 将三种外部方法与本地单拍网络拟合到相同的 11 类，预测只需要早搏波形。 | — |
+| [`transfer.py`](../checks/transfer.py) | 用同一份十一类概率拆开左右与同侧损失，按固定构成比较两域。 | — |
+| [`transfer_grid.py`](../checks/transfer_grid.py) | 在双重解剖留出上逐模型评分，汇总训练波动及置信度和先验的独立对照。 | — |
+| [`transfer_lock.py`](../checks/transfer_lock.py) | 冻结每批研究的计划、代码、输入指纹和环境，在运行前再次核对。 | — |
+| [`transfer_models.py`](../checks/transfer_models.py) | 冻结输入与训练日程，在相同折上拟合外部对照及分层概率校准。 | — |
+| [`transfer_paper.py`](../checks/transfer_paper.py) | 复算 Doste 等论文补充材料 S1 的八张已发表混淆矩阵，不重训模型。 | — |
+| [`transfer_rebuild.py`](../checks/transfer_rebuild.py) | 隔离运行第二份从原始资料开始的实现，待其结束后才比较汇总。 | [`Compare`](../checks/transfer_rebuild.py#L15)　保留不一致字段名及最大绝对差，不输出临床个体。 |
+| [`transfer_run.py`](../checks/transfer_run.py) | 在固定公开队列和双重留出解剖上重建同一权重的首轮概率与损失。 | — |
+| [`transfer_truth.py`](../checks/transfer_truth.py) | 用可枚举的独立标量真值验证构成、分层区间和重复抽样的适用边界。 | — |
+| [`v2.py`](../checks/v2.py) | 将主模型和只看 V2 的一元逻辑回归在同一批试验病人上配对比较。 | — |
+
+## 测试
+
+`tests/`
+
+| 文件 | 职责 | 主要类型及用途 |
+|---|---|---|
+| [`conftest.py`](../tests/conftest.py) | 两个离线页面共用隔离的浏览器，记录脚本错误和额外请求。 | — |
+| [`test_anatomy.py`](../tests/test_anatomy.py) | 检查各临床部位的分块与命名边界。 | — |
+| [`test_anatomy_realdata.py`](../tests/test_anatomy_realdata.py) | 在本地公开网格上检查心脏连通性和电极位置。 | — |
+| [`test_audit.py`](../tests/test_audit.py) | 核对考试世界、原模型权重和最近邻预测。 | — |
+| [`test_audit_alarm.py`](../tests/test_audit_alarm.py) | 用人工分布验证熵、留出、调温梯度和按人计算的新增检出。 | — |
+| [`test_bench.py`](../tests/test_bench.py) | 用合成波形检查模型接口、分折、配对比较和断点。 | — |
+| [`test_bench_replay.py`](../tests/test_bench_replay.py) | 用合成权重检查六种内置模型的重放，以及同样大小的常见部位对照。 | — |
+| [`test_benchmark.py`](../tests/test_benchmark.py) | 独立评测的协议契约、手算反例和命令行闭环。 | — |
+| [`test_checks_inference.py`](../tests/test_checks_inference.py) | 检查 V2 留一预测和物理不合格时的停止条件。 | — |
+| [`test_checks_physics.py`](../tests/test_checks_physics.py) | 检查物理验收如何决定是否继续和是否输入正常心跳。 | — |
+| [`test_data.py`](../tests/test_data.py) | 检查试验组名单怎样限制真人记录的提取范围。 | — |
+| [`test_data_realdata.py`](../tests/test_data_realdata.py) | 用本地试验组核对分拍名单和宽度。 | — |
+| [`test_docs.py`](../tests/test_docs.py) | 离线核对项目文档与规格中的验证依据，不导入研究代码。 | — |
+| [`test_explore.py`](../tests/test_explore.py) | 检查离线教学页面、查表数据和自动选出的示例，默认测试只读随包文件。 | — |
+| [`test_explore_browser.py`](../tests/test_explore_browser.py) | 在断网浏览器中用模拟数据检查选点、对照、模型答案和教学示例。 | — |
+| [`test_explore_realdata.py`](../tests/test_explore_realdata.py) | 在平均心脏和平均躯干上独立重算教学页的起点、心电图和模型输入。 | — |
+| [`test_external_sites.py`](../tests/test_external_sites.py) | 用手造数据检查外部方法移植、分组、参考对照和评分。 | — |
+| [`test_infer.py`](../tests/test_infer.py) | 检查校准、输入对照和候选波形检索。 | — |
+| [`test_infer_folds.py`](../tests/test_infer_folds.py) | 检查解剖留出、分块对齐和考试噪声。 | — |
+| [`test_infer_network.py`](../tests/test_infer_network.py) | 检查训练误差、断点和恢复后的权重。 | — |
+| [`test_infer_training.py`](../tests/test_infer_training.py) | 核对模拟训练与试验组的边界，以及根据留一损失选择误差档的规则。 | — |
+| [`test_layers.py`](../tests/test_layers.py) | 按包的职责检查所有静态导入，防止底层代码反过来依赖考场。 | — |
+| [`test_metrics.py`](../tests/test_metrics.py) | 检查按病人重抽的配对区间、并列处理和带权中位数。 | — |
+| [`test_pairs.py`](../tests/test_pairs.py) | 用模拟记录和公开汇总独立核对部位比较，不读取真人留档。 | — |
+| [`test_pairs_browser.py`](../tests/test_pairs_browser.py) | 在断网浏览器中核对两个页面的部位表、区间、候选标记和可读性。 | — |
+| [`test_papers.py`](../tests/test_papers.py) | 用合成波形独立核对两条文献公式、配对比较与缺测处理。 | — |
+| [`test_physics.py`](../tests/test_physics.py) | 用自动生成的心肌块和球面检查传播图、有限元、两种导联场和信号合成。 | — |
+| [`test_quiz.py`](../tests/test_quiz.py) | 用模拟波形和临时制作的压缩包检查出题、答卷和汇总，不连接网络。 | — |
+| [`test_reference_realdata.py`](../tests/test_reference_realdata.py) | 重新计算平均心脏，逐顶点核对内嵌的参考数据。 | — |
+| [`test_report.py`](../tests/test_report.py) | 只用模拟波形核对离线报告的内容、安全转义和文件大小。 | — |
+| [`test_signal.py`](../tests/test_signal.py) | 合成提前的宽心跳，检查噪声、单次出现和长间歇对分拍的影响。 | — |
+| [`test_simulate.py`](../tests/test_simulate.py) | 检查虚拟病人的抽样顺序和案例库的版本隔离。 | — |
+| [`test_sources.py`](../tests/test_sources.py) | 检查断点续传与压缩包成员的路径限制。 | — |
+| [`test_study.py`](../tests/test_study.py) | 真人记录的核对、配对抽样和评分边界。只用临时目录与合成数据。 | — |
+| [`test_transfer.py`](../tests/test_transfer.py) | 用手算分布、小型交叉模拟和伪造输入核对迁移诊断与运行锁。 | — |
+| [`test_transfer_grid.py`](../tests/test_transfer_grid.py) | 用无临床答案的合成输入核对训练、冻结校准、逆置换与跨折汇总。 | — |
+| [`test_transfer_paper.py`](../tests/test_transfer_paper.py) | 用合成混淆计数验证发表成绩的独立复算。 | — |
+| [`test_transfer_rebuild.py`](../tests/test_transfer_rebuild.py) | 独立复算交接测试，验证计数、摘要和数值不能互相抵消。 | — |
+| [`test_viewer.py`](../tests/test_viewer.py) | 用合成记录核对单人命令、模型完整性和 JSON 的含义。 | — |
+| [`test_viewer_browser.py`](../tests/test_viewer_browser.py) | 用隔离的 Chromium 断网打开报告。所有变体都从随包模拟记录生成。 | — |
+| [`test_viewer_realdata.py`](../tests/test_viewer_realdata.py) | 用试验组原始记录逐人比较命令与研究流程，只保留汇总。 | [`Comparison`](../tests/test_viewer_realdata.py#L26)　汇总原采样率和降采样的选拍及概率差异。 |
+
+## 历史独立复算，仅供核对
+
+`study/recheck/`
+
+| 文件 | 职责 | 主要类型及用途 |
+|---|---|---|
+| [`final_bench_exam.py`](../study/recheck/final_bench_exam.py) | 终考以后独立复算六种模型：只读留下的标签和六份概率，自己算覆盖、个数、同样大小只报常见部位的对照，区间按规则用种子 0。cnn 另与主评分留下的 2 倍五折概率核对。 | — |
+| [`final_compare.py`](../study/recheck/final_compare.py) | 两份独立评分逐项相减。一次用演练，一次用 250 人的假数据，补上演练没有的缺正常心跳、80 人拟合和 40 人抽样。 | — |
+| [`final_exam.py`](../study/recheck/final_exam.py) | 终考以后的独立复算：只读终考留下的心跳、标签和原始概率，用另写的程序重新评分，再与 study/results.json 逐项对照。 | — |
+| [`final_score.py`](../study/recheck/final_score.py) | 只按 study/protocol.md 的“终考评分细则”另写的评分程序，不调用 percuss 里的校准和评分代码，用来和正式程序逐项对数。 | — |

@@ -18,7 +18,7 @@ from checks.comparison import GROUPS, SINUS_LEADS, cohort
 from checks.physics import physical
 from checks.plots import sheets
 from checks.report import Check, report
-from percuss.data.pilot import read_pilot
+from percuss.data.pilot import pilot_ids, read_pilot
 from percuss.run import record
 from percuss.simulate import batch
 from percuss.simulate.batch import prepare_models
@@ -76,7 +76,9 @@ def physics(data: Path, runs: Path, jobs: int, timing: dict[str, float]) -> bool
     timing["anatomy"] = perf_counter() - start
     start = perf_counter()
     pilot = read_pilot(data, runs)
-    excluded = {"708534", "793530", "852429", "907714"}
+    # 按固定试验名单中的位置复核未检出的四人。
+    order = pilot_ids()
+    excluded = {order[i] for i in (1, 12, 27, 48)}
     split_ok = bool(set(pilot.excluded) == excluded and len(pilot.ids) == 80)
     sheets(runs)
     timing["pilot"] = perf_counter() - start
@@ -121,28 +123,56 @@ def main() -> int:
     """解析检查参数并记录运行环境，未通过时返回非零。"""
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "stage", choices=["physics", "inference", "audit", "alarm", "results"]
+        "stage",
+        choices=[
+            "physics",
+            "inference",
+            "audit",
+            "alarm",
+            "results",
+            "gap",
+            "figures",
+            "literature",
+            "literature-svm",
+        ],
     )
     parser.add_argument("--data", type=Path, default=Path("data"))
     parser.add_argument("--runs", type=Path, default=Path("runs"))
     parser.add_argument("--jobs", type=int, choices=range(1, 6), default=5)
-    parser.add_argument("--archive", type=Path, help="重算真人成绩用的压缩包。")
-    parser.add_argument("--diagnosis", type=Path, help="重算真人成绩用的诊断表。")
+    parser.add_argument("--archive", type=Path, help="公开的真人心电图压缩包。")
+    parser.add_argument("--diagnosis", type=Path, help="公开的诊断表。")
     args = parser.parse_args()
     with record(
         args.runs,
         args.stage,
         jobs=args.jobs,
-        seed=20261227,
+        seed=20261229 if args.stage.startswith("literature") else 20261227,
         physics_version=batch.PHYSICS_VERSION,
     ) as timing:
-        if args.stage == "results":
-            from checks.results import results
+        if args.stage == "figures":
+            from checks.figures import figures
 
+            figures(args.data, args.runs)
+            return 0
+        if args.stage in ("results", "gap", "literature", "literature-svm"):
             source = args.data / "otva"
             archive = args.archive or source / "PVCVTRawECGData.zip"
             diagnosis = args.diagnosis or source / "Diagnosis.xlsx"
-            return 0 if results(args.data, args.runs, archive, diagnosis) else 1
+            if args.stage in ("literature", "literature-svm"):
+                from checks.literature import literature
+
+                ok = literature(
+                    args.runs, archive, diagnosis, args.stage == "literature-svm"
+                )
+                return 0 if ok else 1
+            if args.stage == "gap":
+                from checks.gap import gap
+
+                files = (args.runs, archive, diagnosis)
+                return 0 if gap(*files, args.jobs) else 1
+            from checks.results import results
+
+            return 0 if results(args.runs, archive, diagnosis) else 1
         if args.stage == "alarm":
             from percuss.audit.alarm import alarm
 

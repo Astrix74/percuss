@@ -13,69 +13,71 @@ function svg<K extends keyof SVGElementTagNameMap>(
   return element;
 }
 
-// 所有导联和叠加波形共用同一幅度比例，横轴直接使用传入的时间点。
+// 从 I、II 还原另外四个肢体导联，两页共用相同的导联顺序。
+function twelve([one, two, ...chest]: number[][]) {
+  return [
+    one,
+    two,
+    one.map((x, i) => two[i] - x),
+    one.map((x, i) => -(two[i] + x) / 2),
+    one.map((x, i) => x - two[i] / 2),
+    one.map((x, i) => two[i] - x / 2),
+    ...chest,
+  ];
+}
+
+// 每格保留同样的横纵比例，宽屏按列排三行，窄屏按列排六行。
 export function chart(
   container: HTMLElement,
-  names: string[],
   ms: number[],
-  waves: number[][][],
+  signals: number[][][],
   caption: string,
-  { secondary = false, separate = false } = {},
 ) {
-  const left = 48,
-    width = 384,
-    row = 41,
-    amplitude = 0.85 * row,
-    margin = amplitude - row / 2 + 3;
-  const peak = Math.max(1e-12, ...waves.flat(2).map(Math.abs));
-  // 十二导联叠放时，给相邻导联的最高峰和最低谷之间留出间隙，不单独缩放某一行。
-  const centers = [margin + row / 2];
-  for (let i = 1; i < names.length; i++) {
-    let spacing = row;
-    if (separate) {
-      const upper = Math.min(...waves.flatMap((w) => w[i - 1]));
-      const lower = Math.max(...waves.flatMap((w) => w[i]));
-      spacing = Math.max(row, ((lower - upper) * amplitude) / peak + 6);
-    }
-    centers.push(centers[i - 1] + spacing);
-  }
-  const height = centers[centers.length - 1] + margin + row / 2;
-  const x = (t: number) => left + (width * (t - ms[0])) / (ms[ms.length - 1] - ms[0]);
-  const graph = svg("svg", {
-    viewBox: `0 0 450 ${height + 34}`,
-    role: "img",
-    "aria-label": caption,
-  });
-  for (let t = Math.ceil(ms[0] / 10) * 10; t <= ms[ms.length - 1]; t += 10) {
-    graph.append(
-      svg("line", { x1: x(t), x2: x(t), y1: 0, y2: height, class: t % 50 ? "minor" : "major" }),
-    );
-    if (t % 50 === 0)
-      graph.append(svg("text", { x: x(t), y: height + 20, "text-anchor": "middle" }, String(t)));
-  }
-  graph.append(svg("text", { x: 0, y: height + 20 }, "ms"));
-  names.forEach((name, i) => {
-    const mid = centers[i];
-    graph.append(svg("text", { x: 2, y: mid + 5 }, name));
-    graph.append(svg("line", { x1: left, x2: left + width, y1: mid, y2: mid, class: "major" }));
-    waves.forEach((wave, k) => {
-      const points = wave[i].map(
-        (v, j) => `${x(ms[j]).toFixed(2)},${(mid - (v * amplitude) / peak).toFixed(2)}`,
-      );
+  const waves = signals.map(twelve);
+  const gain = 41 / Math.max(1e-12, ...waves.flat(2).map(Math.abs));
+  const x = (t: number) => 8 + (184 * (t - ms[0])) / (ms.at(-1)! - ms[0]);
+  container.replaceChildren();
+  container.classList.add("ecg");
+  const cursors = ["I", "II", "III", "aVR", "aVL", "aVF", "V1", "V2", "V3", "V4", "V5", "V6"].map(
+    (name, i) => {
+      const graph = svg("svg", {
+        viewBox: "0 0 200 130",
+        role: "img",
+        "aria-label": caption + " · " + name,
+      });
       graph.append(
-        svg("polyline", {
-          points: points.join(" "),
-          class: secondary || k ? "trace sinus" : "trace pvc",
-        }),
+        svg("text", { x: 8, y: 15 }, name),
+        svg("line", { x1: 8, x2: 192, y1: 61, y2: 61, class: "zero" }),
       );
-    });
-  });
-  container.replaceChildren(graph);
-  const cursor = svg("line", { y1: 0, y2: height, class: "cursor" });
-  // 游标始终由播放控件传入的同一时刻驱动。
+      waves.forEach((wave, k) => {
+        const points = wave[i].map(
+          (v, j) => x(ms[j]).toFixed(3) + "," + (61 - v * gain).toFixed(3),
+        );
+        graph.append(
+          svg("polyline", { points: points.join(" "), class: k ? "trace sinus" : "trace pvc" }),
+        );
+      });
+      const axis = svg("g", { class: "axis" });
+      axis.append(svg("path", { d: "M8 108H192" }));
+      const step = ms[0] < 0 ? 50 : 100;
+      for (let t = Math.ceil(ms[0] / step) * step; t <= ms.at(-1)!; t += step) {
+        axis.append(
+          svg("path", { d: "M" + x(t) + " 108v4" }),
+          svg("text", { x: x(t), y: 126, "text-anchor": "middle" }, String(t)),
+        );
+      }
+      graph.append(axis);
+      container.append(graph);
+      const cursor = svg("line", { y1: 19, y2: 106, class: "cursor" });
+      return { graph, cursor };
+    },
+  );
+  // 每个导联的竖线使用与心脏相同的时间，即使对照波形更长。
   return (time: number) => {
-    if (!cursor.parentNode) graph.append(cursor);
-    cursor.setAttribute("x1", String(x(time)));
-    cursor.setAttribute("x2", String(x(time)));
+    for (const { graph, cursor } of cursors) {
+      if (!cursor.parentNode) graph.append(cursor);
+      cursor.setAttribute("x1", String(x(time)));
+      cursor.setAttribute("x2", String(x(time)));
+    }
   };
 }

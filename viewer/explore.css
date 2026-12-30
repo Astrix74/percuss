@@ -1,143 +1,101 @@
-/* 互动页沿用单人报告的配色。桌面并列展示，手机让条件按钮紧挨心电图。 */
-header {
-  padding-bottom: 20px;
-}
-.headline {
-  margin: 18px 0 8px;
-}
-#experiment {
-  padding-top: 18px;
-}
-.stage {
-  border: 1px solid var(--rule);
-  border-radius: 10px;
-  padding: 16px;
-  margin: 14px 0;
-}
-.stage label {
-  display: block;
-  font-weight: 650;
-}
-#origin {
-  margin: 6px 0;
-  width: 100%;
-}
-#layer,
+/* 交互控件紧邻它控制的图，窄屏保留两列答案。 */
+#guides,
 #worlds,
+#layer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-size: 0.9rem;
+}
 #guides {
-  display: grid;
-  gap: 6px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  margin-bottom: 8px;
+  justify-content: space-between;
+  margin-top: 14px;
+}
+#guides button {
+  text-align: left;
 }
 #worlds {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  margin-top: 6px;
-  scroll-margin-top: 12px;
+  justify-content: space-between;
+  gap: 4px 10px;
 }
-#worlds button {
-  grid-column: span 2;
+#experiment {
+  margin-top: 14px;
 }
-#worlds button:nth-last-child(-n + 2) {
-  grid-column: span 3;
+.stage {
+  grid-template-columns: 34% 63%;
+  gap: 3%;
+  align-items: start;
+  margin-top: 10px;
 }
-#layer button,
-#worlds button,
-#guides button {
-  justify-content: center;
-  padding: 6px 4px;
+#heart .projection {
+  height: 348px;
 }
-#pin,
-#guides button {
-  color: var(--accent);
-  font-weight: 600;
+#time-scale:before {
+  background: linear-gradient(
+    to right,
+    #0d366b 10%,
+    #185093 10% 20%,
+    #2264b6 20% 30%,
+    #3d7ecd 30% 40%,
+    #5d99e2 40% 50%,
+    #82b4ef 50% 60%,
+    #adcef6 60% 70%,
+    #d1e4fb 70% 80%,
+    #e3eefd 80% 90%,
+    #f4f8fe 90%
+  );
 }
 #pin {
   margin-left: auto;
-  padding: 5px 10px;
+  border-bottom: 1px solid;
 }
-#guides {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  margin: 16px 0 0;
-  gap: 10px;
+.transport {
+  max-width: 800px;
+  margin: 12px auto;
 }
-#guides button {
-  padding-block: 9px;
+#time {
+  min-width: 60px;
+  flex: 1;
+  accent-color: var(--orange);
 }
-#lesson,
-#judgment article {
-  background: var(--wash);
+#clock {
+  min-width: 60px;
 }
-#lesson {
-  padding: 12px 16px;
-  border-left: 3px solid var(--accent);
-  color: var(--ink);
-}
-#judgment article strong {
-  display: block;
-  font-size: 1.2rem;
-  color: var(--accent);
-  margin-top: 8px;
-}
-#judgment .pair {
-  align-items: stretch;
-}
-#judgment > h3 {
-  margin-top: 18px;
-}
-#totals td,
-#totals th {
-  text-align: right;
-}
-#totals td {
-  white-space: nowrap;
-}
-#totals :is(td, th):first-child {
-  text-align: left;
-}
-#totals tr[aria-current="true"] {
-  background: var(--selected);
-}
-#totals tfoot {
-  font-weight: 650;
-  border-top: 2px solid var(--soft);
-}
-#totals strong {
-  color: var(--ink);
-}
-#hint,
-#change,
 #comparison {
-  font-size: 0.92rem;
-  margin: 0;
+  text-align: center;
 }
-#hint {
-  margin: 6px 0 12px;
+.answers:has(#answer-b:not([hidden])) {
+  align-items: start;
 }
-.stage .legend {
-  margin: 6px 0;
+.answers article {
+  overflow-wrap: anywhere;
 }
-.legend span[hidden] {
-  display: none;
+#judgment article h3 {
+  margin-top: 0;
 }
-.stage .projection {
-  height: 262px;
+#totals table {
+  font-size: 0.87rem;
 }
-.stage canvas {
-  cursor: crosshair;
+#totals th {
+  vertical-align: bottom;
 }
-#timeline svg {
-  max-height: 540px;
-  margin-top: 8px;
+#summary [aria-current="true"] {
+  font-weight: 700;
 }
-#layer[hidden],
-#heart.unavailable + p {
-  display: none;
-}
-@media (max-width: 1000px) {
-  #guides {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 800px) {
+  .stage {
+    grid-template-columns: 100%;
+    gap: 8px;
   }
+  #heart .projection {
+    height: 255px;
+  }
+  #guides {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 12px;
+  }
+  #totals caption,
   #totals table,
   #totals tbody,
   #totals tfoot {
@@ -146,83 +104,38 @@ header {
   #totals thead {
     position: absolute;
     clip-path: inset(50%);
-    height: 1px;
     width: 1px;
+    height: 1px;
     overflow: hidden;
   }
   #totals tr {
     display: grid;
-    padding: 12px;
-    border-bottom: 1px solid var(--rule);
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 12px;
+    padding: 8px 0;
   }
   #totals td {
-    display: flex;
-    justify-content: space-between;
-    border: 0;
-    padding: 2px 0;
+    text-align: left;
+    padding: 0;
   }
   #totals td:first-child {
-    font-weight: 650;
+    font-weight: bold;
+    grid-column: 1/-1;
   }
-  #totals td:not(:first-child)::before {
+  #totals td:not(:first-child):before {
     content: attr(data-label);
-    color: var(--soft);
-  }
-  #totals caption {
     display: block;
+    color: var(--mute);
   }
-}
-@media (max-width: 780px) {
-  .stage {
-    padding: 12px;
-    gap: 16px;
+  .answers {
+    font-size: 0.91rem;
   }
-  .stage .projection {
-    height: 248px;
+  #worlds {
+    scroll-margin-top: 8px;
+    justify-content: flex-start;
+    gap: 3px 14px;
   }
   #worlds button {
-    font-size: 0.9rem;
-    padding-inline: 1px;
-  }
-  #guides {
-    gap: 6px;
-  }
-  #guides button {
-    padding: 6px 12px;
-  }
-  .stage .legend {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    min-height: 48px;
-    gap: 2px 8px;
-  }
-  .stage .legend #pin {
-    grid-column: 2;
-    grid-row: 1 / span 2;
-  }
-  .stage .legend #primary:has(+ [hidden]) {
-    grid-row: 1 / span 2;
-  }
-  .stage .legend span {
-    font-size: 0.85rem;
-  }
-}
-@media (max-width: 560px) {
-  #guides {
-    grid-template-columns: 1fr;
-  }
-  #guides button {
-    justify-content: flex-start;
-  }
-}
-@media (max-width: 370px) {
-  #worlds {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  #worlds button:nth-child(n) {
-    grid-column: span 1;
-  }
-  #worlds button:first-child {
-    grid-column: span 2;
+    padding-block: 3px;
   }
 }

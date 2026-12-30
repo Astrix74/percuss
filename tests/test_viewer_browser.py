@@ -6,11 +6,11 @@ from pathlib import Path
 from typing import Literal
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page
 from typer.testing import CliRunner
 
 from percuss.cli import app
-from percuss.viewer import html
+from percuss.viewer.output import html
 
 pytestmark = pytest.mark.browser
 EXAMPLE = Path("src/percuss/viewer/simulated-outflow.csv").resolve()
@@ -35,15 +35,16 @@ def drawing(page: Page, selector: str) -> str:
 def test_report_layout(
     page: Page, example: Path, theme: Literal["light", "dark"], width: int
 ) -> None:
-    """检查四种尺寸与配色下的文字、顺序、八导联、离线资源和列布局。"""
+    """检查四种尺寸与配色下的文字、顺序、十二导联、离线资源和列布局。"""
     page.set_viewport_size({"width": width, "height": 844})
     page.emulate_media(color_scheme=theme)
     page.goto(example.as_uri())
-    page.wait_for_selector("#spread canvas")
+    page.wait_for_selector("#map canvas")
     assert page.evaluate("document.documentElement.scrollWidth===innerWidth")
-    assert page.evaluate(
-        "getComputedStyle(document.documentElement).backgroundColor"
-    ) == ("rgb(255, 255, 255)" if theme == "light" else "rgb(17, 27, 34)")
+    assert (
+        page.evaluate("getComputedStyle(document.documentElement).backgroundColor")
+        == "rgb(255, 255, 255)"
+    )
     assert page.locator("#simulated").is_visible()
     assert page.locator("#decision").inner_text() == "模型判断起点更可能在右侧。"
     assert page.locator("#model-left").inner_text() == "<0.1%"
@@ -51,9 +52,11 @@ def test_report_layout(
     body = page.locator("main").inner_text()
     assert (
         body.index("左右判断")
-        < body.index("选中的心跳")
-        < body.index("候选部位")
-        < body.index("激动过程")
+        < body.index("图 1")
+        < body.index("图 2")
+        < body.index("图 3")
+        < body.index("图 4")
+        < body.index("适用范围")
     )
     warning = "左侧概率按左侧约占两成的病人校准，左侧更常见的人群可能不准。"
     assert warning in page.locator("footer").inner_text() and body.count(warning) == 1
@@ -74,22 +77,18 @@ def test_report_layout(
     assert "21.2%" in page.locator("#outside").inner_text()
     assert "未经检验" in page.locator("#outside").inner_text()
     assert page.locator("#groups tr").count() == 2
-    assert (
-        page.locator("#pvc-chart polyline").count()
-        == page.locator("#sinus-chart polyline").count()
-        == 8
-    )
-    assert page.locator("#overlay polyline").count() == 16
+    assert page.locator("#traces polyline").count() == 24
+    assert page.locator("#overlay polyline").count() == 24
     assert page.locator("#matches button").count() == 5
-    assert page.locator("#sites button").count() == 15
+    assert page.locator("#sites button").count() == 11
     assert "percuss locate RECORD.csv --fs 2000 --beat 编号 --out report.html" in (
         page.locator("#command").text_content() or ""
     )
     assert page.locator("#hashes dd").count() == 7
-    assert page.locator("#time").input_value() == "0"
-    assert page.locator("#beats").evaluate(
-        "e=>getComputedStyle(e).gridTemplateColumns.split(' ').length"
-    ) == (1 if width == 390 else 2)
+    assert not page.locator("#simulation,#spread,#time").count()
+    assert page.locator("#map").evaluate(
+        "e=>e.getBoundingClientRect().right<=document.querySelector('#sites').getBoundingClientRect().left"
+    ) == (width == 1280)
     if width == 390:
         assert page.evaluate(
             "document.querySelector('#map').getBoundingClientRect().bottom <= "
@@ -114,7 +113,7 @@ def test_report_variants(page: Page, example: Path, tmp_path: Path, case: str) -
         data["v2"]["left"] = 0.72
     if case == "manual":
         data["record"]["manual"] = True
-        data["record"]["warnings"].append("终考没有检验人工改选的结果。")
+        data["record"]["warnings"].append("真人检验没有包含人工改选的情况。")
     if case == "no_webgl":
         page.add_init_script("HTMLCanvasElement.prototype.getContext=()=>null")
     injected = '</script><script>window.injected=1</script>"&\u2028\u2029'
@@ -124,8 +123,8 @@ def test_report_variants(page: Page, example: Path, tmp_path: Path, case: str) -
     page.goto(file.as_uri())
     assert not page.evaluate("window.injected")
     assert injected in (page.locator("#warnings").text_content() or "")
-    assert page.locator("#sites button").count() == 15
-    assert page.locator("#pvc-chart polyline").count() == 8
+    assert page.locator("#sites button").count() == 11
+    assert page.locator("#traces .pvc").count() == 12
     decision = page.locator("#decision").inner_text()
     if case == "abstain":
         assert (
@@ -142,27 +141,29 @@ def test_report_variants(page: Page, example: Path, tmp_path: Path, case: str) -
             caution.inner_text()
             == "模型对这份记录不下结论，名单只供查看，不能当作判断。"
         )
+    if case in ("manual", "no_sinus"):
+        body = page.locator("body").inner_text()
+        assert "177 人" not in body and "86%" not in body and "234 人中的" not in body
     if case == "no_sinus":
-        assert "未找到正常心跳" in page.locator("#sinus-chart").inner_text()
-        assert page.locator("#sinus-chart svg").count() == 0
+        assert "未找到正常心跳" in page.locator("#beat-title").inner_text()
+        assert page.locator("#traces .sinus").count() == 0
     if case == "disagree":
         assert "方向不一致" in decision
     if case == "manual":
         assert "人工选择" in page.locator("#pvc-number").inner_text()
-        assert "没有检验人工改选" in page.locator("#warnings").inner_text()
+        assert "没有包含人工改选" in page.locator("#warnings").inner_text()
     if case == "no_webgl":
         assert page.locator("canvas").count() == 0
-        for target in ("#map", "#spread"):
-            assert "WebGL" in page.locator(target).inner_text()
-        assert page.locator("#timeline polyline").count() == 8
-        assert page.locator("#overlay polyline").count() == 16
+        assert "WebGL" in page.locator("#map").inner_text()
+        assert page.locator("#traces polyline").count() == 24
+        assert page.locator("#overlay polyline").count() == 24
 
 
 @pytest.mark.parametrize("left", [0.2, 0.8, 0.99999, None])
 def test_confidence(
     page: Page, example: Path, tmp_path: Path, left: float | None
 ) -> None:
-    """边界两侧都算八成把握，模拟心跳差别过大时不套用终考正确人数。"""
+    """边界两侧都算八成把握，模拟心跳差别过大时不套用真人检验正确人数。"""
     data = json.loads(example.with_suffix(".json").read_text())
     if left is None:
         data.update(left=0.98, abstain="与最接近的模拟心跳差别过大")
@@ -174,7 +175,7 @@ def test_confidence(
     section = page.locator("#direction").inner_text()
     if left is None:
         assert data["abstain"] in section
-        assert "终考" not in section and "判对" not in section
+        assert "真人检验" not in section and "判对" not in section
         assert "名单只供查看" in page.locator("#locations").inner_text()
     else:
         assert "177 人，判对 173 人" in section and "57 人" not in section
@@ -224,17 +225,31 @@ def test_match_order(page: Page, example: Path) -> None:
 
 def check_scale(page: Page, chart_id: str, waves: list[list[list[float]]]) -> None:
     """逐个样本比较绘制位置，叠放的两组波形也须共用一个比例。"""
-    chart = page.locator(f"#{chart_id} svg")
+    chart = page.locator(f"#{chart_id}")
     mids = chart.locator("line").evaluate_all(
         "lines=>lines.filter(l=>l.y1.baseVal.value===l.y2.baseVal.value).map(l=>l.y1.baseVal.value)"
     )
-    height = chart.locator("line").first.evaluate("l=>l.y2.baseVal.value")
-    peak = max(abs(v) for wave in waves for row in wave for v in row)
-    gain = 0.85 * (mids[1] - mids[0]) / peak
+    expanded = []
+    for wave in waves:
+        a, b, *chest = wave
+        expanded.append(
+            [
+                a,
+                b,
+                [v - u for u, v in zip(a, b)],
+                [-(u + v) / 2 for u, v in zip(a, b)],
+                [u - v / 2 for u, v in zip(a, b)],
+                [v - u / 2 for u, v in zip(a, b)],
+                *chest,
+            ]
+        )
+    peak = max(abs(v) for wave in expanded for row in wave for v in row)
+    gain = 41 / peak
+    height = 108
     values = chart.locator("polyline").evaluate_all(
         "lines=>lines.map(l=>Array.from(l.points,p=>p.y))"
     )
-    for k, wave in enumerate(waves):
+    for k, wave in enumerate(expanded):
         for row, mid, ys in zip(wave, mids, values[k :: len(waves)], strict=True):
             assert min(ys) > 0 and max(ys) < height
             assert ys == pytest.approx([mid - v * gain for v in row], abs=0.006)
@@ -248,14 +263,46 @@ def test_lead_scale(page: Page, example: Path, tmp_path: Path) -> None:
     path = tmp_path / "peaks.html"
     path.write_text(html(json.dumps(data)))
     page.goto(path.as_uri())
-    for kind in ["pvc", "sinus"]:
-        check_scale(page, kind + "-chart", [data["leads"][kind]])
+    check_scale(page, "traces", [data["leads"]["pvc"], data["leads"]["sinus"]])
+
+
+@pytest.mark.parametrize("width,rows", [(1280, 3), (390, 6)])
+def test_twelve_leads(page: Page, example: Path, width: int, rows: int) -> None:
+    """按实际坐标检查两幅图的全部十二导联及两条曲线的共同时间轴。"""
+    page.set_viewport_size({"width": width, "height": 844})
+    page.goto(example.as_uri())
+    for chart in ("traces", "overlay"):
+        boxes = page.locator(
+            f"#{chart} svg"
+        ).evaluate_all("""els=>els.map(e=>{
+          const r=e.getBoundingClientRect();
+          return [r.x,r.y,e.querySelector('text').textContent,
+                  [...e.querySelectorAll('polyline')].map(l=>Array.from(l.points,p=>p.x))]})""")
+        assert len(boxes) == 12
+        assert len({b[0] for b in boxes}) == 12 // rows
+        assert len({b[1] for b in boxes}) == rows
+        assert [b[2] for b in sorted(boxes)] == [
+            "I",
+            "II",
+            "III",
+            "aVR",
+            "aVL",
+            "aVF",
+            "V1",
+            "V2",
+            "V3",
+            "V4",
+            "V5",
+            "V6",
+        ]
+        for b in boxes:
+            assert b[3][0] == b[3][1] == boxes[0][3][0]
 
 
 def test_heart_views(page: Page, example: Path) -> None:
-    """两幅心脏都从正面看，键盘切换和拖动后图像、方向标记同时变化。"""
+    """参考心脏从正面看，键盘切换和拖动后图像、方向标记同时变化。"""
     page.goto(example.as_uri())
-    for selector in ("#map", "#spread"):
+    for selector in ("#map",):
         host = page.locator(selector)
         assert host.locator("button").all_text_contents() == [
             "正面",
@@ -274,6 +321,13 @@ def test_heart_views(page: Page, example: Path) -> None:
             ("正面", "病人左侧", "上"),
         ]:
             host.get_by_role("button", name=view).press("Enter")
+            if view == "上方":
+                assert host.locator("svg text:visible").all_text_contents() == [
+                    "主动脉瓣",
+                    "肺动脉瓣",
+                    "二尖瓣",
+                    "三尖瓣",
+                ]
             assert host.locator(".right").inner_text() == right
             assert host.locator(".top").inner_text() == top
             assert (front == drawing(page, selector)) == (view == "正面")
@@ -289,7 +343,7 @@ def test_heart_views(page: Page, example: Path) -> None:
 
 
 def test_site_keyboard(page: Page, example: Path) -> None:
-    """用键盘切换部位，检查名单顺序、两幅心脏图和模拟波形同时更新。"""
+    """用键盘切换部位，检查名单顺序、概率点图和心脏轮廓更新。"""
     page.goto(example.as_uri())
     data = json.loads(example.with_suffix(".json").read_text())
     labels = page.locator("#sites button small").all_text_contents()
@@ -300,69 +354,19 @@ def test_site_keyboard(page: Page, example: Path) -> None:
             key=lambda s: -s["conditional"],
         )
     ]
-    boundary = 2 + sum(site["candidate"] for site in data["sites"])
-    assert (
-        page.locator(f"#sites h3:nth-child({boundary})")
-        .inner_text()
-        .startswith("未列入名单")
+    assert page.locator("#sites [data-candidate=true]").count() == sum(
+        site["candidate"] for site in data["sites"]
     )
     initial = drawing(page, "#map")
-    previous = drawing(page, "#spread")
-    wave = page.locator("#timeline polyline").first.get_attribute("points")
     choice = page.locator("#sites button").first
     choice.press("Enter")
     assert choice.get_attribute("aria-pressed") == "true"
     assert choice.evaluate("b=>getComputedStyle(b).outlineStyle") == "solid"
-    assert page.locator("#origin").input_value() == "FreeWall"
     assert "右室流出道游离壁" in page.locator("#selection").inner_text()
     assert "39.5%" in page.locator("#selection").inner_text()
-    assert "整体概率 31.1%" in page.locator("#selection").inner_text()
-    assert initial != drawing(page, "#map") and previous != drawing(page, "#spread")
-    assert wave != page.locator("#timeline polyline").first.get_attribute("points")
-    page.locator("#origin").select_option("NCC")
-    assert "无冠窦" in page.locator('#sites [aria-pressed="true"]').inner_text()
+    assert initial != drawing(page, "#map")
+    assert page.locator("#sites .track i").count() == 11
     trace = page.locator("#overlay .sinus").first
     points = trace.get_attribute("points")
     page.locator("#matches button").nth(1).press("Space")
     assert trace.get_attribute("points") != points
-
-
-def test_activation_clock(page: Page, example: Path) -> None:
-    """减少动画时不自动播放。按键和拖动后，心肌与心电图使用同一时刻。"""
-    page.emulate_media(reduced_motion="reduce")
-    page.goto(example.as_uri())
-    assert (
-        "这是平均心脏的模拟过程，不是这位病人的心脏"
-        in page.locator("#simulation").inner_text()
-    )
-    slider = page.locator("#time")
-    play = page.locator("#play")
-    start = drawing(page, "#spread")
-    assert slider.input_value() == "0" and play.inner_text() == "播放"
-    play.press("Enter")
-    expect(slider).not_to_have_value("0")
-    play.press("Space")
-    assert play.inner_text() == "播放"
-    slider.press("Home")
-    slider.press("ArrowRight")
-    assert slider.input_value() == "1"
-    box = slider.bounding_box()
-    assert box
-    page.mouse.move(box["x"] + 7, box["y"] + box["height"] / 2)
-    page.mouse.down()
-    page.mouse.move(
-        box["x"] + box["width"] * 0.4, box["y"] + box["height"] / 2, steps=3
-    )
-    page.mouse.up()
-    ms = int(slider.input_value())
-    assert 70 < ms < 110 and page.locator("#clock").inner_text() == f"{ms} ms"
-    assert start != drawing(page, "#spread")
-    cursor = float(page.locator("#timeline .cursor").get_attribute("x1") or "-1")
-    first, last = page.locator("#timeline polyline").first.evaluate(
-        "p=>[p.points[0].x,p.points[p.points.length-1].x]"
-    )
-    assert (cursor - first) / (last - first) == pytest.approx(
-        ms / int(slider.get_attribute("max") or 1), abs=0.0001
-    )
-    slider.press("Home")
-    assert start == drawing(page, "#spread")

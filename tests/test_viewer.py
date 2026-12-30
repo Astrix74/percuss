@@ -11,9 +11,9 @@ import numpy as np
 import pytest
 from typer.testing import CliRunner
 
-from percuss import viewer
 from percuss.anatomy.sites import DETAILED, NAMES, PATCH_SITE
 from percuss.cli import app
+from percuss.infer import bundle
 from percuss.infer.locate import locate
 from percuss.metrics.classification import detailed
 from percuss.signal.beats import Cluster, choose, read_csv, split
@@ -22,7 +22,7 @@ from percuss.viewer.record import parse
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "src/percuss/viewer"
-MODEL = PACKAGE / "layerspeed-v4"
+MODEL = bundle.MODEL
 EXAMPLE = PACKAGE / "simulated-outflow.csv"
 HEADER = ",".join(LEADS)
 ROW = ",".join(["0"] * 12)
@@ -202,7 +202,7 @@ def test_frozen_package(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     model = shutil.copytree(MODEL, tmp_path / MODEL.name)
     path = tmp_path / "input.csv"
     shutil.copyfile(EXAMPLE, path)
-    monkeypatch.setattr(viewer, "MODEL", model)
+    monkeypatch.setattr(bundle, "MODEL", model)
     for name in [*hashes, "v2.json"]:
         file = model / name
         content = file.read_bytes()
@@ -247,7 +247,7 @@ def test_simulated_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
 
 
 def test_exam_candidates(tmp_path: Path) -> None:
-    """按终考的排序和累计方式独立取名单，明确排除未评分的四类。"""
+    """按真人检验的排序和累计方式独立取名单，明确排除未评分的四类。"""
     path = tmp_path / "input.csv"
     path.write_text(
         "\n".join(

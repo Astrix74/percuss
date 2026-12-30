@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "Please cite Percuss and the source datasets used for your experiment."
+title: "Percuss: Simulation and evaluation of ventricular ectopic origin estimates from ECGs"
+type: software
+version: "0.1.0"
+authors:
+  - name: "Percuss contributors"
+license: MIT

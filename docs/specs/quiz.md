@@ -33,6 +33,7 @@
 | QUI-09 | 把随包模型的回答写成答案文件，评分结果须与[终考](../../study/results.md)公布的数字一致。只看 V2 和全部猜右也要一致。 | `test_quiz_reference` 和下方核对命令 |
 | QUI-10 | 模拟题的成绩注明只检查格式，不与真人成绩合并，也不显示区间。 | `test_quiz_simulated`、`test_quiz_examples` |
 | QUI-11 | 评分只输出汇总，不列出任何一题的对错。 | `test_quiz_summary` |
+| QUI-12 | 成绩文件不能指向题目、评分依据或答卷，包括硬链接。 | `test_quiz_output_alias` |
 
 ## 关键参数和来源
 

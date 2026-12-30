@@ -17,8 +17,7 @@ LAYERS = [
     ("infer",),
     ("audit",),
     ("study",),
-    ("bench", "viewer"),
-    ("quiz",),
+    ("bench", "quiz", "viewer"),
     ("cli",),
 ]
 
@@ -52,7 +51,15 @@ def test_layer_dependencies() -> None:
             if not module.startswith("percuss."):
                 continue
             target = module.split(".")[1]
-            if target not in level or level[target] > level.get(source, -1):
+            if (
+                source in {"bench", "quiz", "viewer"}
+                and target in {"bench", "quiz", "viewer"}
+                and target != source
+            ):
+                violations.append(
+                    f"{relative}:{line} 入口 {source} 不应依赖入口 {target}"
+                )
+            elif target not in level or level[target] > level.get(source, -1):
                 violations.append(
                     f"{relative}:{line} 从 {source} 层导入了 {target} 层（{module}）"
                 )

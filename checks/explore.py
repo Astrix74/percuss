@@ -7,24 +7,30 @@ from pathlib import Path
 import numpy as np
 from scipy.special import expit, logit
 
-from checks.reference import TARGET, waveform
+from checks.reference import TARGET
 from percuss.anatomy.heart import Heart, alignment, load_heart
 from percuss.anatomy.sites import DETAILED, NAMES, patches
 from percuss.anatomy.torso import load_torso
 from percuss.audit.worlds import arrival, changes, moved, raised
-from percuss.infer.locate import locate
-from percuss.metrics.classification import side
+from percuss.infer.bundle import MODEL, verify
+from percuss.infer.locate import locate, region
+from percuss.metrics.classification import detailed, side
 from percuss.physics.activation import Tissue
 from percuss.physics.ecg import ecg
 from percuss.physics.leadfield import Grid, cached_boundary
-from percuss.signal.prepare import prepare
+from percuss.signal.prepare import INDEPENDENT, prepare
 from percuss.simulate.batch import origin_groups
 from percuss.simulate.patient import Pose, position
-from percuss.viewer import MODEL, sites, verify
 
 OUTPUT = Path("viewer/explore.bin")
 ATLAS = Path("runs/library-layerspeed-v4/train-4500-paired/atlas.npz")
 WORLDS = ("base", "v25", "low", "upright", "slow")
+
+
+def waveform(weights: np.ndarray, at: np.ndarray, slope: float) -> np.ndarray:
+    """把动作电位上升到一半的时刻对齐到前沿抵达时刻。"""
+    # ecg 在起搏前留出 30 ms，17 个采样点的上升段中点还要向后移 8 ms。
+    return ecg(weights, at, slope)[INDEPENDENT, 30 + 8 :]
 
 
 def select(heart: Heart, centers: np.ndarray) -> np.ndarray:
@@ -52,13 +58,11 @@ def select(heart: Heart, centers: np.ndarray) -> np.ndarray:
 def answer(raw: np.ndarray, sinus: np.ndarray) -> dict:
     """与单人报告共用预处理、定位和十一类名单，保留下结论前的概率。"""
     result = locate(MODEL, prepare(raw), prepare(sinus, "sinus"))
-    rows, _ = sites(result)
-    chosen = sorted(
-        (r for r in rows if r["candidate"]), key=lambda r: -r["conditional"]
-    )
+    scores = detailed(result.patches[None])[0]
+    chosen = DETAILED[region(scores)]
     return {
         "left": result.left,
-        "list": [r["name"] for r in chosen],
+        "list": [NAMES[i] for i in chosen],
         "reason": result.abstain,
     }
 

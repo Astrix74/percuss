@@ -10,8 +10,8 @@ import pytest
 
 from checks import pairs
 from percuss.anatomy.sites import DETAILED, NAMES, PATCH_SITE
+from percuss.infer.bundle import MODEL
 from percuss.infer.calibrate import Calibration
-from percuss.viewer import MODEL
 
 
 def wins(prob: np.ndarray, labels: np.ndarray, a: int, b: int) -> np.ndarray:
@@ -140,7 +140,7 @@ def test_pairs_publication(tmp_path: Path, monkeypatch) -> None:
     assert len(data["pairs"]) == 28
     for name in ("report.html", "explore.html"):
         raw = (
-            (MODEL.parent / name)
+            (Path(__file__).resolve().parents[1] / "src/percuss/viewer" / name)
             .read_text()
             .split('id="pair-data">')[1]
             .split("</script>")[0]

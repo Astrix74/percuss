@@ -7,7 +7,8 @@ import numpy as np
 
 from percuss.anatomy.sites import patches
 from percuss.audit.worlds import audit_root
-from percuss.infer.folds import Fold, inputs
+from percuss.infer.folds import Fold
+from percuss.signal.prepare import paired_inputs
 from percuss.simulate.batch import collect
 from percuss.simulate.library import current_library, load_library
 
@@ -35,14 +36,14 @@ def fit_one(runs: Path, part: Fold, method: str) -> None:
     if method == "body":
         body = collect(root / "one_body", tr)
         y = patches(body["position"], body["site"], part.centers)
-        x = inputs(body["ectopic"], body["sinus"])
+        x = paired_inputs(body["ectopic"], body["sinus"])
     else:
         library = load_library(current_library(runs)[0])
         with np.load(part.folder / "atlas.npz", allow_pickle=False) as a:
             np.testing.assert_array_equal(a["train"], tr)
             np.testing.assert_array_equal(a["centers"], part.centers)
             y = a["labels"][tr]
-        x = inputs(library.ectopic[tr], library.sinus[tr])
+        x = paired_inputs(library.ectopic[tr], library.sinus[tr])
         if method == "pvc":
             x[:, 8:] = 0
         del library

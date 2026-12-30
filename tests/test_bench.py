@@ -186,6 +186,22 @@ def test_model_guide_cli_and_resume(
     assert again.exit_code == 0, (again.output, again.exception)
     assert card.read_bytes() == before
 
+    identity = json.loads((folder / "model.json").read_text())
+    assert identity.pop("prediction_order") == "shuffled-v1"
+    (folder / "model.json").write_text(json.dumps(identity))
+    with pytest.raises(ValueError, match="不同模型或版本"):
+        runner.register(tmp_path, spec)
+
+    assert "prior" not in runner.current_cards(tmp_path)
+    (folder / "model.json").unlink()
+    assert "prior" not in runner.current_cards(tmp_path)
+    with pytest.raises(ValueError, match="缺少模型登记"):
+        runner.register(tmp_path, spec)
+    identity["prediction_order"] = "shuffled-v1"
+    identity["physics_version"] = "old"
+    (folder / "model.json").write_text(json.dumps(identity))
+    assert "prior" not in runner.current_cards(tmp_path)
+
     # 即便有整套成绩单，也不能放过一个世界里相差一位的 cnn 存档。
     changed = uniform[:40].copy()
     changed[0, 0] = np.nextafter(changed[0, 0], np.float32(1))
@@ -194,8 +210,9 @@ def test_model_guide_cli_and_resume(
     assert broken.exit_code == 1 and "第 2 折 entry9" in broken.output
 
 
+@pytest.mark.parametrize("external", [True, False])
 def test_locator_receives_only_waves_and_training_labels(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, external: bool
 ) -> None:
     """记录模型实际收到的所有参数，逐项核对训练输入和两类考试波形。"""
     part = Fold(2, tmp_path, np.array([1]), np.array([0]), np.zeros((48, 3)))
@@ -234,7 +251,7 @@ def test_locator_receives_only_waves_and_training_labels(
     model = Mock()
     model.name = "record"
     model.predict.side_effect = [np.full((n, 48), 1 / 48) for n in (40, 80)]
-    exam.examine(tmp_path, tmp_path, part, model)
+    exam.examine(tmp_path, tmp_path, part, model, external=external)
 
     model.fit.assert_called_once()
     train, patch, fold = model.fit.call_args.args
@@ -247,4 +264,55 @@ def test_locator_receives_only_waves_and_training_labels(
     ]
     for call, wave in zip(model.predict.call_args_list, expected, strict=True):
         assert len(call.args) == 1 and not call.kwargs
-        np.testing.assert_array_equal(call.args[0], wave)
+        actual = call.args[0]
+        if external:
+            assert not np.array_equal(actual, wave)
+            np.testing.assert_array_equal(
+                actual[actual[:, 0, 0].argsort()], wave[wave[:, 0, 0].argsort()]
+            )
+        else:
+            np.testing.assert_array_equal(actual, wave)
+
+
+def test_external_order() -> None:
+    """用首个采样点记录行号，检查题序与存档行号。"""
+    from unittest.mock import Mock
+
+    rows = np.zeros((80, 16, 40))
+    rows[:, 0, 0] = np.arange(len(rows))
+    model = Mock()
+    model.predict.side_effect = lambda x: np.eye(48)[x[:, 0, 0].astype(int) % 48]
+    orders = []
+    for fold, world in [(1, "base"), (1, "base"), (2, "base"), (1, "pilot")]:
+        restored = exam.external_prediction(model, rows, fold, world)
+        np.testing.assert_array_equal(restored, np.eye(48)[np.arange(80) % 48])
+        order = model.predict.call_args.args[0][:, 0, 0]
+        assert not np.array_equal(order, rows[:, 0, 0])
+        orders.append(order)
+    np.testing.assert_array_equal(orders[0], orders[1])
+    assert all(not np.array_equal(orders[0], o) for o in orders[2:])
+
+
+def test_missing_original_does_not_print_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """缺失的原件路径含记录键，旧入口也只能返回不带编号的提示。"""
+    monkeypatch.setattr(exam, "pilot_ids", lambda: ["private-test-record"])
+    (tmp_path / "beats").mkdir()
+    (tmp_path / "beats/00.npz").touch()
+    with pytest.raises(ValueError, match="试验组原件") as error:
+        exam.pilot_data(tmp_path, tmp_path)
+    assert "private-test-record" not in str(error.value)
+
+
+def test_original_bench_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """不带子命令继续进入原版考场。"""
+    monkeypatch.chdir(tmp_path)
+    run = Mock()
+    monkeypatch.setattr(runner, "run", run)
+    result = CliRunner().invoke(app, ["bench"])
+    assert result.exit_code == 0, result.exception
+    run.assert_called_once()
+    assert run.call_args.args[:4] == (Path("data"), Path("runs"), None, 1)

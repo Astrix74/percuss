@@ -14,14 +14,13 @@ from percuss.anatomy.torso import Torso, load_torso
 from percuss.infer.folds import (
     Fold,
     exam_inputs,
-    inputs,
     predict,
 )
 from percuss.physics.activation import Activation, Tissue, earliest
 from percuss.physics.ecg import ecg
 from percuss.physics.leadfield import Grid, cached_boundary
 from percuss.run import save, write_json
-from percuss.signal.prepare import prepare
+from percuss.signal.prepare import paired_inputs, prepare
 from percuss.simulate.batch import PHYSICS_VERSION, Case, collect, generate, origins
 from percuss.simulate.library import SEED, assignments
 from percuss.simulate.patient import Pose, draw, patient, position
@@ -55,7 +54,9 @@ def verify_zero(data: Path, runs: Path, parts: list[Fold], jobs: int) -> list[Ca
     checks = []
     for part in parts:
         batch = collect(base, part.exam)
-        x = exam_inputs(inputs(batch["ectopic"], batch["sinus"]), part.number, True)
+        x = exam_inputs(
+            paired_inputs(batch["ectopic"], batch["sinus"]), part.number, True
+        )
         prob = predict(part.weight, x)
         with np.load(part.folder / "exam.npz", allow_pickle=False) as original:
             require_identical(prob, original["probability"], part.number)

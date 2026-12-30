@@ -7,12 +7,14 @@ from typing import Annotated
 
 import typer
 
-from percuss.quiz import quiz
+from percuss.bench.cli import bench
+from percuss.quiz.cli import quiz
 from percuss.run import record
 from percuss.sources import SOURCES, fetch_group
 
 app = typer.Typer(no_args_is_help=True, help="从心肌激动模拟心电图，用于研究和教学。")
 app.add_typer(quiz, name="quiz")
+app.add_typer(bench, name="bench")
 
 
 @app.command()
@@ -50,7 +52,8 @@ def locate(
     ] = Path("report.html"),
 ) -> None:
     """从十二导联记录中选择早搏并生成单人报告，仅供研究和教学。"""
-    from percuss.viewer import CALIBRATION_WARNING, NoEctopic, html, report
+    from percuss.viewer.output import conclusion, html
+    from percuss.viewer.prediction import NoEctopic, report
     from percuss.viewer.record import read
 
     def integer(value: str | None, option: str) -> int | None:
@@ -65,6 +68,10 @@ def locate(
             out if out.suffix.lower() in {".html", ".htm"} else out.with_suffix(".html")
         )
         target = page.with_suffix(".json")
+        if page.resolve() == target.resolve() or (
+            page.exists() and target.exists() and page.samefile(target)
+        ):
+            raise ValueError("网页和 JSON 指向同一文件，请更换 --out。")
         for path in (page, target):
             if path.is_dir():
                 raise ValueError("报告路径是目录，请用 --out 指定文件。")
@@ -89,26 +96,12 @@ def locate(
     except OSError:
         typer.echo("无法写入报告，请检查输出目录和权限。", err=True)
         raise typer.Exit(1) from None
-    typer.echo(CALIBRATION_WARNING, err=True)
-    typer.echo("已写入离线网页和同名 JSON。仅供研究和教学，不能用于诊断。")
-
-
-@app.command()
-def bench(
-    data: Path = Path("data"),
-    runs: Path = Path("runs"),
-    model: str | None = typer.Option(None, help="内置名称或 模块:类名，默认考六种模型"),
-    jobs: int = typer.Option(1, min=1, max=4),
-) -> None:
-    """在十八个模拟世界和试验组上比较定位模型。"""
-    with record(runs, "bench", model=model, jobs=jobs) as timings:
-        try:
-            from percuss.bench.runner import run
-
-            run(data, runs, model, jobs, timings)
-        except (ImportError, OSError, TypeError, ValueError) as error:
-            typer.echo(f"考试停止。{error}", err=True)
-            raise typer.Exit(1) from error
+    typer.echo(conclusion(data))
+    typer.echo(f"网页：{page}　数据：{target}")
+    for warning in data["record"]["warnings"][1:]:
+        if warning not in ("这是模拟数据。", recording.duration_warning):
+            typer.echo(warning, err=True)
+    typer.echo(data["record"]["warnings"][0], err=True)
 
 
 @app.command()

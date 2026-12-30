@@ -15,10 +15,10 @@ from typer.testing import CliRunner
 
 from checks import quiz
 from percuss.cli import app
+from percuss.infer.bundle import MODEL
 from percuss.quiz import make, score
 from percuss.sources import SOURCES
 from percuss.study import records
-from percuss.viewer import MODEL
 
 
 @pytest.fixture(autouse=True)
@@ -439,3 +439,16 @@ def test_quiz_summary(human: Path) -> None:
     assert not any(
         s in text for s in ["不应出现的原话", "prompt", "reply", "items", "889900"]
     )
+
+
+def test_quiz_output_alias(simulated: Path) -> None:
+    """成绩文件即使换了文件名也不能覆盖评分依据。"""
+    run_score(simulated, ['{"no_answer":true}'] * 11)
+    target = simulated / "other.json"
+    key = simulated / "key.json"
+    original = key.read_bytes()
+    target.hardlink_to(key)
+    command(
+        "score", simulated / "reply.jsonl", "--key", key, "--json", target, ok=False
+    )
+    assert key.read_bytes() == original

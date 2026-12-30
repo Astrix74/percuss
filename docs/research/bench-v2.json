@@ -1,0 +1,611 @@
+{
+  "protocol": "9afe43ea29c7f66db324d4856f5d7d31f158212693c6821a4eba9785bf76a923",
+  "dataset": "otva",
+  "analysis": "post-hoc",
+  "scores": {
+    "side": {
+      "yoshida": {
+        "total": 234,
+        "answered": 234,
+        "abstained": 0,
+        "answer_rate": 1.0,
+        "correct": 215,
+        "accuracy": 0.9188034188034188,
+        "accuracy_answered": 0.9188034188034188,
+        "per_class": {
+          "left": {
+            "total": 52,
+            "correct": 48,
+            "wrong": 4,
+            "abstained": 0,
+            "recall": 0.9230769230769231
+          },
+          "right": {
+            "total": 182,
+            "correct": 167,
+            "wrong": 15,
+            "abstained": 0,
+            "recall": 0.9175824175824175
+          }
+        },
+        "balanced_accuracy": 0.9203296703296704
+      },
+      "betensky": {
+        "total": 234,
+        "answered": 234,
+        "abstained": 0,
+        "answer_rate": 1.0,
+        "correct": 126,
+        "accuracy": 0.5384615384615384,
+        "accuracy_answered": 0.5384615384615384,
+        "per_class": {
+          "left": {
+            "total": 52,
+            "correct": 48,
+            "wrong": 4,
+            "abstained": 0,
+            "recall": 0.9230769230769231
+          },
+          "right": {
+            "total": 182,
+            "correct": 78,
+            "wrong": 104,
+            "abstained": 0,
+            "recall": 0.42857142857142855
+          }
+        },
+        "balanced_accuracy": 0.6758241758241759
+      },
+      "he": {
+        "total": 234,
+        "answered": 174,
+        "abstained": 60,
+        "answer_rate": 0.7435897435897436,
+        "correct": 154,
+        "accuracy": 0.6581196581196581,
+        "accuracy_answered": 0.8850574712643678,
+        "per_class": {
+          "left": {
+            "total": 52,
+            "correct": 18,
+            "wrong": 2,
+            "abstained": 32,
+            "recall": 0.34615384615384615
+          },
+          "right": {
+            "total": 182,
+            "correct": 136,
+            "wrong": 18,
+            "abstained": 28,
+            "recall": 0.7472527472527473
+          }
+        },
+        "balanced_accuracy": 0.5467032967032968
+      },
+      "v2": {
+        "total": 234,
+        "answered": 234,
+        "abstained": 0,
+        "answer_rate": 1.0,
+        "correct": 215,
+        "accuracy": 0.9188034188034188,
+        "accuracy_answered": 0.9188034188034188,
+        "per_class": {
+          "left": {
+            "total": 52,
+            "correct": 35,
+            "wrong": 17,
+            "abstained": 0,
+            "recall": 0.6730769230769231
+          },
+          "right": {
+            "total": 182,
+            "correct": 180,
+            "wrong": 2,
+            "abstained": 0,
+            "recall": 0.989010989010989
+          }
+        },
+        "balanced_accuracy": 0.8310439560439561,
+        "log_loss": 0.25663365017197964,
+        "auc": 0.904374471682164
+      },
+      "cnn": {
+        "total": 234,
+        "answered": 234,
+        "abstained": 0,
+        "answer_rate": 1.0,
+        "correct": 213,
+        "accuracy": 0.9102564102564102,
+        "accuracy_answered": 0.9102564102564102,
+        "per_class": {
+          "left": {
+            "total": 52,
+            "correct": 44,
+            "wrong": 8,
+            "abstained": 0,
+            "recall": 0.8461538461538461
+          },
+          "right": {
+            "total": 182,
+            "correct": 169,
+            "wrong": 13,
+            "abstained": 0,
+            "recall": 0.9285714285714286
+          }
+        },
+        "balanced_accuracy": 0.8873626373626373,
+        "log_loss": 0.27444406498574686,
+        "auc": 0.9508664412510567
+      },
+      "cnn-calibrated": {
+        "total": 234,
+        "answered": 234,
+        "abstained": 0,
+        "answer_rate": 1.0,
+        "correct": 215,
+        "accuracy": 0.9188034188034188,
+        "accuracy_answered": 0.9188034188034188,
+        "per_class": {
+          "left": {
+            "total": 52,
+            "correct": 35,
+            "wrong": 17,
+            "abstained": 0,
+            "recall": 0.6730769230769231
+          },
+          "right": {
+            "total": 182,
+            "correct": 180,
+            "wrong": 2,
+            "abstained": 0,
+            "recall": 0.989010989010989
+          }
+        },
+        "balanced_accuracy": 0.8310439560439561,
+        "log_loss": 0.24560251635329544,
+        "auc": 0.9508664412510567
+      }
+    },
+    "site11": {
+      "cnn": {
+        "total": 202,
+        "answered": 202,
+        "abstained": 0,
+        "answer_rate": 1.0,
+        "correct": 44,
+        "accuracy": 0.21782178217821782,
+        "accuracy_answered": 0.21782178217821782,
+        "per_class": {
+          "LCC": {
+            "total": 26,
+            "correct": 0,
+            "wrong": 26,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "RCC": {
+            "total": 5,
+            "correct": 2,
+            "wrong": 3,
+            "abstained": 0,
+            "recall": 0.4
+          },
+          "LCC-RCC": {
+            "total": 3,
+            "correct": 1,
+            "wrong": 2,
+            "abstained": 0,
+            "recall": 0.3333333333333333
+          },
+          "AMC": {
+            "total": 14,
+            "correct": 11,
+            "wrong": 3,
+            "abstained": 0,
+            "recall": 0.7857142857142857
+          },
+          "Summit": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 3,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "AC": {
+            "total": 20,
+            "correct": 11,
+            "wrong": 9,
+            "abstained": 0,
+            "recall": 0.55
+          },
+          "LC": {
+            "total": 52,
+            "correct": 11,
+            "wrong": 41,
+            "abstained": 0,
+            "recall": 0.21153846153846154
+          },
+          "RC": {
+            "total": 18,
+            "correct": 2,
+            "wrong": 16,
+            "abstained": 0,
+            "recall": 0.1111111111111111
+          },
+          "AnteriorSeptal": {
+            "total": 20,
+            "correct": 0,
+            "wrong": 20,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "PosteriorSeptal": {
+            "total": 24,
+            "correct": 5,
+            "wrong": 19,
+            "abstained": 0,
+            "recall": 0.20833333333333334
+          },
+          "FreeWall": {
+            "total": 17,
+            "correct": 1,
+            "wrong": 16,
+            "abstained": 0,
+            "recall": 0.058823529411764705
+          }
+        },
+        "log_loss": 2.227153069372293,
+        "top3": 0.6237623762376238,
+        "coverage80": 0.6683168316831684,
+        "coverage80_answered": 0.6683168316831684,
+        "size80": 3.8465346534653464,
+        "claimed80": 0.8544256973360069
+      },
+      "cnn-calibrated": {
+        "total": 202,
+        "answered": 202,
+        "abstained": 0,
+        "answer_rate": 1.0,
+        "correct": 74,
+        "accuracy": 0.36633663366336633,
+        "accuracy_answered": 0.36633663366336633,
+        "per_class": {
+          "LCC": {
+            "total": 26,
+            "correct": 7,
+            "wrong": 19,
+            "abstained": 0,
+            "recall": 0.2692307692307692
+          },
+          "RCC": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 5,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "LCC-RCC": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 3,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "AMC": {
+            "total": 14,
+            "correct": 12,
+            "wrong": 2,
+            "abstained": 0,
+            "recall": 0.8571428571428571
+          },
+          "Summit": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 3,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "AC": {
+            "total": 20,
+            "correct": 0,
+            "wrong": 20,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "LC": {
+            "total": 52,
+            "correct": 49,
+            "wrong": 3,
+            "abstained": 0,
+            "recall": 0.9423076923076923
+          },
+          "RC": {
+            "total": 18,
+            "correct": 0,
+            "wrong": 18,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "AnteriorSeptal": {
+            "total": 20,
+            "correct": 0,
+            "wrong": 20,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "PosteriorSeptal": {
+            "total": 24,
+            "correct": 0,
+            "wrong": 24,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "FreeWall": {
+            "total": 17,
+            "correct": 6,
+            "wrong": 11,
+            "abstained": 0,
+            "recall": 0.35294117647058826
+          }
+        },
+        "log_loss": 1.7824292049766526,
+        "top3": 0.6732673267326733,
+        "coverage80": 0.8564356435643564,
+        "coverage80_answered": 0.8564356435643564,
+        "size80": 4.955445544554456,
+        "claimed80": 0.8442958051401974
+      }
+    },
+    "site15": {
+      "cnn": {
+        "total": 202,
+        "answered": 202,
+        "abstained": 0,
+        "answer_rate": 1.0,
+        "correct": 32,
+        "accuracy": 0.15841584158415842,
+        "accuracy_answered": 0.15841584158415842,
+        "per_class": {
+          "LCC": {
+            "total": 26,
+            "correct": 0,
+            "wrong": 26,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "RCC": {
+            "total": 5,
+            "correct": 1,
+            "wrong": 4,
+            "abstained": 0,
+            "recall": 0.2
+          },
+          "LCC-RCC": {
+            "total": 3,
+            "correct": 1,
+            "wrong": 2,
+            "abstained": 0,
+            "recall": 0.3333333333333333
+          },
+          "NCC": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "abstained": 0,
+            "recall": null
+          },
+          "AMC": {
+            "total": 14,
+            "correct": 0,
+            "wrong": 14,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "Summit": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 3,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "AC": {
+            "total": 20,
+            "correct": 11,
+            "wrong": 9,
+            "abstained": 0,
+            "recall": 0.55
+          },
+          "LC": {
+            "total": 52,
+            "correct": 11,
+            "wrong": 41,
+            "abstained": 0,
+            "recall": 0.21153846153846154
+          },
+          "RC": {
+            "total": 18,
+            "correct": 2,
+            "wrong": 16,
+            "abstained": 0,
+            "recall": 0.1111111111111111
+          },
+          "AnteriorSeptal": {
+            "total": 20,
+            "correct": 0,
+            "wrong": 20,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "PosteriorSeptal": {
+            "total": 24,
+            "correct": 5,
+            "wrong": 19,
+            "abstained": 0,
+            "recall": 0.20833333333333334
+          },
+          "FreeWall": {
+            "total": 17,
+            "correct": 1,
+            "wrong": 16,
+            "abstained": 0,
+            "recall": 0.058823529411764705
+          },
+          "RVOTOther": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "abstained": 0,
+            "recall": null
+          },
+          "LV": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "abstained": 0,
+            "recall": null
+          },
+          "RV": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "abstained": 0,
+            "recall": null
+          }
+        },
+        "outside_top1": 32,
+        "outside_mass": 0.1611084689642534,
+        "log_loss": 2.5221240739117357,
+        "top3": 0.5742574257425742,
+        "coverage80": 0.6435643564356436,
+        "coverage80_answered": 0.6435643564356436,
+        "size80": 4.074257425742574,
+        "claimed80": 0.8487386754717059
+      },
+      "cnn-calibrated": {
+        "total": 202,
+        "answered": 202,
+        "abstained": 0,
+        "answer_rate": 1.0,
+        "correct": 55,
+        "accuracy": 0.2722772277227723,
+        "accuracy_answered": 0.2722772277227723,
+        "per_class": {
+          "LCC": {
+            "total": 26,
+            "correct": 3,
+            "wrong": 23,
+            "abstained": 0,
+            "recall": 0.11538461538461539
+          },
+          "RCC": {
+            "total": 5,
+            "correct": 0,
+            "wrong": 5,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "LCC-RCC": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 3,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "NCC": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "abstained": 0,
+            "recall": null
+          },
+          "AMC": {
+            "total": 14,
+            "correct": 1,
+            "wrong": 13,
+            "abstained": 0,
+            "recall": 0.07142857142857142
+          },
+          "Summit": {
+            "total": 3,
+            "correct": 0,
+            "wrong": 3,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "AC": {
+            "total": 20,
+            "correct": 0,
+            "wrong": 20,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "LC": {
+            "total": 52,
+            "correct": 49,
+            "wrong": 3,
+            "abstained": 0,
+            "recall": 0.9423076923076923
+          },
+          "RC": {
+            "total": 18,
+            "correct": 0,
+            "wrong": 18,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "AnteriorSeptal": {
+            "total": 20,
+            "correct": 0,
+            "wrong": 20,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "PosteriorSeptal": {
+            "total": 24,
+            "correct": 0,
+            "wrong": 24,
+            "abstained": 0,
+            "recall": 0.0
+          },
+          "FreeWall": {
+            "total": 17,
+            "correct": 2,
+            "wrong": 15,
+            "abstained": 0,
+            "recall": 0.11764705882352941
+          },
+          "RVOTOther": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "abstained": 0,
+            "recall": null
+          },
+          "LV": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "abstained": 0,
+            "recall": null
+          },
+          "RV": {
+            "total": 0,
+            "correct": 0,
+            "wrong": 0,
+            "abstained": 0,
+            "recall": null
+          }
+        },
+        "outside_top1": 45,
+        "outside_mass": 0.23085983375469937,
+        "log_loss": 2.0668232425727866,
+        "top3": 0.6336633663366337,
+        "coverage80": 0.8514851485148515,
+        "coverage80_answered": 0.8514851485148515,
+        "size80": 6.089108910891089,
+        "claimed80": 0.8374261583561136
+      }
+    }
+  }
+}

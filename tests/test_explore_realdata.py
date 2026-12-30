@@ -13,13 +13,14 @@ from percuss.anatomy.heart import alignment, load_heart
 from percuss.anatomy.sites import patches
 from percuss.anatomy.torso import load_torso
 from percuss.audit.worlds import arrival, changes, moved, raised
+from percuss.infer.bundle import MODEL, verify
 from percuss.infer.locate import locate
 from percuss.physics.activation import Tissue
 from percuss.physics.ecg import ecg
 from percuss.physics.leadfield import Grid, cached_boundary
 from percuss.signal.prepare import INDEPENDENT, prepare
 from percuss.simulate.patient import Pose, position
-from percuss.viewer import MODEL, sites, verify
+from percuss.viewer.prediction import sites
 
 pytestmark = pytest.mark.realdata
 

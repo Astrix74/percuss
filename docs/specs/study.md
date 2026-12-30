@@ -2,14 +2,14 @@
 
 ## 负责什么
 
-从公开的原始记录读取真人心跳和标签，按事先定好的细则评分，并能重算仓库里公布的每一个真人数字。这里不训练模型，不调整参数。
+从公开的原始记录读取真人心跳和标签，按事先定好的细则评分，并重算公开的主要汇总。额外模型的复算需要相应训练产物。这里不训练模型，不调整参数。
 
 ## 输入和输出
 
 - `percuss.study.records.people` 接收公开的压缩包和诊断表，返回 250 人的数组：`x` 为 `[250, 16, 40]` 的波形，`has_pvc` 和 `has_sinus` 标记两种心跳是否检出，`left` 和 `site` 是医生记录的左右和部位。输入按 2000 Hz 处理，输出间隔 5 ms，幅度已归一化，缺失填零。
-- `percuss.study.records.cohort` 读取 84 人的试验组，格式相同，用于校准和拟合简单对照。
+- `percuss.study.records.cohorts` 从同一对原始文件分出 84 人的试验组和 250 人检验组。前者格式相同，用于校准和拟合简单对照。
 - `percuss.study.scoring.score` 接收试验组、检验组和校准参数，返回汇总和逐人数组。逐人数组只在内存里使用。
-- 在仓库根目录运行 `uv run python -m checks results`，由 `checks/results.py` 重算，并与 `study/results.json`、`study/bench-results.json` 逐项比较。全部一致返回 0，否则列出不一致的项目并返回 1。
+- 在仓库根目录运行 `uv run python -m checks results`，由 `checks/results.py` 重算，并与 `study/results.json`、`study/bench-results.json` 逐项比较。已比较的项目全部一致返回 0，否则列出差异并返回 1。训练方法或六模型权重不齐时，跳过相应比较并明确打印。返回 0 不表示所有可选比较都已执行。
 
 ## 必须满足的规则
 
@@ -21,6 +21,7 @@
 | STU-09 | 部位概率并列按编号，累计恰到 0.8 就停止，有把握的一半人数向上取整。 | `test_ties` |
 | STU-10 | 主要成绩只用同时找到早搏和正常心跳的人，敏感性分析纳入全部 250 人。 | `test_primary_and_sensitivity_cohorts` |
 | STU-11 | 重算结果与公布的汇总比较时，浮点数相差不超过 0.0001，人数、结论和项目名称必须相同。 | `test_results_compare` |
+| STU-12 | 从同一对校验过的原始文件在内存中按固定名单划分两组。基础重算不依赖已提取的试验组或训练目录。 | `test_archive_cohorts`、`test_empty_controls` |
 
 编号有空缺，因为原来的 STU-01 和 STU-04 至 STU-07 管理冻结、开封和中断恢复，已随一次性流程移出主分支。它们保留在标签 `study-record` 中。
 

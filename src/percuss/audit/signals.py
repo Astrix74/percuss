@@ -17,10 +17,10 @@ from percuss.audit.worlds import (
     verify_zero,
 )
 from percuss.data.pilot import read_pilot
-from percuss.infer.folds import Fold, exam_inputs, folds, inputs, pilot_inputs
+from percuss.infer.folds import Fold, exam_inputs, folds, pilot_inputs
 from percuss.metrics.classification import detailed, left_score, side
 from percuss.run import save
-from percuss.signal.prepare import unit
+from percuss.signal.prepare import paired_inputs, unit
 from percuss.simulate.library import current_library, load_library
 
 if TYPE_CHECKING:
@@ -49,7 +49,7 @@ def train_fold(runs: Path, part: Fold) -> None:
         np.testing.assert_array_equal(a["centers"], part.centers)
         y = a["labels"][tr].ravel()
     library = load_library(current_library(runs)[0])
-    x = inputs(library.ectopic[tr], library.sinus[tr])
+    x = paired_inputs(library.ectopic[tr], library.sinus[tr])
     del library
     for seed, path in paths.items():
         train(x, y, seed, 2, True, path)
@@ -150,7 +150,7 @@ def signals_fold(data: Path, runs: Path, part: Fold) -> None:
             site, left = pilot.site, pilot.left
         else:
             waves = wave_batch(root, name, part)
-            x = exam_inputs(inputs(waves["ectopic"], waves["sinus"]), f, True)
+            x = exam_inputs(paired_inputs(waves["ectopic"], waves["sinus"]), f, True)
             site = waves["site"].ravel()
             left = side(site)
         with np.load(root / name / f"fold-{f}.npz", allow_pickle=False) as previous:

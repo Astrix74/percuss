@@ -66,3 +66,13 @@ def unit(signals: np.ndarray) -> np.ndarray:
     flat = signals.reshape(-1, 320).astype(np.float32)
     flat -= flat.mean(axis=1, keepdims=True)
     return flat / np.maximum(np.linalg.norm(flat, axis=1, keepdims=True), 1e-12)
+
+
+def paired_inputs(
+    ectopic: np.ndarray, sinus: np.ndarray, use_sinus: bool = True
+) -> np.ndarray:
+    """按人把正常拍配给每一次模拟早搏，维持先人后拍的行序。"""
+    normal = np.broadcast_to(sinus[:, None], ectopic.shape)
+    return np.concatenate(
+        (ectopic, normal if use_sinus else np.zeros_like(normal)), axis=2
+    ).reshape(-1, 16, 40)

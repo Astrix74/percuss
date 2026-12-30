@@ -132,8 +132,8 @@ def cohort(data: Path) -> Arrays:
     return {**result, **labels(table, result["ids"])}
 
 
-def extract(path: Path) -> Arrays:
-    """核对编号唯一，去掉试验组后应剩 250 人，再依次读出每人的心跳。"""
+def extract(path: Path, *, include_pilot: bool = False) -> Arrays:
+    """先核对固定分组与编号，再按编号读检验组，复算对照时同时读取试验组。"""
     with ZipFile(path) as archive:
         check_zip(archive)
         files: dict[str, ZipInfo] = {}
@@ -160,6 +160,11 @@ def extract(path: Path) -> Arrays:
         ids = sorted(set(files) - set(pilot_ids()), key=int)
         if len(ids) != 250:
             issues.append({"category": "去掉试验组后人数不符", "count": str(len(ids))})
+        if include_pilot:
+            pilot = sorted(pilot_ids(), key=int)
+            if not set(pilot) <= files.keys():
+                raise SourceError("原始压缩包缺少试验组记录。")
+            ids = pilot + ids
         records = []
         for key in ids:
             try:
@@ -189,10 +194,25 @@ def extract(path: Path) -> Arrays:
     return pack(ids, records)
 
 
-def people(archive: Path, diagnosis: Path) -> Arrays:
-    """先核对两份公开文件的校验值，再返回终考 250 人的心跳、左右和部位。"""
+def _read(archive: Path, diagnosis: Path, *, include_pilot: bool) -> Arrays:
+    """在打开两份文件前核对校验值，按同一顺序对齐波形与标签。"""
     for path, name in ((archive, WAVES), (diagnosis, DIAGNOSIS)):
         if not matches(path, SOURCES["otva"][name]["md5"]):
             raise SourceError(f"{name} 缺失或校验失败，请提供原始文件。")
-    data = extract(archive)
+    data = extract(archive, include_pilot=include_pilot)
     return {**data, **labels(rows(diagnosis), data["ids"])}
+
+
+def people(archive: Path, diagnosis: Path) -> Arrays:
+    """只读取检验组，供小考场和逐对部位比较使用。"""
+    return _read(archive, diagnosis, include_pilot=False)
+
+
+def cohorts(archive: Path, diagnosis: Path) -> tuple[Arrays, Arrays]:
+    """从同一批已核对的来源中取回试验组、检验组，不依赖本地缓存。"""
+    rows = _read(archive, diagnosis, include_pilot=True)
+    n = len(pilot_ids())
+    pilot = {k: v[:n] for k, v in rows.items()}
+    if (pilot["has_pvc"] & pilot["has_sinus"]).sum() != 80:
+        raise SourceError("两种心跳齐全的试验组人数应为 80")
+    return pilot, {k: v[n:] for k, v in rows.items()}

@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from percuss.run import save, write_json
+from percuss.signal.prepare import paired_inputs
 from percuss.simulate import batch
 from percuss.simulate.batch import Case, collect, generate
 from percuss.sources import HEARTS
@@ -144,10 +145,7 @@ class Library:
 
     def inputs(self, use_sinus: bool) -> np.ndarray:
         """把每个人唯一的正常心跳与四十次早搏一一配对。"""
-        normal = np.broadcast_to(self.sinus[:, None], self.ectopic.shape)
-        return np.concatenate(
-            (self.ectopic, normal if use_sinus else np.zeros_like(normal)), axis=2
-        ).reshape(-1, 16, 40)
+        return paired_inputs(self.ectopic, self.sinus, use_sinus)
 
 
 def load_library(root: Path) -> Library:

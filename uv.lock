@@ -1139,7 +1139,6 @@ name = "percuss"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "jinja2" },
     { name = "numpy" },
     { name = "safetensors" },
     { name = "scikit-learn" },
@@ -1160,10 +1159,9 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "jinja2", specifier = ">=3.1" },
     { name = "numpy", specifier = ">=2.1" },
     { name = "safetensors", specifier = ">=0.5" },
-    { name = "scikit-learn", specifier = ">=1.10" },
+    { name = "scikit-learn", specifier = "==1.10.0" },
     { name = "scipy", specifier = ">=1.15" },
     { name = "torch", specifier = ">=2.6" },
     { name = "typer", specifier = ">=0.16" },

@@ -185,10 +185,69 @@ def test_primary_and_sensitivity_cohorts(monkeypatch: pytest.MonkeyPatch) -> Non
 
 def test_results_compare() -> None:
     """浮点数只容许末位误差，人数、结论和缺项必须逐项相等。"""
-    from checks.results import compare
+    from checks.published import compare
 
     published = {"auc": {"ci95": [0.9, 0.95]}, "n": 3, "note": "没有看出差别"}
     same = {"auc": {"ci95": [0.90005, 0.95]}, "n": 3, "note": "没有看出差别"}
     assert compare(published, same) == (4, [])
     changed = {"auc": {"ci95": [0.9002, 0.95]}, "n": 4}
     assert set(compare(published, changed)[1]) == {"/auc/ci95/0", "/n", "/note"}
+
+
+def test_summary_types() -> None:
+    """空容器、布尔结论和数字键不能在比较时丢掉。"""
+    from checks.published import compare
+
+    for a, b in [
+        (True, 1),
+        (0.0, False),
+        (False, 0),
+        ([], {}),
+        ([1], {"0": 1}),
+        (3, 3.0),
+    ]:
+        assert compare({"a": a}, {"a": b})[1]
+    assert compare({"a": {}}, {})[1]
+
+
+def test_empty_controls(tmp_path: Path) -> None:
+    """空目录并不代表有可重放的训练方法。"""
+    from checks.results import controls
+    from percuss.audit.worlds import audit_root
+
+    audit_root(tmp_path).mkdir(parents=True)
+    assert controls(tmp_path) == {}
+
+
+def test_archive_cohorts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """一次从两个原始文件读出按原顺序排列的互斥两组，忽略本地旧的提取结果。"""
+    from zipfile import ZipFile
+
+    from percuss.study import records
+
+    raw = tmp_path / "waves.zip"
+    keys = [str(i + 50000) for i in range(334)]
+    pilot = tuple(keys[::4])
+    with ZipFile(raw, "w") as z:
+        for k in reversed(keys):
+            z.writestr(k + ".csv", k)
+    monkeypatch.setattr(records, "matches", lambda *_: True)
+    monkeypatch.setattr(records, "pilot_ids", lambda: pilot[::-1])
+    monkeypatch.setattr(
+        records,
+        "rows",
+        lambda _: [
+            {"HospitalID": k, "LeftRight": "Right", "Sublocation": "LC"} for k in keys
+        ],
+    )
+    monkeypatch.setattr(
+        records, "beats", lambda s: (np.zeros((16, 40)), int(s.read()) >= 50016, True)
+    )
+    train, test = records.cohorts(raw, tmp_path / "table.xlsx")
+    assert tuple(train["ids"]) == pilot and len(test["ids"]) == 250
+    assert not set(train["ids"]) & set(test["ids"])
+    assert train["has_pvc"].sum() == 80
+    assert list(tmp_path.iterdir()) == [raw]
+    monkeypatch.setattr(records, "matches", lambda *_: False)
+    with pytest.raises(records.SourceError):
+        records.cohorts(raw, tmp_path / "table.xlsx")

@@ -10,11 +10,15 @@ from playwright.sync_api import Page
 from typer.testing import CliRunner
 
 from percuss.cli import app
-from percuss.viewer import MODEL, html
+from percuss.viewer.output import html
 
 pytestmark = pytest.mark.browser
-DATA = json.loads((MODEL.parent / "pairs.json").read_text())
-EXPLORE = MODEL.parent / "explore.html"
+DATA = json.loads(
+    (
+        Path(__file__).resolve().parents[1] / "src/percuss/viewer" / "pairs.json"
+    ).read_text()
+)
+EXPLORE = Path(__file__).resolve().parents[1] / "src/percuss/viewer" / "explore.html"
 NAMES = [
     "左冠窦",
     "主动脉瓣与二尖瓣连接处",
@@ -38,7 +42,16 @@ def simulated(tmp_path_factory: pytest.TempPathFactory) -> Path:
     target = tmp_path_factory.mktemp("pairs") / "simulated.html"
     result = CliRunner().invoke(
         app,
-        ["locate", str(MODEL.parent / "simulated-outflow.csv"), "--out", str(target)],
+        [
+            "locate",
+            str(
+                Path(__file__).resolve().parents[1]
+                / "src/percuss/viewer"
+                / "simulated-outflow.csv"
+            ),
+            "--out",
+            str(target),
+        ],
     )
     assert result.exit_code == 0
     return target
@@ -48,7 +61,7 @@ def test_pairs_grid(page: Page) -> None:
     """逐格核对默认值、区间、下三角顺序和切换后的模拟数值。"""
     page.goto(EXPLORE.as_uri())
     assert page.locator("#totals + #pairs").is_visible()
-    assert page.locator("#pairs h2").inner_text() == "哪些部位分得开"
+    assert page.locator("#pairs h2").inner_text().startswith("图 2　哪些部位分得开")
     assert not page.locator("#pair-candidates").is_visible()
     assert page.locator("#pair-groups + .pair-tools").is_visible()
     assert page.locator("#pair-groups tbody tr").evaluate_all(
@@ -64,7 +77,7 @@ def test_pairs_grid(page: Page) -> None:
         "左右冠窦交界 3 人",
         "左室顶部 3 人",
         "不足 10 人",
-        "终考后才定",
+        "真人检验后才定",
         "没有按比较次数收紧",
         "不是对某个人的判断",
         "只要区间包含 50%",
@@ -86,14 +99,21 @@ def test_pairs_grid(page: Page) -> None:
     )
     buttons = table.locator("button")
     modes = page.locator(".pair-tools button")
-    assert modes.all_inner_texts() == ["真人终考", "模拟"]
+    assert modes.all_inner_texts() == ["真人检验", "模拟"]
     for key in ["real", "simulated", "real"]:
         if key == "simulated":
             modes.last.press("Enter")
         elif modes.last.get_attribute("aria-pressed") == "true":
             modes.first.click()
         assert buttons.all_text_contents() == [rate(r[key]) for r in ordered]
-        source = "真人终考" if key == "real" else "模拟"
+        backgrounds = buttons.evaluate_all(
+            "bs=>bs.map(b=>getComputedStyle(b).backgroundColor)"
+        )
+        for bg, row in zip(backgrounds, ordered, strict=True):
+            assert (bg == "rgb(255, 255, 255)") == (
+                key == "real" and row["low"] <= 0.5 <= row["high"]
+            )
+        source = "真人检验" if key == "real" else "模拟"
         assert buttons.evaluate_all(
             "bs=>bs.map(b=>b.getAttribute('aria-label').split('，')[1])"
         ) == [f"{source} {rate(r[key])}" for r in ordered]
@@ -103,7 +123,7 @@ def test_pairs_grid(page: Page) -> None:
         for site in ("a", "b"):
             assert NAMES[sites.index(r[site])] in text
         assert (
-            f"真人终考为 {rate(r['real'])}，95% 区间为 {rate(r['low'])} 至 {rate(r['high'])}"
+            f"真人检验为 {rate(r['real'])}，95% 区间为 {rate(r['low'])} 至 {rate(r['high'])}"
             in text
         )
         assert f"模拟为 {rate(r['simulated'])}" in text
@@ -146,7 +166,7 @@ def test_pairs_candidates(page: Page, simulated: Path, tmp_path: Path) -> None:
     page.add_init_script("HTMLCanvasElement.prototype.getContext=()=>null")
     page.goto(path.as_uri())
     assert page.locator("#view-only").is_visible()
-    assert page.locator("#locations + #pairs + #simulation").is_visible()
+    assert page.locator("#locations + #similar + #pairs").is_visible()
     assert page.locator("#pair-grid tbody .listed").all_text_contents() == [
         "1 ● 左冠窦",
         "3 ● 肺动脉瓣前窦",

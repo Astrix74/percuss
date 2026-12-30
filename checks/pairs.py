@@ -1,4 +1,4 @@
-"""从五折模拟考试和公开的真人记录生成两页共用的部位比较汇总。"""
+"""从模拟检验和公开的真人记录生成两页共用的部位比较汇总。"""
 
 import argparse
 import json
@@ -9,34 +9,17 @@ import numpy as np
 from scipy.stats import rankdata
 
 from percuss.anatomy.sites import DETAILED, NAMES, PATCH_SITE
-from percuss.infer.calibrate import Calibration
+from percuss.infer.bundle import MODEL, calibrated, verify
 from percuss.infer.folds import predict, split_cases
 from percuss.metrics.bootstrap import RESAMPLE_SEED, RESAMPLES
-from percuss.metrics.classification import SITE_MATRIX, side
+from percuss.metrics.classification import side
 from percuss.simulate.library import assignments
 from percuss.study.records import people
-from percuss.viewer import MODEL, verify
 
-OUTPUT = MODEL.parent / "pairs.json"
+OUTPUT = Path("src/percuss/viewer") / "pairs.json"
 TRAIN = Path("runs/library-layerspeed-v4/train-4500-paired")
 SITES = [NAMES[i] for i in DETAILED]
 GROUPS = ("一左一右", "同在左侧", "同在右侧")
-
-
-def calibration() -> Calibration:
-    """读取随包模型的真人校准参数。"""
-    with np.load(MODEL / "calibration.npz") as z:
-        return Calibration(
-            float(z["intercept"]),
-            float(z["slope"]),
-            float(z["temperature"]),
-            z["weights"],
-        )
-
-
-def calibrated(probability: np.ndarray) -> np.ndarray:
-    """与单人报告使用同一份校准参数，再将同部位分块的概率相加。"""
-    return calibration().apply(probability) @ SITE_MATRIX
 
 
 def auc(

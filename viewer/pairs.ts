@@ -1,6 +1,20 @@
 // 在单人报告和互动页显示同一份部位比较，名单只影响标记和默认选中项。
 import { byId, names, text } from "./shared";
 
+// 由浅至深，五个百分点一档。
+const blues = [
+  "#f4f8fe",
+  "#e2efff",
+  "#cde2fb",
+  "#b1d2fc",
+  "#8dbbef",
+  "#6da7ec",
+  "#326bb0",
+  "#255e9f",
+  "#164887",
+  "#0d366b",
+];
+
 // 每行只保留两个部位及排序正确率，区间只用于真人。
 interface Pair {
   a: string;
@@ -70,7 +84,7 @@ export function pairs(candidates?: string[]) {
       title,
       text(
         "p",
-        `真人终考为 ${rate(row.real)}，95% 区间为 ${rate(row.low)} 至 ${rate(row.high)}，${verdict(row)}。模拟为 ${rate(row.simulated)}。`,
+        `真人检验为 ${rate(row.real)}，95% 区间为 ${rate(row.low)} 至 ${rate(row.high)}，${verdict(row)}。模拟为 ${rate(row.simulated)}。`,
       ),
     );
   }
@@ -124,10 +138,13 @@ export function pairs(candidates?: string[]) {
     buttons.forEach((button, row) => {
       const value = row[key];
       button.textContent = rate(value);
-      button.className = value >= 0.9 ? "high" : value >= 0.75 ? "mid" : "";
+      const blank = key === "real" && row.low <= 0.5 && row.high >= 0.5;
+      const shade = Math.min(9, Math.max(0, Math.floor((value - 0.5) * 20)));
+      button.style.backgroundColor = blank ? "white" : blues[shade];
+      button.style.color = !blank && shade >= 6 ? "white" : "#101010";
       button.setAttribute(
         "aria-label",
-        `${names[row.a]}与${names[row.b]}，${key === "real" ? "真人终考" : "模拟"} ${rate(value)}`,
+        `${names[row.a]}与${names[row.b]}，${key === "real" ? "真人检验" : "模拟"} ${rate(value)}`,
       );
     });
   }

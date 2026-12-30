@@ -136,7 +136,14 @@ def summarize(folder: Path, rows: dict[str, Scores]) -> dict:
     return result
 
 
-def score(data: Path, runs: Path, parts: list[Fold], folder: Path) -> dict:
+def score(
+    data: Path,
+    runs: Path,
+    parts: list[Fold],
+    folder: Path,
+    *,
+    comparison_dir: Path | None = None,
+) -> dict:
     """用各折已保存的概率为一个模型计算模拟与试验组成绩。"""
     root = audit_root(runs)
     pilot = pilot_data(data, runs)
@@ -169,7 +176,7 @@ def score(data: Path, runs: Path, parts: list[Fold], folder: Path) -> dict:
         rows[world] = metrics(
             sample, np.concatenate(predictions), sites, side(sites), target
         )
-    return summarize(folder, rows)
+    return summarize(comparison_dir / folder.name if comparison_dir else folder, rows)
 
 
 def tables(cards: dict[str, dict], builtin: tuple[str, ...]) -> str:

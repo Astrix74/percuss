@@ -84,13 +84,6 @@ def folds(runs: Path) -> list[Fold]:
     return partitions
 
 
-def inputs(ectopic: np.ndarray, sinus: np.ndarray) -> np.ndarray:
-    """每人的正常心跳只存一次，考试时再与其四十次早搏配对。"""
-    return np.concatenate(
-        (ectopic, np.broadcast_to(sinus[:, None], ectopic.shape)), axis=2
-    ).reshape(-1, 16, 40)
-
-
 def exam_inputs(beats: np.ndarray, fold: int, use_sinus: bool) -> np.ndarray:
     """让本轮考试和两版互考共用同一份逐折噪声，禁用正常心跳时将后八路清零。"""
     rows = beats.reshape(-1, 16, 40)

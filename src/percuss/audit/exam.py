@@ -9,10 +9,10 @@ from sklearn.linear_model import LogisticRegression
 from percuss.audit.controls import TRAINING, weight_path
 from percuss.audit.worlds import ANGLES, WORLDS, audit_root
 from percuss.data.pilot import Pilot, read_pilot
-from percuss.infer.folds import Fold, exam_inputs, inputs, pilot_inputs, predict
+from percuss.infer.folds import Fold, exam_inputs, pilot_inputs, predict
 from percuss.metrics.classification import side
 from percuss.run import save
-from percuss.signal.prepare import fraction, unit
+from percuss.signal.prepare import fraction, paired_inputs, unit
 from percuss.simulate.batch import collect
 from percuss.simulate.library import current_library, load_library
 
@@ -49,7 +49,9 @@ def test_inputs(root: Path, name: str, part: Fold, pilot: Pilot) -> np.ndarray:
     if name == "pilot":
         return pilot_inputs(pilot, True)
     batch = wave_batch(root, name, part)
-    return exam_inputs(inputs(batch["ectopic"], batch["sinus"]), part.number, True)
+    return exam_inputs(
+        paired_inputs(batch["ectopic"], batch["sinus"]), part.number, True
+    )
 
 
 def test_fold(data: Path, runs: Path, part: Fold) -> None:

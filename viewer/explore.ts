@@ -2,7 +2,7 @@
 import { pairs } from "./pairs";
 import { chart } from "./ecg";
 import { heart, type Simulation, type Surface } from "./heart";
-import { byId, names, percent, player, text } from "./shared";
+import { byId, names, percent, reference, player, text } from "./shared";
 
 // 坐标使用典型姿势下的毫米数，模拟条件只改变整个心脏的姿势。
 interface Origin {
@@ -100,19 +100,6 @@ function unpack(vertices: number) {
   return { ...meta, simulations };
 }
 
-// 由两条独立肢体导联逐点组合其余四条，保留原始幅度。
-function twelve([one, two, ...chest]: number[][]) {
-  return [
-    one,
-    two,
-    one.map((x, i) => two[i] - x),
-    one.map((x, i) => -(two[i] + x) / 2),
-    one.map((x, i) => x - two[i] / 2),
-    one.map((x, i) => two[i] - x / 2),
-    ...chest,
-  ];
-}
-
 // 八导联取共同时间段，拼接后计算 Pearson 相关。
 function correlation(a: Simulation, b: Simulation) {
   const n = Math.min(a.wave[0].length, b.wave[0].length);
@@ -130,10 +117,9 @@ function distance(a: number[], b: number[]) {
   return Math.hypot(...a.map((v, i) => v - b[i]));
 }
 
-const mesh: Surface = JSON.parse(byId("reference").textContent!);
+const mesh: Surface = reference;
 const { origins, worlds, guides, simulations, threshold, before, after, opposite, switched } =
   unpack(mesh.positions.length);
-const leads = ["I", "II", "III", "aVR", "aVL", "aVF", "V1", "V2", "V3", "V4", "V5", "V6"];
 const selector = byId<HTMLSelectElement>("origin");
 const layers = Array.from(byId("layer").querySelectorAll("button"));
 let source = origins.findIndex((o) => o.site === "FreeWall" && !o.inner);
@@ -162,32 +148,27 @@ const reset = player((ms) => {
 });
 
 // 显示模型是否愿意下结论，并将左右方向和名单分别与已知起点核对。
-function judgment() {
+function judgment(source: number, world: number, prefix: string) {
   const o = origins[source];
   const a = worlds[world].answers[source];
   const left = a.left >= 0.5;
   const correct = left === o.left;
   const confident = Math.max(a.left, 1 - a.left) >= 0.8;
-  byId("truth").textContent = `${o.left ? "左" : "右"}侧 · ${names[o.site]} ${o.site}`;
-  byId("actual").textContent =
+  byId(prefix + "truth").textContent = `${o.left ? "左" : "右"}侧 · ${names[o.site]} ${o.site}`;
+  byId(prefix + "actual").textContent =
     `第 ${source + 1} 号起点，靠近${o.inner ? "内" : "外"}膜。当前条件为“${descriptions[worlds[world].name][0]}”。`;
-  const base = worlds[0].answers[source];
   const listed = (prediction: Answer) => (prediction.list.includes(o.site) ? "包含" : "未包含");
-  byId("baseline").textContent = world
-    ? `典型条件下，模型的左侧概率为 ${percent(base.left)}。` +
-      (o.scored ? `当时的名单${listed(base)}真实部位。` : "")
-    : "";
-  byId("probability").textContent = "左侧概率 " + percent(a.left);
-  const verdict = byId("verdict");
+  byId(prefix + "probability").textContent = "左侧概率 " + percent(a.left);
+  const verdict = byId(prefix + "verdict");
   verdict.className = a.reason || !correct ? "caution" : "";
   const direction = left ? "左" : "右";
   verdict.textContent = a.reason
     ? `不下结论。${a.reason}。名单只供查看。`
     : `模型判断起点在${direction}侧，${correct ? "左右判对了" : "左右判错了"}。`;
   if (!correct && confident) verdict.append("模型的把握不低于八成，却判错了左右。");
-  byId("candidates").textContent =
+  byId(prefix + "candidates").textContent =
     "候选名单为" + a.list.map((site) => names[site] + " " + site).join("、") + "。";
-  byId("coverage").textContent = o.scored
+  byId(prefix + "coverage").textContent = o.scored
     ? `名单${listed(a)}真实部位。`
     : "真实部位在 11 类以外，名单不包含这个部位，不计入覆盖率。";
 }
@@ -201,30 +182,35 @@ function update() {
   byId("guides")
     .querySelectorAll("button")
     .forEach((b) => b.setAttribute("aria-pressed", "false"));
-  byId("primary").textContent = `${source + 1} 号 · ${descriptions[worlds[world].name][0]}`;
+  byId("primary").textContent = `A　${source + 1} 号 · ${descriptions[worlds[world].name][0]}`;
   byId("secondary").hidden = !other;
-  byId("secondary").textContent = fixed !== null ? `${fixed + 1} 号对照` : "典型条件";
+  byId("secondary").textContent = fixed !== null ? `B　${fixed + 1} 号对照` : "B　典型条件";
   byId("pin").textContent = fixed === null ? "固定为对照" : "解除固定";
   byId("comparison").textContent =
     fixed === null || !other
       ? other
-        ? `虚线是同一起点的典型波形，八导联相关系数为 ${correlation(current, other).toFixed(3)}。固定后可与其他起点比较。`
+        ? `B 是同一起点在典型条件下的波形，八导联相关系数为 ${correlation(current, other).toFixed(3)}。固定后可与其他起点比较。`
         : "固定当前起点再选另一点，对比两次早搏。八导联相关系数越接近 1，波形越相似。"
       : fixed === source
         ? `已固定 ${source + 1} 号，请选择另一个起点。换条件会解除固定。`
-        : `${model ? "紫点是" : "已固定"} ${fixed + 1} 号对照。两点直线距离为 ${distance(current.origin, other.origin).toFixed(1)} 毫米，八导联相关系数为 ${correlation(current, other).toFixed(3)}。`;
-  model?.pose(worlds[world].pose, fixed !== null && fixed !== source ? other?.origin : undefined);
-  const waves = (other ? [current, other] : [current]).map((s) => twelve(s.wave));
+        : `B 是 ${fixed + 1} 号对照。两点直线距离为 ${distance(current.origin, other.origin).toFixed(1)} 毫米，八导联相关系数为 ${correlation(current, other).toFixed(3)}。`;
+  model?.pose(worlds[world].pose, other?.origin);
+  const waves = (other ? [current, other] : [current]).map((s) => s.wave);
   const length = Math.max(...waves.map((w) => w[0].length));
   const ms = Array.from({ length }, (_, i) => i * 2);
-  cursor = chart(byId("timeline"), leads, ms, waves, "模拟早搏十二导联", { separate: true });
+  cursor = chart(byId("timeline"), ms, waves, "模拟早搏十二导联");
   reset(ms[length - 1]);
   byId("change").textContent = descriptions[worlds[world].name][1];
   choices.forEach((button, i) => {
     button.setAttribute("aria-pressed", String(i === world));
     byId("summary").children[i].setAttribute("aria-current", String(i === world));
   });
-  judgment();
+  judgment(source, world, "");
+  byId("answer-b").hidden = !other;
+  if (other) judgment(fixed ?? source, fixed === null ? 0 : world, "b-");
+  byId("stage-title").textContent = other
+    ? "图 1　两次模拟早搏的波形相关系数为 " + correlation(current, other).toFixed(3)
+    : "图 1　电信号从" + names[current.name] + "向心室各处传播";
 }
 
 // 分组下拉列表始终保留全部起点。选点后，后续点击默认使用相同的层。

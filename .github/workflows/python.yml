@@ -1,0 +1,24 @@
+name: Python 与安装包
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    env:
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --python 3.12
+      - run: uv run --locked ruff check .
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked pyright
+      - run: uv run --locked pytest
+      - run: uv build
+      - name: 安装 wheel 并在仓库以外检查示例
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/percuss"
+          uv pip install --python "$RUNNER_TEMP/percuss/bin/python" dist/*.whl
+          .venv/bin/python -m checks.distribution dist "$RUNNER_TEMP/percuss/bin/python"

@@ -8,9 +8,9 @@
 - 排查问题时从第一性原理出发。根据预期行为和实际结果，列出可能的底层原因。设计能区分这些原因的检查，先用结果确定原因，再从源头修正并加回归测试。不要用特判掩盖错误。
 - 用 Python 3.12 或更高版本，uv 管理环境，hatchling 构建。依赖以 `pyproject.toml` 为准，随依赖变化提交 `uv.lock`。
 - 文件、类和函数开头用一两句中文说明用途。公开函数写类型标注，物理公式注明出处。Pyright 用 standard 模式。
-- 遵守[模块依赖方向](docs/architecture.md)。同一条规则只在负责的模块完整说明，重要决定另记背景、决定、理由和代价。实验过程与结果放在 [research](docs/research/README.md)。
+- 遵守[模块依赖方向](docs/architecture.md)。同一条规则只在负责的规格里完整说明，重要决定的理由和代价写进[架构](docs/architecture.md#为什么这样设计)，研究结论写进[技术报告](docs/report.md)。
 - 随机抽样基于种子和病例编号，续跑要能复现一次跑完的结果。记录设置、环境、计算机型号和各步耗时。物理改动涉及波形时隔离新旧版本，不能混用案例库和权重。
-- 默认测试用合成数据，离线、CPU 运行，目标在 3 分钟内完成。真实网格与试验组另测。除[随包模型和示例](docs/data.md)、离线页面及其参考数据外，不提交模型和运行产物。不得提交病人记录、逐人标签、逐人预测或本机研究底稿。
+- 默认测试用合成数据，离线、CPU 运行，目标在 3 分钟内完成。真实网格与试验组另测。除[随包模型和示例](docs/data.md)、离线页面及其参考数据外，不提交模型和运行产物。不得提交病人记录、逐人标签或逐人预测。
 - [真人检验的记录](study/README.md)按原样保留。这批病人的答案已经公开，不能再用来证明新模型更好。
 
 ## 运行检查
@@ -26,7 +26,7 @@ uv run pyright
 uv run pytest
 ```
 
-本地已备齐对应数据和产物后，按需运行以下检查。准备顺序见[运行指南](docs/guides/run.md)。最后一项从公开的原始记录重算真人成绩，与 `study/` 里的汇总逐项比较。
+本地已备齐对应数据和产物后，按需运行以下检查。准备顺序见[运行指南](docs/guides/run.md)。最后两项从公开的原始记录重算真人成绩和部位差别，与 `study/` 和 `docs/numbers.json` 里的汇总逐项比较。汇总有变动时，用 `uv run python -m checks figures` 重画技术报告的插图，它需要能显示中文的字体。
 
 ```sh
 uv run pytest -m realdata
@@ -35,9 +35,14 @@ uv run python -m checks inference
 uv run python -m checks audit
 uv run python -m checks alarm
 uv run python -m checks results
+uv run python -m checks gap
 ```
 
 物理和推断检查有不通过项时返回非零。是否允许继续看[物理规格](docs/specs/physics.md)。研究成绩未达标必须保留原值和原标准。错误分析与报警检查报告比较结果，不设成绩门槛。
+
+## 评测协议
+
+改动任务或评分前先更新[协议](docs/specs/benchmark.md)和[独立答卷测试](tests/test_benchmark.py)。已记录的版本保持原始字节，改变规则时另建版本，不能用新结果覆盖历史记录。运行 [Bench 的复核命令](docs/research/bench-v2.md)时区分模拟、公开原件与旧版重放。仅做接口联调时可以使用[随包小样](docs/guides/benchmark.md)。
 
 ## 离线网页
 
@@ -60,3 +65,18 @@ uv run pytest -m browser tests/test_viewer_browser.py tests/test_explore_browser
 ## 提交
 
 用 `type(scope): subject`，例如 `docs(signal): 说明分拍宽度和评分宽度的区别`。标题写出行为变化。正文列出涉及的规则编号、验证命令和结果。根 README 不超过 120 行，新文档每份不超过 250 行，图用中文节点的 Mermaid。测试引用只写函数名，源码路径用行内代码。
+
+## 目录和发行包
+
+新增 Python 文件或改动类的位置、说明后，运行 `uv run python -m checks.catalog` 更新[文件与类速查](docs/code-map.md)和[研究检查与测试速查](docs/code-map-checks.md)。冻结研究材料只读。历史数据上的新分析另写适用范围和评测方案，保留对照、失败及不可测人数。
+
+以下命令只在本机构建。使用新的输出目录和独立的虚拟环境，不要把工作副本或整个运行目录打进压缩包。
+
+```sh
+uv build --out-dir runs/release/dist
+uv venv --python 3.12 runs/release/clean
+uv pip install --python runs/release/clean/bin/python runs/release/dist/*.whl
+uv run python -m checks.distribution runs/release/dist runs/release/clean/bin/python
+```
+
+最后一步检查源码包和 wheel 的文件边界、许可文件和随包资源，再从独立工作目录运行模拟定位、互动页和离线出题。发布准备的证据和边界见[验收记录](docs/release.md)。

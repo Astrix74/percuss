@@ -20,11 +20,10 @@ function digest(source) {
   return "sha256-" + createHash("sha256").update(source).digest("base64");
 }
 
-// 两个入口都内嵌三维组件。互动页只保留网格，逐拍数据从二进制表读取。
+// 两个入口都内嵌三维组件。两页共用网格，逐拍数据从二进制表读取。
 async function page(name, entry, template) {
   const output = "../src/percuss/viewer/" + name + ".html";
   const explore = name === "explore";
-  const { positions, triangles, labels, valves } = JSON.parse(reference);
   const [bundle] = await build({
     publicDir: false,
     build: {
@@ -37,12 +36,12 @@ async function page(name, entry, template) {
   const script = bundle.output[0].code.replace(/<\/script/gi, "<\\/script");
   const style = read("style.css") + read("pairs.css") + (explore ? read("explore.css") : "");
   const fields = {
-    pairs,
+    pairs: pairs.replaceAll("@@number@@", explore ? "图 2" : "图 4"),
     script,
     style,
     codeHash: digest(script),
     styleHash: digest(style),
-    reference: explore ? JSON.stringify({ positions, triangles, labels, valves }) : reference,
+    reference,
     data: explore ? readFileSync("explore.bin").toString("base64") : "",
     license: read("node_modules/three/LICENSE"),
   };

@@ -91,7 +91,7 @@ def fetch_group(data: Path, group: str) -> None:
     for name, source in SOURCES[group].items():
         file = quote(source["file"])
         url = (
-            f"https://figshare.com/ndownloader/files/{file}"
+            f"https://api.figshare.com/v2/file/download/{file}"
             if group == "otva"
             else f"https://zenodo.org/records/{source['record']}/files/{file}?download=1"
         )

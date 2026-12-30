@@ -1,14 +1,18 @@
-# 下载的数据、运行结果和只留在本机的设计资料
+# 下载的数据和运行结果
 /data/
 /runs/
 /report.json
 /report.html
 /explore.html
-docs/reference/
-docs/archive/
 .venv/
 __pycache__/
 *.egg-info/
 dist/
 node_modules/
 .DS_Store
+/.openidea/
+/.claude/
+/.pytest_cache/
+/.ruff_cache/
+/build/
+*.part

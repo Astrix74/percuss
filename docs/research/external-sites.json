@@ -1,0 +1,1936 @@
+{
+  "plan": "def04cf474bf5c0e189162650c2fde826e08c529a3f1eb5603a4e47cd10cc8c6",
+  "protocol": "percuss-bench-v2",
+  "vae_sha256": "acaeaea7819bececc0d9513692cf9608905ec9d78b9b588f69164c923733f09e",
+  "versions": {
+    "python": "3.12.13",
+    "torch": "2.16.0",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "sklearn": "1.10.0"
+  },
+  "training_counts": {
+    "real": {
+      "LCC": 8,
+      "RCC": 2,
+      "LCC-RCC": 2,
+      "AMC": 4,
+      "Summit": 1,
+      "AC": 6,
+      "LC": 18,
+      "RC": 6,
+      "AnteriorSeptal": 7,
+      "PosteriorSeptal": 7,
+      "FreeWall": 7
+    },
+    "simulation": {
+      "LCC": 640,
+      "RCC": 640,
+      "LCC-RCC": 640,
+      "AMC": 640,
+      "Summit": 640,
+      "AC": 640,
+      "LC": 640,
+      "RC": 640,
+      "AnteriorSeptal": 640,
+      "PosteriorSeptal": 640,
+      "FreeWall": 640
+    }
+  },
+  "scores": {
+    "simulation": {
+      "simulation-single-cnn": {
+        "metrics": {
+          "total": 2200,
+          "answered": 2200,
+          "abstained": 0,
+          "answer_rate": 1.0,
+          "correct": 1330,
+          "accuracy": 0.6045454545454545,
+          "accuracy_answered": 0.6045454545454545,
+          "per_class": {
+            "LCC": {
+              "total": 200,
+              "correct": 61,
+              "wrong": 139,
+              "abstained": 0,
+              "recall": 0.305
+            },
+            "RCC": {
+              "total": 200,
+              "correct": 130,
+              "wrong": 70,
+              "abstained": 0,
+              "recall": 0.65
+            },
+            "LCC-RCC": {
+              "total": 200,
+              "correct": 103,
+              "wrong": 97,
+              "abstained": 0,
+              "recall": 0.515
+            },
+            "AMC": {
+              "total": 200,
+              "correct": 161,
+              "wrong": 39,
+              "abstained": 0,
+              "recall": 0.805
+            },
+            "Summit": {
+              "total": 200,
+              "correct": 96,
+              "wrong": 104,
+              "abstained": 0,
+              "recall": 0.48
+            },
+            "AC": {
+              "total": 200,
+              "correct": 106,
+              "wrong": 94,
+              "abstained": 0,
+              "recall": 0.53
+            },
+            "LC": {
+              "total": 200,
+              "correct": 126,
+              "wrong": 74,
+              "abstained": 0,
+              "recall": 0.63
+            },
+            "RC": {
+              "total": 200,
+              "correct": 100,
+              "wrong": 100,
+              "abstained": 0,
+              "recall": 0.5
+            },
+            "AnteriorSeptal": {
+              "total": 200,
+              "correct": 162,
+              "wrong": 38,
+              "abstained": 0,
+              "recall": 0.81
+            },
+            "PosteriorSeptal": {
+              "total": 200,
+              "correct": 132,
+              "wrong": 68,
+              "abstained": 0,
+              "recall": 0.66
+            },
+            "FreeWall": {
+              "total": 200,
+              "correct": 153,
+              "wrong": 47,
+              "abstained": 0,
+              "recall": 0.765
+            }
+          },
+          "log_loss": 1.0831191025388145,
+          "top3": 0.9363636363636364,
+          "coverage80": 0.8136363636363636,
+          "coverage80_answered": 0.8136363636363636,
+          "size80": 1.7440909090909091,
+          "claimed80": 0.9157021842158988
+        },
+        "diagnostics": {
+          "macro_recall": 0.6045454545454545,
+          "zero_hits": 0,
+          "zero_true": 0,
+          "known_side_correct": 1479,
+          "known_side_loss": 0.8144442332323768,
+          "missing_side": 0,
+          "first_choices": {
+            "LCC": 135,
+            "RCC": 171,
+            "LCC-RCC": 164,
+            "AMC": 199,
+            "Summit": 207,
+            "AC": 151,
+            "LC": 272,
+            "RC": 146,
+            "AnteriorSeptal": 234,
+            "PosteriorSeptal": 243,
+            "FreeWall": 278
+          }
+        },
+        "training": "simulation",
+        "clinical_use": []
+      },
+      "simulation-upf": {
+        "metrics": {
+          "total": 2200,
+          "answered": 2200,
+          "abstained": 0,
+          "answer_rate": 1.0,
+          "correct": 984,
+          "accuracy": 0.44727272727272727,
+          "accuracy_answered": 0.44727272727272727,
+          "per_class": {
+            "LCC": {
+              "total": 200,
+              "correct": 16,
+              "wrong": 184,
+              "abstained": 0,
+              "recall": 0.08
+            },
+            "RCC": {
+              "total": 200,
+              "correct": 126,
+              "wrong": 74,
+              "abstained": 0,
+              "recall": 0.63
+            },
+            "LCC-RCC": {
+              "total": 200,
+              "correct": 59,
+              "wrong": 141,
+              "abstained": 0,
+              "recall": 0.295
+            },
+            "AMC": {
+              "total": 200,
+              "correct": 169,
+              "wrong": 31,
+              "abstained": 0,
+              "recall": 0.845
+            },
+            "Summit": {
+              "total": 200,
+              "correct": 74,
+              "wrong": 126,
+              "abstained": 0,
+              "recall": 0.37
+            },
+            "AC": {
+              "total": 200,
+              "correct": 149,
+              "wrong": 51,
+              "abstained": 0,
+              "recall": 0.745
+            },
+            "LC": {
+              "total": 200,
+              "correct": 81,
+              "wrong": 119,
+              "abstained": 0,
+              "recall": 0.405
+            },
+            "RC": {
+              "total": 200,
+              "correct": 88,
+              "wrong": 112,
+              "abstained": 0,
+              "recall": 0.44
+            },
+            "AnteriorSeptal": {
+              "total": 200,
+              "correct": 111,
+              "wrong": 89,
+              "abstained": 0,
+              "recall": 0.555
+            },
+            "PosteriorSeptal": {
+              "total": 200,
+              "correct": 30,
+              "wrong": 170,
+              "abstained": 0,
+              "recall": 0.15
+            },
+            "FreeWall": {
+              "total": 200,
+              "correct": 81,
+              "wrong": 119,
+              "abstained": 0,
+              "recall": 0.405
+            }
+          },
+          "log_loss": 1.5355313044496672,
+          "top3": 0.815,
+          "coverage80": 0.8086363636363636,
+          "coverage80_answered": 0.8086363636363636,
+          "size80": 2.8277272727272726,
+          "claimed80": 0.8754917034434974
+        },
+        "diagnostics": {
+          "macro_recall": 0.44727272727272727,
+          "zero_hits": 0,
+          "zero_true": 0,
+          "known_side_correct": 1146,
+          "known_side_loss": 1.1904035507191397,
+          "missing_side": 0,
+          "first_choices": {
+            "LCC": 53,
+            "RCC": 221,
+            "LCC-RCC": 134,
+            "AMC": 383,
+            "Summit": 195,
+            "AC": 391,
+            "LC": 167,
+            "RC": 185,
+            "AnteriorSeptal": 238,
+            "PosteriorSeptal": 46,
+            "FreeWall": 187
+          }
+        },
+        "training": "simulation",
+        "clinical_use": [],
+        "against": "simulation-single-cnn",
+        "difference": {
+          "metric": "accuracy",
+          "estimate": -0.1572727272727273,
+          "ci95": [
+            -0.18181818181818182,
+            -0.13136363636363638
+          ],
+          "valid": 2000
+        }
+      },
+      "simulation-vae": {
+        "metrics": {
+          "total": 2200,
+          "answered": 2200,
+          "abstained": 0,
+          "answer_rate": 1.0,
+          "correct": 1129,
+          "accuracy": 0.5131818181818182,
+          "accuracy_answered": 0.5131818181818182,
+          "per_class": {
+            "LCC": {
+              "total": 200,
+              "correct": 40,
+              "wrong": 160,
+              "abstained": 0,
+              "recall": 0.2
+            },
+            "RCC": {
+              "total": 200,
+              "correct": 120,
+              "wrong": 80,
+              "abstained": 0,
+              "recall": 0.6
+            },
+            "LCC-RCC": {
+              "total": 200,
+              "correct": 89,
+              "wrong": 111,
+              "abstained": 0,
+              "recall": 0.445
+            },
+            "AMC": {
+              "total": 200,
+              "correct": 157,
+              "wrong": 43,
+              "abstained": 0,
+              "recall": 0.785
+            },
+            "Summit": {
+              "total": 200,
+              "correct": 87,
+              "wrong": 113,
+              "abstained": 0,
+              "recall": 0.435
+            },
+            "AC": {
+              "total": 200,
+              "correct": 97,
+              "wrong": 103,
+              "abstained": 0,
+              "recall": 0.485
+            },
+            "LC": {
+              "total": 200,
+              "correct": 104,
+              "wrong": 96,
+              "abstained": 0,
+              "recall": 0.52
+            },
+            "RC": {
+              "total": 200,
+              "correct": 73,
+              "wrong": 127,
+              "abstained": 0,
+              "recall": 0.365
+            },
+            "AnteriorSeptal": {
+              "total": 200,
+              "correct": 153,
+              "wrong": 47,
+              "abstained": 0,
+              "recall": 0.765
+            },
+            "PosteriorSeptal": {
+              "total": 200,
+              "correct": 64,
+              "wrong": 136,
+              "abstained": 0,
+              "recall": 0.32
+            },
+            "FreeWall": {
+              "total": 200,
+              "correct": 145,
+              "wrong": 55,
+              "abstained": 0,
+              "recall": 0.725
+            }
+          },
+          "log_loss": 1.3552253557871883,
+          "top3": 0.8813636363636363,
+          "coverage80": 0.8081818181818182,
+          "coverage80_answered": 0.8081818181818182,
+          "size80": 2.2995454545454543,
+          "claimed80": 0.892377842740113
+        },
+        "diagnostics": {
+          "macro_recall": 0.5131818181818182,
+          "zero_hits": 0,
+          "zero_true": 0,
+          "known_side_correct": 1303,
+          "known_side_loss": 1.0663490989956124,
+          "missing_side": 0,
+          "first_choices": {
+            "LCC": 118,
+            "RCC": 180,
+            "LCC-RCC": 178,
+            "AMC": 250,
+            "Summit": 225,
+            "AC": 169,
+            "LC": 221,
+            "RC": 139,
+            "AnteriorSeptal": 275,
+            "PosteriorSeptal": 139,
+            "FreeWall": 306
+          }
+        },
+        "training": "simulation",
+        "clinical_use": [],
+        "against": "simulation-single-cnn",
+        "difference": {
+          "metric": "accuracy",
+          "estimate": -0.09136363636363637,
+          "ci95": [
+            -0.115,
+            -0.06681818181818182
+          ],
+          "valid": 2000
+        }
+      },
+      "simulation-zheng": {
+        "metrics": {
+          "total": 2200,
+          "answered": 2200,
+          "abstained": 0,
+          "answer_rate": 1.0,
+          "correct": 1289,
+          "accuracy": 0.5859090909090909,
+          "accuracy_answered": 0.5859090909090909,
+          "per_class": {
+            "LCC": {
+              "total": 200,
+              "correct": 60,
+              "wrong": 140,
+              "abstained": 0,
+              "recall": 0.3
+            },
+            "RCC": {
+              "total": 200,
+              "correct": 132,
+              "wrong": 68,
+              "abstained": 0,
+              "recall": 0.66
+            },
+            "LCC-RCC": {
+              "total": 200,
+              "correct": 113,
+              "wrong": 87,
+              "abstained": 0,
+              "recall": 0.565
+            },
+            "AMC": {
+              "total": 200,
+              "correct": 161,
+              "wrong": 39,
+              "abstained": 0,
+              "recall": 0.805
+            },
+            "Summit": {
+              "total": 200,
+              "correct": 78,
+              "wrong": 122,
+              "abstained": 0,
+              "recall": 0.39
+            },
+            "AC": {
+              "total": 200,
+              "correct": 110,
+              "wrong": 90,
+              "abstained": 0,
+              "recall": 0.55
+            },
+            "LC": {
+              "total": 200,
+              "correct": 138,
+              "wrong": 62,
+              "abstained": 0,
+              "recall": 0.69
+            },
+            "RC": {
+              "total": 200,
+              "correct": 82,
+              "wrong": 118,
+              "abstained": 0,
+              "recall": 0.41
+            },
+            "AnteriorSeptal": {
+              "total": 200,
+              "correct": 163,
+              "wrong": 37,
+              "abstained": 0,
+              "recall": 0.815
+            },
+            "PosteriorSeptal": {
+              "total": 200,
+              "correct": 97,
+              "wrong": 103,
+              "abstained": 0,
+              "recall": 0.485
+            },
+            "FreeWall": {
+              "total": 200,
+              "correct": 155,
+              "wrong": 45,
+              "abstained": 0,
+              "recall": 0.775
+            }
+          },
+          "log_loss": 1.262308519589639,
+          "top3": 0.9090909090909091,
+          "coverage80": 0.9672727272727273,
+          "coverage80_answered": 0.9672727272727273,
+          "size80": 3.9413636363636364,
+          "claimed80": 0.8461621212121212
+        },
+        "diagnostics": {
+          "macro_recall": 0.585909090909091,
+          "zero_hits": 0,
+          "zero_true": 0,
+          "known_side_correct": 1444,
+          "known_side_loss": 0.9546929242888162,
+          "missing_side": 0,
+          "first_choices": {
+            "LCC": 132,
+            "RCC": 188,
+            "LCC-RCC": 210,
+            "AMC": 223,
+            "Summit": 157,
+            "AC": 167,
+            "LC": 288,
+            "RC": 130,
+            "AnteriorSeptal": 250,
+            "PosteriorSeptal": 175,
+            "FreeWall": 280
+          }
+        },
+        "training": "simulation",
+        "clinical_use": [],
+        "against": "simulation-single-cnn",
+        "difference": {
+          "metric": "accuracy",
+          "estimate": -0.018636363636363635,
+          "ci95": [
+            -0.041363636363636366,
+            0.0036363636363636364
+          ],
+          "valid": 2000
+        }
+      }
+    },
+    "otva": {
+      "cnn-calibrated": {
+        "metrics": {
+          "total": 202,
+          "answered": 202,
+          "abstained": 0,
+          "answer_rate": 1.0,
+          "correct": 74,
+          "accuracy": 0.36633663366336633,
+          "accuracy_answered": 0.36633663366336633,
+          "per_class": {
+            "LCC": {
+              "total": 26,
+              "correct": 7,
+              "wrong": 19,
+              "abstained": 0,
+              "recall": 0.2692307692307692
+            },
+            "RCC": {
+              "total": 5,
+              "correct": 0,
+              "wrong": 5,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "LCC-RCC": {
+              "total": 3,
+              "correct": 0,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AMC": {
+              "total": 14,
+              "correct": 12,
+              "wrong": 2,
+              "abstained": 0,
+              "recall": 0.8571428571428571
+            },
+            "Summit": {
+              "total": 3,
+              "correct": 0,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AC": {
+              "total": 20,
+              "correct": 0,
+              "wrong": 20,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "LC": {
+              "total": 52,
+              "correct": 49,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.9423076923076923
+            },
+            "RC": {
+              "total": 18,
+              "correct": 0,
+              "wrong": 18,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AnteriorSeptal": {
+              "total": 20,
+              "correct": 0,
+              "wrong": 20,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "PosteriorSeptal": {
+              "total": 24,
+              "correct": 0,
+              "wrong": 24,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "FreeWall": {
+              "total": 17,
+              "correct": 6,
+              "wrong": 11,
+              "abstained": 0,
+              "recall": 0.35294117647058826
+            }
+          },
+          "log_loss": 1.7824292049766521,
+          "top3": 0.6732673267326733,
+          "coverage80": 0.8564356435643564,
+          "coverage80_answered": 0.8564356435643564,
+          "size80": 4.955445544554456,
+          "claimed80": 0.8442958051401974
+        },
+        "diagnostics": {
+          "macro_recall": 0.22014749955926424,
+          "zero_hits": 7,
+          "zero_true": 0,
+          "known_side_correct": 83,
+          "known_side_loss": 1.545021810446179,
+          "missing_side": 0,
+          "first_choices": {
+            "LCC": 10,
+            "RCC": 0,
+            "LCC-RCC": 0,
+            "AMC": 23,
+            "Summit": 0,
+            "AC": 0,
+            "LC": 151,
+            "RC": 0,
+            "AnteriorSeptal": 0,
+            "PosteriorSeptal": 0,
+            "FreeWall": 18
+          }
+        },
+        "training": "simulation",
+        "clinical_use": [
+          "selection",
+          "calibration"
+        ]
+      },
+      "cnn": {
+        "metrics": {
+          "total": 202,
+          "answered": 202,
+          "abstained": 0,
+          "answer_rate": 1.0,
+          "correct": 44,
+          "accuracy": 0.21782178217821782,
+          "accuracy_answered": 0.21782178217821782,
+          "per_class": {
+            "LCC": {
+              "total": 26,
+              "correct": 0,
+              "wrong": 26,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "RCC": {
+              "total": 5,
+              "correct": 2,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.4
+            },
+            "LCC-RCC": {
+              "total": 3,
+              "correct": 1,
+              "wrong": 2,
+              "abstained": 0,
+              "recall": 0.3333333333333333
+            },
+            "AMC": {
+              "total": 14,
+              "correct": 11,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.7857142857142857
+            },
+            "Summit": {
+              "total": 3,
+              "correct": 0,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AC": {
+              "total": 20,
+              "correct": 11,
+              "wrong": 9,
+              "abstained": 0,
+              "recall": 0.55
+            },
+            "LC": {
+              "total": 52,
+              "correct": 11,
+              "wrong": 41,
+              "abstained": 0,
+              "recall": 0.21153846153846154
+            },
+            "RC": {
+              "total": 18,
+              "correct": 2,
+              "wrong": 16,
+              "abstained": 0,
+              "recall": 0.1111111111111111
+            },
+            "AnteriorSeptal": {
+              "total": 20,
+              "correct": 0,
+              "wrong": 20,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "PosteriorSeptal": {
+              "total": 24,
+              "correct": 5,
+              "wrong": 19,
+              "abstained": 0,
+              "recall": 0.20833333333333334
+            },
+            "FreeWall": {
+              "total": 17,
+              "correct": 1,
+              "wrong": 16,
+              "abstained": 0,
+              "recall": 0.058823529411764705
+            }
+          },
+          "log_loss": 2.227153069372293,
+          "top3": 0.6237623762376238,
+          "coverage80": 0.6683168316831684,
+          "coverage80_answered": 0.6683168316831684,
+          "size80": 3.8465346534653464,
+          "claimed80": 0.8544256973360069
+        },
+        "diagnostics": {
+          "macro_recall": 0.24171400494929907,
+          "zero_hits": 3,
+          "zero_true": 0,
+          "known_side_correct": 54,
+          "known_side_loss": 1.9914428498720862,
+          "missing_side": 0,
+          "first_choices": {
+            "LCC": 1,
+            "RCC": 5,
+            "LCC-RCC": 13,
+            "AMC": 29,
+            "Summit": 1,
+            "AC": 66,
+            "LC": 35,
+            "RC": 21,
+            "AnteriorSeptal": 0,
+            "PosteriorSeptal": 27,
+            "FreeWall": 4
+          }
+        },
+        "training": "simulation",
+        "clinical_use": [
+          "selection"
+        ]
+      },
+      "real-frequency": {
+        "metrics": {
+          "total": 202,
+          "answered": 202,
+          "abstained": 0,
+          "answer_rate": 1.0,
+          "correct": 52,
+          "accuracy": 0.25742574257425743,
+          "accuracy_answered": 0.25742574257425743,
+          "per_class": {
+            "LCC": {
+              "total": 26,
+              "correct": 0,
+              "wrong": 26,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "RCC": {
+              "total": 5,
+              "correct": 0,
+              "wrong": 5,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "LCC-RCC": {
+              "total": 3,
+              "correct": 0,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AMC": {
+              "total": 14,
+              "correct": 0,
+              "wrong": 14,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "Summit": {
+              "total": 3,
+              "correct": 0,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AC": {
+              "total": 20,
+              "correct": 0,
+              "wrong": 20,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "LC": {
+              "total": 52,
+              "correct": 52,
+              "wrong": 0,
+              "abstained": 0,
+              "recall": 1.0
+            },
+            "RC": {
+              "total": 18,
+              "correct": 0,
+              "wrong": 18,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AnteriorSeptal": {
+              "total": 20,
+              "correct": 0,
+              "wrong": 20,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "PosteriorSeptal": {
+              "total": 24,
+              "correct": 0,
+              "wrong": 24,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "FreeWall": {
+              "total": 17,
+              "correct": 0,
+              "wrong": 17,
+              "abstained": 0,
+              "recall": 0.0
+            }
+          },
+          "log_loss": 2.1693010393033054,
+          "top3": 0.48514851485148514,
+          "coverage80": 0.8762376237623762,
+          "coverage80_answered": 0.8762376237623762,
+          "size80": 7.0,
+          "claimed80": 0.8354430379746836
+        },
+        "diagnostics": {
+          "macro_recall": 0.09090909090909091,
+          "zero_hits": 10,
+          "zero_true": 0,
+          "known_side_correct": 78,
+          "known_side_loss": 1.602545793590201,
+          "missing_side": 0,
+          "first_choices": {
+            "LCC": 0,
+            "RCC": 0,
+            "LCC-RCC": 0,
+            "AMC": 0,
+            "Summit": 0,
+            "AC": 0,
+            "LC": 202,
+            "RC": 0,
+            "AnteriorSeptal": 0,
+            "PosteriorSeptal": 0,
+            "FreeWall": 0
+          }
+        },
+        "training": "real",
+        "clinical_use": [
+          "fit"
+        ]
+      },
+      "real-upf": {
+        "metrics": {
+          "total": 202,
+          "answered": 202,
+          "abstained": 0,
+          "answer_rate": 1.0,
+          "correct": 54,
+          "accuracy": 0.26732673267326734,
+          "accuracy_answered": 0.26732673267326734,
+          "per_class": {
+            "LCC": {
+              "total": 26,
+              "correct": 11,
+              "wrong": 15,
+              "abstained": 0,
+              "recall": 0.4230769230769231
+            },
+            "RCC": {
+              "total": 5,
+              "correct": 0,
+              "wrong": 5,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "LCC-RCC": {
+              "total": 3,
+              "correct": 0,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AMC": {
+              "total": 14,
+              "correct": 7,
+              "wrong": 7,
+              "abstained": 0,
+              "recall": 0.5
+            },
+            "Summit": {
+              "total": 3,
+              "correct": 0,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AC": {
+              "total": 20,
+              "correct": 0,
+              "wrong": 20,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "LC": {
+              "total": 52,
+              "correct": 24,
+              "wrong": 28,
+              "abstained": 0,
+              "recall": 0.46153846153846156
+            },
+            "RC": {
+              "total": 18,
+              "correct": 3,
+              "wrong": 15,
+              "abstained": 0,
+              "recall": 0.16666666666666666
+            },
+            "AnteriorSeptal": {
+              "total": 20,
+              "correct": 2,
+              "wrong": 18,
+              "abstained": 0,
+              "recall": 0.1
+            },
+            "PosteriorSeptal": {
+              "total": 24,
+              "correct": 0,
+              "wrong": 24,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "FreeWall": {
+              "total": 17,
+              "correct": 7,
+              "wrong": 10,
+              "abstained": 0,
+              "recall": 0.4117647058823529
+            }
+          },
+          "log_loss": 2.500755697432278,
+          "top3": 0.6089108910891089,
+          "coverage80": 0.5445544554455446,
+          "coverage80_answered": 0.5445544554455446,
+          "size80": 2.603960396039604,
+          "claimed80": 0.8716614081695141
+        },
+        "diagnostics": {
+          "macro_recall": 0.18754970519676403,
+          "zero_hits": 5,
+          "zero_true": 0,
+          "known_side_correct": 63,
+          "known_side_loss": 2.199539645382302,
+          "missing_side": 0,
+          "first_choices": {
+            "LCC": 25,
+            "RCC": 0,
+            "LCC-RCC": 3,
+            "AMC": 14,
+            "Summit": 1,
+            "AC": 8,
+            "LC": 78,
+            "RC": 19,
+            "AnteriorSeptal": 18,
+            "PosteriorSeptal": 16,
+            "FreeWall": 20
+          }
+        },
+        "training": "real",
+        "clinical_use": [
+          "fit"
+        ],
+        "against": "real-frequency",
+        "difference": {
+          "metric": "accuracy",
+          "estimate": 0.009900990099009901,
+          "ci95": [
+            -0.06435643564356436,
+            0.07920792079207921
+          ],
+          "valid": 2000
+        }
+      },
+      "real-v2-frequency": {
+        "metrics": {
+          "total": 202,
+          "answered": 202,
+          "abstained": 0,
+          "answer_rate": 1.0,
+          "correct": 68,
+          "accuracy": 0.33663366336633666,
+          "accuracy_answered": 0.33663366336633666,
+          "per_class": {
+            "LCC": {
+              "total": 26,
+              "correct": 16,
+              "wrong": 10,
+              "abstained": 0,
+              "recall": 0.6153846153846154
+            },
+            "RCC": {
+              "total": 5,
+              "correct": 0,
+              "wrong": 5,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "LCC-RCC": {
+              "total": 3,
+              "correct": 0,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AMC": {
+              "total": 14,
+              "correct": 0,
+              "wrong": 14,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "Summit": {
+              "total": 3,
+              "correct": 0,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AC": {
+              "total": 20,
+              "correct": 0,
+              "wrong": 20,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "LC": {
+              "total": 52,
+              "correct": 52,
+              "wrong": 0,
+              "abstained": 0,
+              "recall": 1.0
+            },
+            "RC": {
+              "total": 18,
+              "correct": 0,
+              "wrong": 18,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AnteriorSeptal": {
+              "total": 20,
+              "correct": 0,
+              "wrong": 20,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "PosteriorSeptal": {
+              "total": 24,
+              "correct": 0,
+              "wrong": 24,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "FreeWall": {
+              "total": 17,
+              "correct": 0,
+              "wrong": 17,
+              "abstained": 0,
+              "recall": 0.0
+            }
+          },
+          "log_loss": 1.8675912162275425,
+          "top3": 0.6386138613861386,
+          "coverage80": 0.8663366336633663,
+          "coverage80_answered": 0.8663366336633663,
+          "size80": 5.465346534653466,
+          "claimed80": 0.8490207234696151
+        },
+        "diagnostics": {
+          "macro_recall": 0.14685314685314685,
+          "zero_hits": 9,
+          "zero_true": 0,
+          "known_side_correct": 78,
+          "known_side_loss": 1.602545793590201,
+          "missing_side": 0,
+          "first_choices": {
+            "LCC": 35,
+            "RCC": 0,
+            "LCC-RCC": 0,
+            "AMC": 0,
+            "Summit": 0,
+            "AC": 0,
+            "LC": 167,
+            "RC": 0,
+            "AnteriorSeptal": 0,
+            "PosteriorSeptal": 0,
+            "FreeWall": 0
+          }
+        },
+        "training": "real",
+        "clinical_use": [
+          "fit"
+        ]
+      },
+      "real-vae": {
+        "metrics": {
+          "total": 202,
+          "answered": 202,
+          "abstained": 0,
+          "answer_rate": 1.0,
+          "correct": 60,
+          "accuracy": 0.297029702970297,
+          "accuracy_answered": 0.297029702970297,
+          "per_class": {
+            "LCC": {
+              "total": 26,
+              "correct": 11,
+              "wrong": 15,
+              "abstained": 0,
+              "recall": 0.4230769230769231
+            },
+            "RCC": {
+              "total": 5,
+              "correct": 0,
+              "wrong": 5,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "LCC-RCC": {
+              "total": 3,
+              "correct": 0,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AMC": {
+              "total": 14,
+              "correct": 4,
+              "wrong": 10,
+              "abstained": 0,
+              "recall": 0.2857142857142857
+            },
+            "Summit": {
+              "total": 3,
+              "correct": 0,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AC": {
+              "total": 20,
+              "correct": 3,
+              "wrong": 17,
+              "abstained": 0,
+              "recall": 0.15
+            },
+            "LC": {
+              "total": 52,
+              "correct": 30,
+              "wrong": 22,
+              "abstained": 0,
+              "recall": 0.5769230769230769
+            },
+            "RC": {
+              "total": 18,
+              "correct": 2,
+              "wrong": 16,
+              "abstained": 0,
+              "recall": 0.1111111111111111
+            },
+            "AnteriorSeptal": {
+              "total": 20,
+              "correct": 5,
+              "wrong": 15,
+              "abstained": 0,
+              "recall": 0.25
+            },
+            "PosteriorSeptal": {
+              "total": 24,
+              "correct": 0,
+              "wrong": 24,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "FreeWall": {
+              "total": 17,
+              "correct": 5,
+              "wrong": 12,
+              "abstained": 0,
+              "recall": 0.29411764705882354
+            }
+          },
+          "log_loss": 2.0259923416483567,
+          "top3": 0.6485148514851485,
+          "coverage80": 0.7029702970297029,
+          "coverage80_answered": 0.7029702970297029,
+          "size80": 3.376237623762376,
+          "claimed80": 0.8573829207035856
+        },
+        "diagnostics": {
+          "macro_recall": 0.19008573126220182,
+          "zero_hits": 4,
+          "zero_true": 0,
+          "known_side_correct": 67,
+          "known_side_loss": 1.7824090608701704,
+          "missing_side": 0,
+          "first_choices": {
+            "LCC": 24,
+            "RCC": 4,
+            "LCC-RCC": 4,
+            "AMC": 9,
+            "Summit": 3,
+            "AC": 14,
+            "LC": 91,
+            "RC": 13,
+            "AnteriorSeptal": 17,
+            "PosteriorSeptal": 9,
+            "FreeWall": 14
+          }
+        },
+        "training": "real",
+        "clinical_use": [
+          "fit"
+        ],
+        "against": "real-frequency",
+        "difference": {
+          "metric": "accuracy",
+          "estimate": 0.039603960396039604,
+          "ci95": [
+            -0.0297029702970297,
+            0.10891089108910891
+          ],
+          "valid": 2000
+        }
+      },
+      "real-zheng": {
+        "metrics": {
+          "total": 202,
+          "answered": 202,
+          "abstained": 0,
+          "answer_rate": 1.0,
+          "correct": 58,
+          "accuracy": 0.2871287128712871,
+          "accuracy_answered": 0.2871287128712871,
+          "per_class": {
+            "LCC": {
+              "total": 26,
+              "correct": 12,
+              "wrong": 14,
+              "abstained": 0,
+              "recall": 0.46153846153846156
+            },
+            "RCC": {
+              "total": 5,
+              "correct": 0,
+              "wrong": 5,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "LCC-RCC": {
+              "total": 3,
+              "correct": 0,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AMC": {
+              "total": 14,
+              "correct": 6,
+              "wrong": 8,
+              "abstained": 0,
+              "recall": 0.42857142857142855
+            },
+            "Summit": {
+              "total": 3,
+              "correct": 0,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AC": {
+              "total": 20,
+              "correct": 1,
+              "wrong": 19,
+              "abstained": 0,
+              "recall": 0.05
+            },
+            "LC": {
+              "total": 52,
+              "correct": 24,
+              "wrong": 28,
+              "abstained": 0,
+              "recall": 0.46153846153846156
+            },
+            "RC": {
+              "total": 18,
+              "correct": 4,
+              "wrong": 14,
+              "abstained": 0,
+              "recall": 0.2222222222222222
+            },
+            "AnteriorSeptal": {
+              "total": 20,
+              "correct": 2,
+              "wrong": 18,
+              "abstained": 0,
+              "recall": 0.1
+            },
+            "PosteriorSeptal": {
+              "total": 24,
+              "correct": 1,
+              "wrong": 23,
+              "abstained": 0,
+              "recall": 0.041666666666666664
+            },
+            "FreeWall": {
+              "total": 17,
+              "correct": 8,
+              "wrong": 9,
+              "abstained": 0,
+              "recall": 0.47058823529411764
+            }
+          },
+          "log_loss": 2.171586219472654,
+          "top3": 0.6732673267326733,
+          "coverage80": 0.8118811881188119,
+          "coverage80_answered": 0.8118811881188119,
+          "size80": 4.475247524752476,
+          "claimed80": 0.8383168316831685
+        },
+        "diagnostics": {
+          "macro_recall": 0.2032841341664871,
+          "zero_hits": 3,
+          "zero_true": 2,
+          "known_side_correct": 70,
+          "known_side_loss": 1.8586319078137201,
+          "missing_side": 0,
+          "first_choices": {
+            "LCC": 40,
+            "RCC": 3,
+            "LCC-RCC": 2,
+            "AMC": 12,
+            "Summit": 5,
+            "AC": 14,
+            "LC": 81,
+            "RC": 13,
+            "AnteriorSeptal": 14,
+            "PosteriorSeptal": 5,
+            "FreeWall": 13
+          }
+        },
+        "training": "real",
+        "clinical_use": [
+          "fit"
+        ],
+        "against": "real-frequency",
+        "difference": {
+          "metric": "accuracy",
+          "estimate": 0.0297029702970297,
+          "ci95": [
+            -0.04950495049504951,
+            0.10891089108910891
+          ],
+          "valid": 2000
+        }
+      },
+      "simulation-single-cnn": {
+        "metrics": {
+          "total": 202,
+          "answered": 202,
+          "abstained": 0,
+          "answer_rate": 1.0,
+          "correct": 56,
+          "accuracy": 0.27722772277227725,
+          "accuracy_answered": 0.27722772277227725,
+          "per_class": {
+            "LCC": {
+              "total": 26,
+              "correct": 3,
+              "wrong": 23,
+              "abstained": 0,
+              "recall": 0.11538461538461539
+            },
+            "RCC": {
+              "total": 5,
+              "correct": 1,
+              "wrong": 4,
+              "abstained": 0,
+              "recall": 0.2
+            },
+            "LCC-RCC": {
+              "total": 3,
+              "correct": 1,
+              "wrong": 2,
+              "abstained": 0,
+              "recall": 0.3333333333333333
+            },
+            "AMC": {
+              "total": 14,
+              "correct": 8,
+              "wrong": 6,
+              "abstained": 0,
+              "recall": 0.5714285714285714
+            },
+            "Summit": {
+              "total": 3,
+              "correct": 0,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AC": {
+              "total": 20,
+              "correct": 7,
+              "wrong": 13,
+              "abstained": 0,
+              "recall": 0.35
+            },
+            "LC": {
+              "total": 52,
+              "correct": 22,
+              "wrong": 30,
+              "abstained": 0,
+              "recall": 0.4230769230769231
+            },
+            "RC": {
+              "total": 18,
+              "correct": 3,
+              "wrong": 15,
+              "abstained": 0,
+              "recall": 0.16666666666666666
+            },
+            "AnteriorSeptal": {
+              "total": 20,
+              "correct": 2,
+              "wrong": 18,
+              "abstained": 0,
+              "recall": 0.1
+            },
+            "PosteriorSeptal": {
+              "total": 24,
+              "correct": 6,
+              "wrong": 18,
+              "abstained": 0,
+              "recall": 0.25
+            },
+            "FreeWall": {
+              "total": 17,
+              "correct": 3,
+              "wrong": 14,
+              "abstained": 0,
+              "recall": 0.17647058823529413
+            }
+          },
+          "log_loss": 2.999897326456355,
+          "top3": 0.6534653465346535,
+          "coverage80": 0.5247524752475248,
+          "coverage80_answered": 0.5247524752475248,
+          "size80": 2.128712871287129,
+          "claimed80": 0.8993131126353221
+        },
+        "diagnostics": {
+          "macro_recall": 0.24421460892049127,
+          "zero_hits": 1,
+          "zero_true": 0,
+          "known_side_correct": 59,
+          "known_side_loss": 2.6653214634008977,
+          "missing_side": 0,
+          "first_choices": {
+            "LCC": 6,
+            "RCC": 3,
+            "LCC-RCC": 8,
+            "AMC": 17,
+            "Summit": 2,
+            "AC": 37,
+            "LC": 56,
+            "RC": 21,
+            "AnteriorSeptal": 12,
+            "PosteriorSeptal": 25,
+            "FreeWall": 15
+          }
+        },
+        "training": "simulation",
+        "clinical_use": []
+      },
+      "simulation-upf": {
+        "metrics": {
+          "total": 202,
+          "answered": 202,
+          "abstained": 0,
+          "answer_rate": 1.0,
+          "correct": 51,
+          "accuracy": 0.2524752475247525,
+          "accuracy_answered": 0.2524752475247525,
+          "per_class": {
+            "LCC": {
+              "total": 26,
+              "correct": 1,
+              "wrong": 25,
+              "abstained": 0,
+              "recall": 0.038461538461538464
+            },
+            "RCC": {
+              "total": 5,
+              "correct": 2,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.4
+            },
+            "LCC-RCC": {
+              "total": 3,
+              "correct": 1,
+              "wrong": 2,
+              "abstained": 0,
+              "recall": 0.3333333333333333
+            },
+            "AMC": {
+              "total": 14,
+              "correct": 2,
+              "wrong": 12,
+              "abstained": 0,
+              "recall": 0.14285714285714285
+            },
+            "Summit": {
+              "total": 3,
+              "correct": 0,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AC": {
+              "total": 20,
+              "correct": 8,
+              "wrong": 12,
+              "abstained": 0,
+              "recall": 0.4
+            },
+            "LC": {
+              "total": 52,
+              "correct": 23,
+              "wrong": 29,
+              "abstained": 0,
+              "recall": 0.4423076923076923
+            },
+            "RC": {
+              "total": 18,
+              "correct": 1,
+              "wrong": 17,
+              "abstained": 0,
+              "recall": 0.05555555555555555
+            },
+            "AnteriorSeptal": {
+              "total": 20,
+              "correct": 5,
+              "wrong": 15,
+              "abstained": 0,
+              "recall": 0.25
+            },
+            "PosteriorSeptal": {
+              "total": 24,
+              "correct": 1,
+              "wrong": 23,
+              "abstained": 0,
+              "recall": 0.041666666666666664
+            },
+            "FreeWall": {
+              "total": 17,
+              "correct": 7,
+              "wrong": 10,
+              "abstained": 0,
+              "recall": 0.4117647058823529
+            }
+          },
+          "log_loss": 2.7367534276221175,
+          "top3": 0.5346534653465347,
+          "coverage80": 0.5346534653465347,
+          "coverage80_answered": 0.5346534653465347,
+          "size80": 3.1732673267326734,
+          "claimed80": 0.858243586592604
+        },
+        "diagnostics": {
+          "macro_recall": 0.22872242136948015,
+          "zero_hits": 1,
+          "zero_true": 0,
+          "known_side_correct": 55,
+          "known_side_loss": 2.4708894111988604,
+          "missing_side": 0,
+          "first_choices": {
+            "LCC": 2,
+            "RCC": 23,
+            "LCC-RCC": 11,
+            "AMC": 8,
+            "Summit": 3,
+            "AC": 58,
+            "LC": 51,
+            "RC": 12,
+            "AnteriorSeptal": 13,
+            "PosteriorSeptal": 7,
+            "FreeWall": 14
+          }
+        },
+        "training": "simulation",
+        "clinical_use": [],
+        "against": "simulation-single-cnn",
+        "difference": {
+          "metric": "accuracy",
+          "estimate": -0.024752475247524754,
+          "ci95": [
+            -0.08415841584158416,
+            0.03477722772277161
+          ],
+          "valid": 2000
+        }
+      },
+      "simulation-vae": {
+        "metrics": {
+          "total": 202,
+          "answered": 202,
+          "abstained": 0,
+          "answer_rate": 1.0,
+          "correct": 49,
+          "accuracy": 0.24257425742574257,
+          "accuracy_answered": 0.24257425742574257,
+          "per_class": {
+            "LCC": {
+              "total": 26,
+              "correct": 1,
+              "wrong": 25,
+              "abstained": 0,
+              "recall": 0.038461538461538464
+            },
+            "RCC": {
+              "total": 5,
+              "correct": 2,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.4
+            },
+            "LCC-RCC": {
+              "total": 3,
+              "correct": 0,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AMC": {
+              "total": 14,
+              "correct": 9,
+              "wrong": 5,
+              "abstained": 0,
+              "recall": 0.6428571428571429
+            },
+            "Summit": {
+              "total": 3,
+              "correct": 0,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AC": {
+              "total": 20,
+              "correct": 5,
+              "wrong": 15,
+              "abstained": 0,
+              "recall": 0.25
+            },
+            "LC": {
+              "total": 52,
+              "correct": 16,
+              "wrong": 36,
+              "abstained": 0,
+              "recall": 0.3076923076923077
+            },
+            "RC": {
+              "total": 18,
+              "correct": 2,
+              "wrong": 16,
+              "abstained": 0,
+              "recall": 0.1111111111111111
+            },
+            "AnteriorSeptal": {
+              "total": 20,
+              "correct": 4,
+              "wrong": 16,
+              "abstained": 0,
+              "recall": 0.2
+            },
+            "PosteriorSeptal": {
+              "total": 24,
+              "correct": 1,
+              "wrong": 23,
+              "abstained": 0,
+              "recall": 0.041666666666666664
+            },
+            "FreeWall": {
+              "total": 17,
+              "correct": 9,
+              "wrong": 8,
+              "abstained": 0,
+              "recall": 0.5294117647058824
+            }
+          },
+          "log_loss": 2.644948911893428,
+          "top3": 0.5792079207920792,
+          "coverage80": 0.5297029702970297,
+          "coverage80_answered": 0.5297029702970297,
+          "size80": 2.5544554455445545,
+          "claimed80": 0.8880594240173958
+        },
+        "diagnostics": {
+          "macro_recall": 0.22920004831769542,
+          "zero_hits": 2,
+          "zero_true": 0,
+          "known_side_correct": 57,
+          "known_side_loss": 2.431062926110192,
+          "missing_side": 0,
+          "first_choices": {
+            "LCC": 2,
+            "RCC": 11,
+            "LCC-RCC": 13,
+            "AMC": 13,
+            "Summit": 1,
+            "AC": 35,
+            "LC": 45,
+            "RC": 25,
+            "AnteriorSeptal": 12,
+            "PosteriorSeptal": 8,
+            "FreeWall": 37
+          }
+        },
+        "training": "simulation",
+        "clinical_use": [],
+        "against": "simulation-single-cnn",
+        "difference": {
+          "metric": "accuracy",
+          "estimate": -0.034653465346534656,
+          "ci95": [
+            -0.09900990099009901,
+            0.0297029702970297
+          ],
+          "valid": 2000
+        }
+      },
+      "simulation-zheng": {
+        "metrics": {
+          "total": 202,
+          "answered": 202,
+          "abstained": 0,
+          "answer_rate": 1.0,
+          "correct": 44,
+          "accuracy": 0.21782178217821782,
+          "accuracy_answered": 0.21782178217821782,
+          "per_class": {
+            "LCC": {
+              "total": 26,
+              "correct": 1,
+              "wrong": 25,
+              "abstained": 0,
+              "recall": 0.038461538461538464
+            },
+            "RCC": {
+              "total": 5,
+              "correct": 2,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.4
+            },
+            "LCC-RCC": {
+              "total": 3,
+              "correct": 2,
+              "wrong": 1,
+              "abstained": 0,
+              "recall": 0.6666666666666666
+            },
+            "AMC": {
+              "total": 14,
+              "correct": 2,
+              "wrong": 12,
+              "abstained": 0,
+              "recall": 0.14285714285714285
+            },
+            "Summit": {
+              "total": 3,
+              "correct": 0,
+              "wrong": 3,
+              "abstained": 0,
+              "recall": 0.0
+            },
+            "AC": {
+              "total": 20,
+              "correct": 8,
+              "wrong": 12,
+              "abstained": 0,
+              "recall": 0.4
+            },
+            "LC": {
+              "total": 52,
+              "correct": 14,
+              "wrong": 38,
+              "abstained": 0,
+              "recall": 0.2692307692307692
+            },
+            "RC": {
+              "total": 18,
+              "correct": 5,
+              "wrong": 13,
+              "abstained": 0,
+              "recall": 0.2777777777777778
+            },
+            "AnteriorSeptal": {
+              "total": 20,
+              "correct": 2,
+              "wrong": 18,
+              "abstained": 0,
+              "recall": 0.1
+            },
+            "PosteriorSeptal": {
+              "total": 24,
+              "correct": 5,
+              "wrong": 19,
+              "abstained": 0,
+              "recall": 0.20833333333333334
+            },
+            "FreeWall": {
+              "total": 17,
+              "correct": 3,
+              "wrong": 14,
+              "abstained": 0,
+              "recall": 0.17647058823529413
+            }
+          },
+          "log_loss": 2.4787530208935027,
+          "top3": 0.5346534653465347,
+          "coverage80": 0.7079207920792079,
+          "coverage80_answered": 0.7079207920792079,
+          "size80": 4.351485148514851,
+          "claimed80": 0.8448019801980198
+        },
+        "diagnostics": {
+          "macro_recall": 0.2436179833238657,
+          "zero_hits": 1,
+          "zero_true": 2,
+          "known_side_correct": 47,
+          "known_side_loss": 2.2097071972687305,
+          "missing_side": 0,
+          "first_choices": {
+            "LCC": 1,
+            "RCC": 20,
+            "LCC-RCC": 23,
+            "AMC": 4,
+            "Summit": 0,
+            "AC": 47,
+            "LC": 36,
+            "RC": 27,
+            "AnteriorSeptal": 14,
+            "PosteriorSeptal": 17,
+            "FreeWall": 13
+          }
+        },
+        "training": "simulation",
+        "clinical_use": [],
+        "against": "simulation-single-cnn",
+        "difference": {
+          "metric": "accuracy",
+          "estimate": -0.0594059405940594,
+          "ci95": [
+            -0.1188118811881188,
+            0.0
+          ],
+          "valid": 2000
+        }
+      }
+    }
+  }
+}

@@ -1,5 +1,6 @@
 """在断网浏览器中用模拟数据检查选点、对照、模型答案和教学示例。"""
 
+import json
 import os
 from pathlib import Path
 from typing import Literal
@@ -23,7 +24,26 @@ def drawing(page: Page) -> str:
     return page.locator("#heart canvas").evaluate("el=>el.toDataURL()")
 
 
-def test_explore_pick(page: Page) -> None:
+def nearest(exploration: dict, dx: float, dz: float, inner: bool) -> str:
+    """独立用正面投影和重心坐标求前表面交点。去掉血管后按心室包围盒取景。"""
+    mesh = json.loads(Path("viewer/reference.json").read_text())
+    points = np.array(mesh["positions"])
+    center = (points.min(0) + points.max(0)) / 2
+    triangles = points[np.array(mesh["triangles"]).reshape(-1, 3)]
+    system = np.ones((len(triangles), 3, 3))
+    system[:, :2] = triangles[:, :, [0, 2]].transpose(0, 2, 1)
+    weights = np.linalg.solve(system, np.array([center[0] + dx, center[2] + dz, 1]))
+    visible = weights.min(1) >= 0
+    hits = np.einsum("ti,tij->tj", weights[visible], triangles[visible])
+    point = hits[hits[:, 1].argmin()]
+    distances = [
+        np.linalg.norm(point - o["origin"]) if o["inner"] == inner else np.inf
+        for o in exploration["origins"]
+    ]
+    return str(np.argmin(distances))
+
+
+def test_explore_pick(page: Page, exploration: dict) -> None:
     """正面中央和右下方有已知最近点，核对分层、触屏、拖动和键盘选择。"""
     page.set_viewport_size({"width": 1280, "height": 1100})
     page.goto(PAGE)
@@ -37,18 +57,23 @@ def test_explore_pick(page: Page) -> None:
     assert box
     x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
     page.mouse.click(x, y)
-    assert origin.input_value() == "157"
+    assert origin.input_value() == nearest(exploration, 0, 0, False)
     page.get_by_role("button", name="从里面选").press("Space")
     page.touchscreen.tap(x, y)
-    assert origin.input_value() == "83"
-    page.touchscreen.tap(x + 48 * box["height"] / 380, y + 30 * box["height"] / 380)
-    assert origin.input_value() == "160"
+    assert origin.input_value() == nearest(exploration, 0, 0, True)
+    dx, dz = 24, -18
+    scale = min(box["width"], box["height"]) / 156
+    page.touchscreen.tap(x + dx * scale, y - dz * scale)
+    assert origin.input_value() == nearest(exploration, dx, dz, True)
     before = drawing(page)
     page.mouse.move(x, y)
     page.mouse.down()
     page.mouse.move(x + 80, y + 10, steps=4)
     page.mouse.up()
-    assert origin.input_value() == "160" and drawing(page) != before
+    assert (
+        origin.input_value() == nearest(exploration, dx, dz, True)
+        and drawing(page) != before
+    )
     page.get_by_role("button", name="背面").press("Enter")
     assert page.locator("#heart .right").inner_text() == "病人右侧"
     origin.press("Home")
@@ -64,6 +89,16 @@ def test_explore_clock(page: Page) -> None:
     page.emulate_media(reduced_motion="reduce")
     page.goto(PAGE)
     start = drawing(page)
+    page.locator("#heart canvas").evaluate("""canvas=>{
+      window.snapshot=()=>{
+        const copy=document.createElement('canvas');
+        copy.width=canvas.width;copy.height=canvas.height;
+        const ctx=copy.getContext("2d");
+        ctx.drawImage(canvas,0,0);
+        return ctx.getImageData(0,0,canvas.width,canvas.height).data;
+      };
+      window.before=window.snapshot();
+    }""")
     slider = page.locator("#time")
     play = page.locator("#play")
     assert slider.input_value() == "0"
@@ -73,16 +108,35 @@ def test_explore_clock(page: Page) -> None:
     assert play.inner_text() == "播放"
     slider.press("Home")
     slider.press("PageUp")
+    assert int(slider.input_value()) > 0
+    slider.evaluate("e=>{e.value=95;e.dispatchEvent(new Event('input'))}")
     t = int(slider.input_value())
-    assert t > 0 and page.locator("#clock").inner_text() == f"{t} ms"
+    assert t == 95 and page.locator("#clock").inner_text() == f"{t} ms"
     first, last = page.locator("#timeline polyline").first.evaluate(
         "p=>[p.points[0].x,p.points[p.points.length-1].x]"
     )
-    cursor = float(page.locator(".cursor").get_attribute("x1") or "-1")
+    cursor = float(page.locator(".cursor").first.get_attribute("x1") or "-1")
     assert (cursor - first) / (last - first) == pytest.approx(
         t / int(slider.get_attribute("max") or 1)
     )
+    assert page.locator("#timeline .cursor").count() == 12
+    assert (
+        page.locator("#timeline .cursor").evaluate_all(
+            "lines=>new Set(lines.map(l=>l.getAttribute('x1'))).size"
+        )
+        == 1
+    )
     assert start != drawing(page)
+    assert page.evaluate("""()=>{
+        const pixels=window.snapshot(), initial=window.before;
+        let moved=0,orange=0,already=0;
+        for(let i=0;i<pixels.length;i+=4){
+           if(initial[i]>210&&initial[i+1]<135&&initial[i+2]<100)already++;
+           if(pixels[i]>210&&pixels[i+1]<135&&pixels[i+2]<100)orange++;
+           if(pixels[i]!==initial[i]||pixels[i+1]!==initial[i+1]||pixels[i+2]!==initial[i+2])moved++;
+        }
+        return !already && orange>50 && moved>0 && moved<pixels.length/4*.1;
+    }""")
     slider.press("Home")
     assert start == drawing(page)
 
@@ -102,7 +156,7 @@ def test_explore_pair(page: Page) -> None:
 
 
 def test_explore_conditions(page: Page, exploration: dict) -> None:
-    """保持起点，换条件后逐点核对实线和典型虚线，包括补出的四条肢体导联。"""
+    """保持起点，换条件后逐点核对两种条件的波形，包括补出的四条肢体导联。"""
     page.goto(PAGE)
     page.locator("#pin").click()
     page.locator("#origin").select_option("55")
@@ -125,9 +179,9 @@ def test_explore_conditions(page: Page, exploration: dict) -> None:
             )
         )
         assert mid.size == 12
-        gain = 0.85 * 41 / max(np.abs(w).max() for w in waves)
+        gain = 41 / max(np.abs(w).max() for w in waves)
         bounds = np.concatenate([mid[:, None] - gain * w for w in waves], axis=1)
-        assert np.min(bounds[1:].min(axis=1) - bounds[:-1].max(axis=1)) > 5.9
+        assert bounds.min() > 16 and bounds.max() < 108
         for wave, css in zip(waves, [".pvc", ".sinus"], strict=True):
             actual = chart.locator(css).evaluate_all(
                 "ls=>ls.map(l=>Array.from(l.points,p=>p.y))"
@@ -257,7 +311,7 @@ def test_explore_scope(page: Page, exploration: dict) -> None:
             1:
         ] == [*(f"{k}/{n}（{k / n:.0%}）" for k, n in values), f"{s['mean']:.2f}"]
     assert page.locator("#totals tfoot td").all_text_contents() == [
-        "真人终考",
+        "真人检验",
         "215/234（92%）",
         "4/234（2%）",
         "74/202（37%）",
@@ -303,13 +357,12 @@ def test_explore_viewport(page: Page, width: int, height: int, count: int) -> No
     )
     for i in [0, 1, 2, 3, 4]:
         page.locator("#worlds button").nth(i).click()
-        assert page.locator(
-            "#worlds button,#change,#timeline polyline.pvc"
-        ).evaluate_all(
-            """(items,count)=>items.slice(0,6+count).length===6+count && items.slice(0,6+count).every(item=>{
-           const r=item.getBoundingClientRect();
-           return r.width>0 && r.height>0 && r.top>=0 && r.bottom<=innerHeight && r.left>=0 && r.right<=innerWidth;
-         })""",
+        assert page.evaluate(
+            """count=>{
+            const visible=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth};
+            const options=[...document.querySelectorAll('#worlds button,#change')];
+            return options.length===6&&options.every(visible)&&[...document.querySelectorAll('#timeline .pvc')].filter(visible).length>=count
+        }""",
             count,
         )
         if i == 1:
@@ -326,9 +379,10 @@ def test_explore_layout(
     page.emulate_media(color_scheme=theme)
     page.goto(PAGE)
     assert page.evaluate("document.documentElement.scrollWidth===innerWidth")
-    assert page.evaluate(
-        "getComputedStyle(document.documentElement).backgroundColor"
-    ) == ("rgb(255, 255, 255)" if theme == "light" else "rgb(17, 27, 34)")
+    assert (
+        page.evaluate("getComputedStyle(document.documentElement).backgroundColor")
+        == "rgb(255, 255, 255)"
+    )
     assert page.locator(".stage").evaluate(
         "e=>getComputedStyle(e).gridTemplateColumns.split(' ').length"
     ) == (1 if width == 390 else 2)
@@ -354,3 +408,57 @@ def test_explore_no_webgl(page: Page) -> None:
         and page.locator("#probability").inner_text() != answer
     )
     assert page.locator("#timeline polyline").count() == 12
+
+
+@pytest.mark.parametrize("width", [1280, 390])
+def test_explore_ab(page: Page, width: int, exploration: dict) -> None:
+    """第三个示例两点只差几毫米。比较标记、两条线和两份模型答案。"""
+    page.set_viewport_size({"width": width, "height": 844})
+    page.goto(PAGE)
+    page.locator("#guides button").nth(2).click()
+    assert page.locator("#heart svg text:visible").all_text_contents() == ["A", "B"]
+    assert page.locator("#time-scale span").all_text_contents() == [
+        "0",
+        "40",
+        "80",
+        "120",
+        "160",
+        "200",
+    ]
+    assert page.locator("#answer-a").evaluate(
+        "e=>e.getBoundingClientRect().right<=e.nextElementSibling.getBoundingClientRect().left"
+    )
+    for prefix, k in [("", 9), ("b-", 46)]:
+        assert f"{k + 1} 号" in page.locator("#" + prefix + "actual").inner_text()
+        a = exploration["worlds"][0]["answers"][k]
+        assert (
+            f"{a['left']:.1%}"
+            in page.locator("#" + prefix + "probability").inner_text()
+        )
+        assert all(
+            site in page.locator("#" + prefix + "candidates").inner_text()
+            for site in a["list"]
+        )
+    boxes = page.locator("#timeline svg").evaluate_all(
+        "els=>els.map(e=>[e.getBoundingClientRect().left,e.getBoundingClientRect().top,e.querySelector('text').textContent])"
+    )
+    assert len({b[0] for b in boxes}) == (4 if width == 1280 else 2)
+    assert len({b[1] for b in boxes}) == (3 if width == 1280 else 6)
+    assert [b[2] for b in sorted(boxes)] == [
+        "I",
+        "II",
+        "III",
+        "aVR",
+        "aVL",
+        "aVF",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "V5",
+        "V6",
+    ]
+    assert page.locator("#timeline svg").evaluate_all("""gs=>gs.every(g=>{
+      const [a,b]=Array.from(g.querySelectorAll('polyline'),p=>getComputedStyle(p));
+      return a.stroke==='rgb(235, 104, 52)'&&b.stroke==='rgb(26, 26, 25)'&&parseFloat(a.strokeWidth)>parseFloat(b.strokeWidth)
+    })""")

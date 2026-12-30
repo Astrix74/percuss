@@ -11,80 +11,66 @@
 <body>
 <main>
 <header>
-  <div class="mast"><strong>Percuss</strong><span id="metadata"></span></div>
-  <div class="headline"><h1>室性早搏起点报告</h1><b id="simulated" hidden>模拟数据</b></div>
-  <p>本报告根据十二导联心电图估计早搏从心室哪一侧开始。仅供研究和教学，不能用于诊断。</p>
+  <div class="mast"><strong>Percuss　<span id="simulated" hidden>模拟数据</span></strong><span id="metadata"></span></div>
+  <h1>室性早搏起点报告</h1>
+  <p>根据十二导联心电图，估计提前发生的心跳从心室哪一侧开始。仅供研究和教学，不能用于诊断。</p>
   <div id="warnings"></div>
 </header>
 <section id="direction">
   <h2>左右判断</h2>
   <p id="decision"></p>
-  <div class="pair estimates">
-    <article><h3>神经网络模型</h3><div class="reading">左侧概率 <strong id="model-left"></strong></div><meter id="model-meter" aria-label="模型的左侧概率"></meter><p>模型综合比较八个导联的波形。</p></article>
-    <article><h3>V2 规则</h3><div class="reading">左侧概率 <strong id="rule-left"></strong></div><meter id="rule-meter" aria-label="V2 规则的左侧概率"></meter><p id="ratio"></p></article>
-  </div>
-  <div id="accuracy">
-    <p>左侧概率达到 50% 时，方向偏左。我们用未参与开发的真人记录做了最后一次检验，称为终考。两种方法各判对了 234 人中的 215 人。</p>
-    <p id="confidence"></p>
-  </div>
+  <table>
+    <thead><tr><th>判断方法</th><th>左侧概率</th><th class="accuracy">真人检验判对人数</th></tr></thead>
+    <tbody>
+      <tr><td>神经网络模型</td><td id="model-left"></td><td class="accuracy">234 人中的 215 人</td></tr>
+      <tr><td>只看 V2 的规则</td><td id="rule-left"></td><td class="accuracy">234 人中的 215 人</td></tr>
+    </tbody>
+  </table>
+  <p id="confidence"></p>
+  <p id="ratio"></p>
 </section>
-<section>
-  <h2>选中的心跳</h2>
-  <p>每行是一条导联。横轴的 0 毫秒是波形变化的能量中心。两次心跳各自做了幅度归一，不能从图中读出毫伏值。</p>
-  <div class="pair" id="beats">
-    <article><h3 class="pvc">室性早搏 <span id="pvc-number"></span></h3><div id="pvc-chart"></div></article>
-    <article><h3 class="sinus">正常心跳 <span id="sinus-number"></span></h3><div id="sinus-chart"></div></article>
-  </div>
-  <table><caption>按波形相似度分组后的心跳</caption>
+<section id="beats">
+  <h2 id="beat-title"></h2>
+  <div class="legend"><span class="pvc" id="pvc-number"></span><span class="sinus" id="sinus-number"></span></div>
+  <div id="traces"></div>
+  <p class="caption">图 1　记录中的早搏用橙色粗线，正常心跳用深灰细线。横轴是时间（ms），0 是波形变化的能量中心。两次心跳分别归一化，不能从图中读出毫伏值。III、aVR、aVL 和 aVF 由 I 和 II 换算。</p>
+  <table><caption>按波形相似程度分组</caption>
     <thead><tr><th>组号</th><th>出现次数</th><th>宽度</th><th>本次用途</th></tr></thead>
     <tbody id="groups"></tbody>
   </table>
-  <details><summary>怎样改选早搏？</summary><p>将 RECORD.csv 换成原文件路径，将编号换成上表的组号。人工改选的结果未经终考检验。</p><code id="command"></code></details>
+  <details><summary>怎样改选早搏？</summary><p>将 RECORD.csv 换成原文件路径，将编号换成上表的组号。真人检验没有包含人工改选的情况。</p><code id="command"></code></details>
 </section>
 <section id="locations">
-  <h2>候选部位</h2>
-  <p class="caution" id="view-only" hidden>模型对这份记录不下结论，名单只供查看，不能当作判断。</p>
-  <p>假定起点属于终考比较的 11 个部位，按概率从高到低列入名单，直到累计达到 80%。终考中，202 人里有 86% 的真实部位在名单内，平均每人列出 5.0 个部位。</p>
+  <h2 id="site-title"></h2>
+  <p id="view-only" hidden>模型对这份记录不下结论，名单只供查看，不能当作判断。</p>
+  <p>假定起点属于真人检验比较的 11 个部位，按概率从高到低列入名单，直到累计达到 80%。<span class="accuracy">真人检验中，202 人里有 86% 的真实部位在名单内，平均每人列出 5.0 个部位。</span></p>
   <p id="outside"></p>
-  <p>选择部位可查看心脏上的位置。初始演示固定选用肺动脉瓣前窦，与概率排名无关。</p>
   <div class="pair anatomy">
-    <div id="sites" aria-label="选择部位"></div>
-    <figure>
-      <figcaption id="selection" aria-live="polite"></figcaption>
+    <div>
       <div class="heart" id="map"></div>
-      <p>颜色越深，部位的整体概率越高。绿色标出所选部位，圆点标出模拟起点。默认从正面看，病人左侧在图的右边。可拖动心脏改变视角。</p>
-      <p>红色短管是主动脉，蓝色短管是肺动脉。切换到上方，可看清标示四个瓣膜位置的圆环。</p>
-    </figure>
+      <div class="scale">部位概率（%）<div id="prob-scale"></div></div>
+    </div>
+    <div>
+      <div class="legend">● 候选名单　○ 未列入名单</div>
+      <div id="sites" aria-label="选择部位"></div>
+      <div id="selection" aria-live="polite"></div>
+    </div>
   </div>
+  <p class="caption">图 2　两图都用模型在 11 个部位内估计的概率。蓝色越深，概率越高，灰色不参与比较。点选一行，橙线描出该部位，被遮住的部分用浅橙线。参考图是平均心脏，默认从正面看，病人左侧在画面右边。拖动可旋转，从上方可看四个瓣膜。</p>
 </section>
-@@pairs@@
-<section id="simulation">
-  <h2>激动过程</h2>
-  <p>这是平均心脏的模拟过程，不是这位病人的心脏。激动指心肌收到电信号后依次响应，橙色表示已经激动的区域。</p>
-  <div class="controls"><label for="origin">模拟起点</label><select id="origin"></select></div>
-  <div class="pair animation">
-    <div id="spread" class="heart"></div>
-    <div id="timeline"></div>
-  </div>
-  <div class="controls transport">
-    <button type="button" id="play">播放</button>
-    <input type="range" id="time" aria-label="起搏后经过的毫秒数" min="0" value="0" step="1">
-    <output id="clock" for="time"></output>
-  </div>
-  <p>从起搏时刻开始慢放 20 倍。拖动滑块或按左右方向键，可以逐毫秒查看心肌激动和模拟心电图。</p>
-</section>
-<section>
-  <h2>相似的模拟早搏</h2>
-  <p>模型先选出概率最高的五个分块，再从每块取一个与这次早搏最相似的模拟早搏。这里按相关系数从高到低排列。相关系数越接近 1，波形越相似。波形相似不能证明起点相同。</p>
+<section id="similar">
+  <h2 id="match-title"></h2>
   <div class="pair compare">
     <div id="matches"></div>
-    <article><h3 class="legend"><span class="pvc">选中的早搏</span><span class="sinus">模拟早搏</span></h3><div id="overlay"></div></article>
+    <div><div class="legend"><span class="pvc">选中的早搏</span><span class="sinus">模拟早搏</span></div><div id="overlay"></div></div>
   </div>
+  <p class="caption">图 3　橙色粗线来自本次记录，深灰细线来自模拟。横轴是时间（ms），每拍分别归一化。模型从概率最高的五个分块各取一个最相似的模拟早搏。相关系数越接近 1，波形越相似，但不能证明起点相同。</p>
 </section>
+@@pairs@@
 <footer>
   <h2>适用范围</h2>
   <p id="calibration">左侧概率按左侧约占两成的病人校准，左侧更常见的人群可能不准。</p>
-  <p>终考只检验了一家医院的流出道早搏。流出道是血液离开心室时经过的区域。其他起点、有结构性心脏病或佩戴起搏器的人没有经过验证，程序也不能可靠地识别这些情况。</p>
+  <p>真人检验只检验了一家医院的流出道早搏。流出道是血液离开心室时经过的区域。其他起点、有结构性心脏病或佩戴起搏器的人没有经过验证，程序也不能可靠地识别这些情况。</p>
   <p>参考心脏来自 Cristobal Rodero 等人的四腔心形状模型（doi:10.5281/zenodo.4593739），经心室提取、网格简化和瓣膜拟合。模拟采用 Jule Bender 等人的平均躯干和电极（doi:10.5281/zenodo.20086105）。两份数据均按 CC BY 4.0 授权（creativecommons.org/licenses/by/4.0/）。</p>
   <details><summary id="version"></summary><p>以下是各文件的 SHA-256 校验值。</p><dl id="hashes"></dl></details>
 </footer>

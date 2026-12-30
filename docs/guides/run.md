@@ -1,6 +1,6 @@
 # 从源码运行
 
-在仓库根目录执行命令。需要 Python 3.12 或更高版本、uv 和 Git。下面用 macOS 的终端和 CPU。只想确认环境可用时，完成前两节即可。只想核对真人成绩时，准备好数据后直接看最后一节。
+在仓库根目录执行命令。需要 Python 3.12 或更高版本、uv 和 Git。下面用 macOS 的终端和 CPU。只想检查安装或使用模拟示例时，按 [README](../../README.md) 运行即可，无需下载研究数据。只想核对真人成绩时，准备好数据后直接看最后一节。
 
 ## 安装和准备数据
 
@@ -77,6 +77,8 @@ uv run percuss bench --jobs 1
 
 默认比较六种内置模型。`ensemble` 需要报警实验的额外权重。考场先核对 `cnn` 的预测与错误分析存档是否逐位相同。首次训练耗时取决于模型，本轮最多四个进程，最慢一折训练约 377 秒。六种模型的 `runs/bench/` 合计约 597 MB，本机单进程核对已有成绩约 12 秒。
 
+已训练的模型和固定公式可以直接走[独立评测](benchmark.md)，用随包小样时无须上述训练和错误分析。复核历史六模型或新版评分见[复算记录](../research/bench-v2.md)。
+
 逐模型查看各目录的 `card.json`，汇总见 `runs/check/bench-tables.md`。另见[接入自己的模型](add-a-model.md)。本机首次运行其中的示例约 43 秒，另占 132 MB，复用成绩约 4 秒。
 
 ### 5. 重算真人成绩
@@ -85,6 +87,28 @@ uv run percuss bench --jobs 1
 uv run python -m checks results
 ```
 
-从公开的压缩包和诊断表读出 250 位病人的心跳，用随包模型预测、评分，再与 `study/results.json` 和 `study/bench-results.json` 逐项比较。文件不在 `data/otva/` 时，用 `--archive` 和 `--diagnosis` 指定位置。本机约 77 秒，764 项全部一致。
+在 `data/otva/` 下放原始 `PVCVTRawECGData.zip` 和 `Diagnosis.xlsx` 即可。也可通过 `--archive` 和 `--diagnosis` 分别指定路径。程序先核对校验值，按固定名单从原始文件划分两组，不使用已提取的试验 CSV，不写逐人答案。不需要先跑训练。
 
-不需要先跑前面的步骤。没有第 3、4 步的权重时，会略过六种训练方法和六种模型的比较，并在终端写明。重新训练得到的权重可能与公布的略有不同，这两部分的数字也会随之变化。
+- 基础项包括 `study/results.json` 中的主模型和简单对照、`docs/numbers.json` 中的事后汇总。浮点容差为 0.0001，人数、布尔值、名称和结构必须一致。
+- 第 3、4 步的权重齐备后，分别检查六种训练方法和六模型汇总。缺权重会提示跳过。零退出码只保证已执行的比较全部通过。
+- 2026 年 12 月的独立程序使用更严的容差，有一项超差，见[原记录](../../study/results.md#独立复算)。不能用今天的比较替代当时的复核。
+
+### 重画和重新计算
+
+两条文献比较命令还会与[存档](../research/comparisons.json)逐项核对，基础命令只检查两条公式及子组，完整命令另查支持向量机和四组均值。结果包含对应方案校验值。
+
+```sh
+uv run python -m checks literature
+uv run python -m checks literature-svm
+uv run python -m checks gap
+uv run python -m checks.pairs --archive data/otva/PVCVTRawECGData.zip --diagnosis data/otva/Diagnosis.xlsx
+uv run python -m checks figures
+```
+
+| 命令 | 额外输入与输出 |
+|---|---|
+| `literature` | 只需原始两份文件。历史左右人数一致后，计算两条论文公式，写 `runs/check/literature.json`。 |
+| `literature-svm` | 另需正式 4500 人库。包括上项及支持向量机对照，写 `runs/check/literature-svm.json`。见[方案与比较](../research/comparisons.md)。 |
+| `gap` | 另需正式模拟库。合并两组真人查找差距，核对 `docs/numbers.json` 中的探索结果。 |
+| `checks.pairs` | 需五折模拟考试产物，显式提供两份文件才重算真人部分。省略参数时复用已公布的真人汇总。两种用法都会重写 `src/percuss/viewer/pairs.json`，改动后按[贡献指南](../../CONTRIBUTING.md)重建网页。 |
+| `figures` | 从现有汇总重画图 2–4，图 1 还需要平均心脏缓存、原始网格与躯干、正式训练的 atlas 和 `viewer/explore.bin`。需要中文字体和可用的离屏渲染环境。覆盖 `docs/figures/` 中四张图。 |

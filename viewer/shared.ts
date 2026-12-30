@@ -1,22 +1,6 @@
-// 单人报告与互动页面共用的部位名称、文字格式和播放时钟。
-// 两页沿用同一组部位名称和缩写。
-export const names: Record<string, string> = {
-  LCC: "左冠窦",
-  RCC: "右冠窦",
-  "LCC-RCC": "左右冠窦交界",
-  NCC: "无冠窦",
-  AMC: "主动脉瓣与二尖瓣连接处",
-  Summit: "左室顶部",
-  AC: "肺动脉瓣前窦",
-  LC: "肺动脉瓣左窦",
-  RC: "肺动脉瓣右窦",
-  AnteriorSeptal: "右室流出道前间隔",
-  PosteriorSeptal: "右室流出道后间隔",
-  FreeWall: "右室流出道游离壁",
-  RVOTOther: "右室流出道其他",
-  LV: "左室其余位置",
-  RV: "右室其余位置",
-};
+// 两页从同一份参考网格读取中文部位名和标签顺序。
+export const reference = JSON.parse(byId("reference").textContent!);
+export const names: Record<string, string> = reference.names;
 
 // 模板中每个交互区域只有一个固定入口。
 export function byId<T extends HTMLElement = HTMLElement>(id: string): T {

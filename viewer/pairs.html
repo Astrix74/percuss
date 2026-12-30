@@ -1,26 +1,26 @@
 <!-- 两个离线页面共用这份部位比较表，只嵌入全组统计。 -->
 <section id="pairs">
-  <h2>哪些部位分得开</h2>
+  <h2>@@number@@　哪些部位分得开？右侧部位在真人中更难区分</h2>
   <p>从两个部位各抽一人，表里的百分数表示模型把两人排对次序的可能性。100% 表示总能分开，50% 等于猜。</p>
   <p id="pair-candidates" hidden></p>
   <table id="pair-groups">
     <caption>每组部位对的中位数</caption>
-    <thead><tr><th>位置</th><th>对数</th><th>模拟</th><th>真人终考</th></tr></thead>
+    <thead><tr><th>位置</th><th>对数</th><th>模拟</th><th>真人检验</th></tr></thead>
     <tbody></tbody>
   </table>
   <div class="pair-tools">
     <h3>逐对比较</h3>
     <div role="group" aria-label="比较数据来源">
-      <button aria-pressed="true">真人终考</button><button aria-pressed="false">模拟</button>
+      <button aria-pressed="true">真人检验</button><button aria-pressed="false">模拟</button>
     </div>
   </div>
-  <p>行和列的编号相同。点选格子或按方向键查看两处的结果和真人区间。百分数都取整。</p>
+  <p>行和列的编号相同。蓝色越深，越容易分开。真人区间包含 50% 的格子留白。点选格子或按方向键查看两处的结果和真人区间。百分数都取整。</p>
   <table id="pair-grid" aria-label="按部位编号逐对比较">
     <thead><tr><th scope="col">编号与部位</th></tr></thead>
     <tbody></tbody>
   </table>
   <div id="pair-detail" aria-live="polite"></div>
   <p id="pair-small"></p>
-  <p>真人区间的下端高于 50% 时，才说“看得出能分开”。有的格子低于 50%，只要区间包含 50%，就与猜没有明显差别。真人统计是在终考后才定的。各对的 95% 区间没有按比较次数收紧，个别刚高于 50% 的结果可能是巧合。这些数字来自一批病人，不是对某个人的判断。</p>
+  <p class="caption">@@number@@　真人和模拟数据均来自有部位记录的心跳。真人区间的下端高于 50% 时，才说“看得出能分开”。有的格子低于 50%，只要区间包含 50%，就与猜没有明显差别。真人统计是在真人检验后才定的。各对的 95% 区间没有按比较次数收紧，个别刚高于 50% 的结果可能是巧合。这些数字来自一批病人，不是对某个人的判断。</p>
   <script type="application/json" id="pair-data">@@comparisons@@</script>
 </section>

@@ -3,28 +3,15 @@
 import json
 from pathlib import Path
 
-import numpy as np
 from typer.testing import CliRunner
 
-from checks.reference import waveform
-from percuss import viewer
 from percuss.cli import app
-from percuss.physics.activation import Tissue
+from percuss.infer.bundle import MODEL
+from percuss.viewer import output as viewer
+from percuss.viewer.prediction import CALIBRATION_WARNING
 
 PACKAGE = Path(viewer.__file__).parent
 EXAMPLE = PACKAGE / "simulated-outflow.csv"
-
-
-def test_activation_midpoint() -> None:
-    """只给左臂一个节点的权重，I 导联升到一半时应正好轮到该节点变色。"""
-    weights = np.zeros((9, 1))
-    weights[1, 0] = 1
-    activation = np.array([50.0])
-    lead = waveform(weights, activation, Tissue().slope)[0]
-    midpoint = np.interp(
-        lead.max() / 2, lead[: lead.argmax() + 1], np.arange(lead.argmax() + 1)
-    )
-    assert abs(midpoint - activation[0]) <= 1
 
 
 def embedded(page: str, key: str) -> str:
@@ -54,7 +41,7 @@ def test_offline_pair(tmp_path: Path) -> None:
     assert "default-src 'none'" in page and "connect-src 'none'" in page
     assert "unsafe-inline" not in page
     assert (
-        sum(f.stat().st_size for f in viewer.MODEL.iterdir())
+        sum(f.stat().st_size for f in MODEL.iterdir())
         + EXAMPLE.stat().st_size
         + out.stat().st_size
         < 20_000_000
@@ -69,3 +56,67 @@ def test_script_escape() -> None:
     assert json.loads(encoded) == payload
     assert not set("<>&\u2028\u2029").intersection(encoded)
     assert "window.escaped=true" not in page.replace(encoded, "")
+
+
+def test_locate_terminal(tmp_path: Path) -> None:
+    """核对两类心跳、判断、候选与文件路径，并区分结论和提示。"""
+    out = tmp_path / "试算.html"
+    result = CliRunner().invoke(app, ["locate", str(EXAMPLE), "--out", str(out)])
+    assert result.exit_code == 0
+    assert viewer.percent(0.03125) == "3.1%"
+    assert viewer.percent(0.0625) == "6.3%"
+    data = json.loads(out.with_suffix(".json").read_text())
+    assert "模拟数据" in result.stdout and "更可能在右侧" in result.stdout
+    for kind in ("pvc", "sinus"):
+        g = data["record"]["groups"][data["record"][kind] - 1]
+        assert (
+            f"第 {g['number']} 组，{g['count']} 次，宽度 {g['width']} ms"
+            in result.stdout
+        )
+    for literal in (
+        "<0.1%",
+        "V2",
+        "11.3%",
+        "右室流出道游离壁",
+        "39.5%",
+        "肺动脉瓣前窦",
+        "26.7%",
+        "肺动脉瓣右窦",
+        "14.4%",
+        "177 人",
+        "173 人",
+        "86%",
+        str(out),
+        str(out.with_suffix(".json")),
+    ):
+        assert literal in result.stdout
+    assert "不能用于诊断" in result.stderr and CALIBRATION_WARNING in result.stderr
+    assert "终考" not in result.output + str(data["record"]["warnings"])
+    for reason in ("左右两侧的概率都低于八成", "与最接近的模拟心跳差别过大"):
+        data.update(abstain=reason, left=0.49)
+        summary = viewer.conclusion(data)
+        assert (
+            reason in summary and "名单只供查看" in summary and "更可能" not in summary
+        )
+        assert ("42 人" in summary) == ("八成" in reason)
+
+
+def test_report_alias(tmp_path: Path) -> None:
+    """两个输出互为硬链接时不许互相覆盖。"""
+    target = tmp_path / "x.html"
+    target.write_text("保留")
+    target.with_suffix(".json").hardlink_to(target)
+    result = CliRunner().invoke(app, ["locate", str(EXAMPLE), "--out", str(target)])
+    assert result.exit_code == 2 and target.read_text() == "保留"
+
+
+def test_scope(tmp_path: Path) -> None:
+    """手动选拍或缺拍时不引用主要检验组的成绩。"""
+    page = tmp_path / "r.html"
+    result = CliRunner().invoke(app, ["locate", str(EXAMPLE), "--out", str(page)])
+    assert result.exit_code == 0
+    data = json.loads(page.with_suffix(".json").read_text())
+    data["abstain"] = None
+    for overrides in ({"manual": True}, {"manual": False, "sinus": None}):
+        data["record"].update(overrides)
+        assert "真人检验中" not in viewer.conclusion(data)

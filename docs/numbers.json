@@ -1,0 +1,302 @@
+{
+  "afterwards": {
+    "sides": {
+      "校准前": {
+        "correct": 213,
+        "left_correct": 44,
+        "right_correct": 169,
+        "confident": 164,
+        "confident_correct": 159
+      },
+      "校准后": {
+        "correct": 215,
+        "left_correct": 35,
+        "right_correct": 180,
+        "confident": 177,
+        "confident_correct": 173
+      },
+      "逻辑回归": {
+        "correct": 210,
+        "left_correct": 39,
+        "right_correct": 171,
+        "confident": 181,
+        "confident_correct": 172
+      },
+      "只看 V2": {
+        "correct": 215,
+        "left_correct": 35,
+        "right_correct": 180,
+        "confident": 200,
+        "confident_correct": 190
+      }
+    },
+    "sites": {
+      "校准前": {
+        "loss": {
+          "estimate": 2.2272,
+          "ci95": [
+            2.045,
+            2.419
+          ],
+          "valid": 2000
+        },
+        "top3": {
+          "estimate": 0.6238,
+          "ci95": [
+            0.5545,
+            0.6931
+          ],
+          "valid": 2000
+        },
+        "coverage": {
+          "estimate": 0.6683,
+          "ci95": [
+            0.599,
+            0.7327
+          ],
+          "valid": 2000
+        },
+        "size": {
+          "estimate": 3.8465,
+          "ci95": [
+            3.6485,
+            4.0397
+          ],
+          "valid": 2000
+        },
+        "levels": {
+          "0.5": {
+            "claimed": 0.6231,
+            "coverage": 0.4059,
+            "size": 2.0495
+          },
+          "0.6": {
+            "claimed": 0.7018,
+            "coverage": 0.505,
+            "size": 2.495
+          },
+          "0.7": {
+            "claimed": 0.7789,
+            "coverage": 0.5743,
+            "size": 3.0743
+          },
+          "0.8": {
+            "claimed": 0.8544,
+            "coverage": 0.6683,
+            "size": 3.8465
+          },
+          "0.9": {
+            "claimed": 0.9314,
+            "coverage": 0.8168,
+            "size": 5.0842
+          },
+          "0.95": {
+            "claimed": 0.9675,
+            "coverage": 0.8515,
+            "size": 6.1238
+          }
+        },
+        "first_correct": 44,
+        "most_common_first": "AC",
+        "most_common_first_n": 66,
+        "most_common_first_correct": 11
+      },
+      "校准后": {
+        "loss": {
+          "estimate": 1.7824,
+          "ci95": [
+            1.6767,
+            1.8924
+          ],
+          "valid": 2000
+        },
+        "top3": {
+          "estimate": 0.6733,
+          "ci95": [
+            0.6089,
+            0.7376
+          ],
+          "valid": 2000
+        },
+        "coverage": {
+          "estimate": 0.8564,
+          "ci95": [
+            0.8068,
+            0.9059
+          ],
+          "valid": 2000
+        },
+        "size": {
+          "estimate": 4.9554,
+          "ci95": [
+            4.8069,
+            5.0991
+          ],
+          "valid": 2000
+        },
+        "levels": {
+          "0.5": {
+            "claimed": 0.5836,
+            "coverage": 0.6386,
+            "size": 2.5099
+          },
+          "0.6": {
+            "claimed": 0.6738,
+            "coverage": 0.6881,
+            "size": 3.1683
+          },
+          "0.7": {
+            "claimed": 0.7494,
+            "coverage": 0.7475,
+            "size": 3.901
+          },
+          "0.8": {
+            "claimed": 0.8443,
+            "coverage": 0.8564,
+            "size": 4.9554
+          },
+          "0.9": {
+            "claimed": 0.9306,
+            "coverage": 0.9356,
+            "size": 6.2475
+          },
+          "0.95": {
+            "claimed": 0.9712,
+            "coverage": 0.9802,
+            "size": 7.2624
+          }
+        },
+        "first_correct": 74,
+        "most_common_first": "LC",
+        "most_common_first_n": 151,
+        "most_common_first_correct": 49
+      }
+    }
+  },
+  "gap": {
+    "learning": {
+      "n": 202,
+      "真人": {
+        "gain": 0.1119,
+        "top": 0.3729,
+        "most_common": 0.3465
+      },
+      "打乱标签": {
+        "gain": -0.0024,
+        "top": 0.3432,
+        "most_common": 0.3465
+      },
+      "虚拟病人": {
+        "gain": 0.717,
+        "top": 0.6345,
+        "most_common": 0.3465
+      }
+    },
+    "spread": {
+      "部位之间": {
+        "real": 5.4894,
+        "ci95": [
+          2.9172,
+          9.2609
+        ],
+        "simulated": 27.5582
+      },
+      "整个波形": {
+        "real": 84.5941,
+        "ci95": [
+          74.9767,
+          93.8077
+        ],
+        "simulated": 140.5744
+      },
+      "右室外壁和前窦对间隔侧": {
+        "real": 22.8712,
+        "ci95": [
+          19.2358,
+          26.3425
+        ],
+        "simulated": 39.2804
+      },
+      "左窦和前间隔对右窦和后间隔": {
+        "real": 5.7456,
+        "ci95": [
+          4.7237,
+          6.7787
+        ],
+        "simulated": 13.0077
+      },
+      "左右窦对瓣下前后间隔": {
+        "real": 5.1358,
+        "ci95": [
+          3.7272,
+          6.6788
+        ],
+        "simulated": 13.9577
+      },
+      "前窦对游离壁": {
+        "real": 11.812,
+        "ci95": [
+          9.4111,
+          14.584
+        ],
+        "simulated": 17.3032
+      }
+    },
+    "contrasts": {
+      "左侧对右侧": {
+        "n": [
+          68,
+          202
+        ],
+        "repeatable": 0.9884,
+        "direction": 0.952,
+        "size": 1.3212
+      },
+      "右室外壁和前窦对间隔侧": {
+        "n": [
+          50,
+          152
+        ],
+        "repeatable": 0.7846,
+        "direction": 0.7468,
+        "size": 0.4066
+      },
+      "左窦和前间隔对右窦和后间隔": {
+        "n": [
+          97,
+          55
+        ],
+        "repeatable": 0.6035,
+        "direction": 0.2651,
+        "size": 0.4892
+      },
+      "左右窦对瓣下前后间隔": {
+        "n": [
+          94,
+          58
+        ],
+        "repeatable": 0.0112,
+        "direction": 0.2632,
+        "size": 0.3095
+      },
+      "前窦对游离壁": {
+        "n": [
+          26,
+          24
+        ],
+        "repeatable": 0.6278,
+        "direction": 0.3263,
+        "size": 1.8657
+      },
+      "左冠窦对主动脉二尖瓣连接": {
+        "n": [
+          34,
+          18
+        ],
+        "repeatable": 0.8147,
+        "direction": 0.6917,
+        "size": 1.7003
+      }
+    }
+  }
+}

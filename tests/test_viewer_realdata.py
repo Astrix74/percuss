@@ -19,7 +19,7 @@ from percuss.study.records import cohort
 from percuss.study.scoring import logistic
 
 pytestmark = pytest.mark.realdata
-MODEL = Path(__file__).resolve().parents[1] / "src/percuss/viewer/layerspeed-v4"
+MODEL = Path(__file__).resolve().parents[1] / "src/percuss/infer/layerspeed-v4"
 
 
 @dataclass

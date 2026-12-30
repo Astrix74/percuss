@@ -13,9 +13,10 @@ from percuss.bench import Locator, validate
 from percuss.bench.frozen import store_model
 from percuss.bench.models import ROUNDS, Network, Trees, trainable
 from percuss.data.pilot import Pilot, pilot_ids, read_pilot
-from percuss.infer.folds import Fold, exam_inputs, inputs, predict
+from percuss.infer.folds import Fold, exam_inputs, predict
 from percuss.metrics.classification import nll
 from percuss.run import save, write_json
+from percuss.signal.prepare import paired_inputs
 from percuss.simulate.library import assignments, current_library, load_library
 
 EXAMS = (*WORLDS, "pilot")
@@ -47,12 +48,15 @@ def cnn_probabilities(paths: list[Path], x: np.ndarray) -> np.ndarray:
 
 def pilot_data(data: Path, runs: Path) -> Pilot:
     """只复用已分拍的试验组，防止在考试时更新波形。"""
-    for i, key in enumerate(pilot_ids()):
-        cache = runs / "beats" / f"{i:02}.npz"
-        csv = data / "otva" / "pilot" / f"{key}.csv"
-        if not cache.exists() or cache.stat().st_mtime_ns < csv.stat().st_mtime_ns:
-            raise ValueError("试验组分拍缓存缺失或已过期")
-    pilot = read_pilot(data, runs)
+    try:
+        for i, key in enumerate(pilot_ids()):
+            cache = runs / "beats" / f"{i:02}.npz"
+            csv = data / "otva" / "pilot" / f"{key}.csv"
+            if not cache.exists() or cache.stat().st_mtime_ns < csv.stat().st_mtime_ns:
+                raise ValueError("试验组分拍缓存缺失或已过期")
+        pilot = read_pilot(data, runs)
+    except OSError:
+        raise ValueError("试验组原件或分拍缓存不完整") from None
     if len(pilot.ids) != 80:
         raise ValueError("试验组应有 80 人")
     return pilot
@@ -69,7 +73,7 @@ def training(
         np.testing.assert_array_equal(atlas["centers"], part.centers)
         patch = atlas["labels"][people].ravel()
     library = load_library(current_library(runs)[0])
-    return inputs(library.ectopic[people], library.sinus[people]), patch
+    return paired_inputs(library.ectopic[people], library.sinus[people]), patch
 
 
 def inner_split(parts: list[Fold]) -> tuple[np.ndarray, np.ndarray]:
@@ -120,7 +124,22 @@ def verify(root: Path, world: str, fold: int, p: np.ndarray) -> None:
         raise ValueError(f"cnn 第 {fold} 折 {world} 概率与错误分析存档不符，停止考试")
 
 
-def examine(data: Path, runs: Path, part: Fold, model: Locator) -> None:
+def external_prediction(
+    model: Locator, rows: np.ndarray, fold: int, world: str
+) -> np.ndarray:
+    """模拟器按部位连续取点。只给外接模型乱序波形，再还原每一拍的答案。"""
+    order = np.random.default_rng([20261229, fold, EXAMS.index(world)]).permutation(
+        len(rows)
+    )
+    predicted = validate(model.predict(rows[order]), len(rows))
+    restored = np.empty_like(predicted)
+    restored[order] = predicted
+    return restored
+
+
+def examine(
+    data: Path, runs: Path, part: Fold, model: Locator, *, external: bool = False
+) -> None:
     """通过检查后才保存概率。命名世界复用同一输入的预测。"""
     root = audit_root(runs)
     fold = part.number
@@ -143,7 +162,11 @@ def examine(data: Path, runs: Path, part: Fold, model: Locator) -> None:
                 prob = z["probability"]
         else:
             rows = test_inputs(root, world, part, pilot)
-            prob = model.predict(rows)
+            prob = (
+                external_prediction(model, rows, fold, world)
+                if external
+                else model.predict(rows)
+            )
         try:
             p = validate(prob, 80 if world == "pilot" else 40 * len(part.exam))
         except ValueError as error:

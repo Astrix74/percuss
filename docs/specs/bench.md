@@ -1,4 +1,6 @@
-# 通用考场
+# 原五折考场
+
+本文适用于不带子命令的 `percuss bench`。已训练的模型和单独的左右算法可使用[外部答卷协议](benchmark.md)。
 
 ## 负责什么
 
@@ -23,6 +25,7 @@
 | BEN-08 | 等宽对照须在每折每次重抽重新计算范围大小，固定常见部位次序。 | `test_same_size` |
 | BEN-10 | 考场训练时只给模型波形、分块编号和折号，预测时只给波形，不提供世界名、病人编号或考试答案。 | `test_locator_receives_only_waves_and_training_labels` |
 | BEN-11 | 六种内置模型都能从保存的文件重放，不重新训练。提升树重放的概率与训练后直接预测的相同。 | `test_replay` |
+| BEN-12 | 外接模型预测前按折、世界固定乱序，验证概率后恢复原行号。内置模型保持原序，外接旧缓存不能混用。 | `test_external_order`、`test_model_guide_cli_and_resume` |
 
 ## 关键参数和来源
 

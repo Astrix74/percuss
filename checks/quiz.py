@@ -7,13 +7,13 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from checks.pairs import calibrated
 from percuss.anatomy.sites import DETAILED, PATCH_SITE
-from percuss.infer.folds import inputs, predict, split_cases, training_directory
+from percuss.infer.bundle import calibrated, verify
+from percuss.infer.folds import predict, split_cases, training_directory
 from percuss.quiz.make import NAMES_11, SIMULATED, generate, item
 from percuss.quiz.score import evaluate
+from percuss.signal.prepare import paired_inputs
 from percuss.simulate.library import BLOCK, assignments, block_path
-from percuss.viewer import verify
 
 ROOT = Path("runs/library-layerspeed-v4")
 
@@ -43,7 +43,9 @@ def examples() -> list:
         ):
             raise ValueError("留出者的心脏或躯干与分组不一致。")
         picks = [np.flatnonzero(labels == s)[0] for s in DETAILED]
-        waves = inputs(batch["ectopic"][i : i + 1], batch["sinus"][i : i + 1])[picks]
+        waves = paired_inputs(batch["ectopic"][i : i + 1], batch["sinus"][i : i + 1])[
+            picks
+        ]
     probs = calibrated(predict(folder / "fold-0.safetensors", waves))
     rows = []
     for x, site, p in zip(waves, DETAILED, probs, strict=True):

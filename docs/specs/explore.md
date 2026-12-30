@@ -28,7 +28,7 @@
 | EXP-11 | 典型条件下分判对和判错两组，统计最相似波形来自对侧的个数。展示校准前后两侧各判错多少，以及判左门槛。 | `test_explore_calibration`、`test_explore_reasons` |
 | EXP-12 | 五种模拟和真人检验并列给出左右判对、高把握判错、第一名答对、名单覆盖的人数或起点数及比例，并给出名单平均长度。说明人群差别与第一名的局限。 | `test_explore_summary`、`test_explore_published`、`test_explore_scope` |
 | EXP-13 | 等时图和十二导联图并排，条件按钮、固定对照和时间滑块紧挨着图，下面接模型答案。滚动到实验区后，条件按钮和十二条导联在 1280×800 下同时可见，在 390×844 下至少可见六条。 | `test_explore_viewport` |
-| EXP-15 | 十二导联按[单人报告](viewer.md)的 3 行 4 列画。当前起点在心脏上标 A，画橙色粗线，对照标 B，画深灰细线，两者的位置、波形和模型答案并排显示。 | 待实现 |
+| EXP-15 | 十二导联按[单人报告](viewer.md)的 3 行 4 列画。当前起点在心脏上标 A，画橙色粗线，对照标 B，画深灰细线，两者的位置、波形和模型答案并排显示。 | `test_explore_ab`、`test_explore_conditions` |
 | EXP-14 | 每条模拟记录用一个比例系数保存八导联的有符号 16 位整数，展示、相关系数、计数和示例选择都用还原后的波形。 | `test_explore_data`、`test_explore_physics`、`test_explore_conditions`、`test_explore_examples` |
 
 ## 关键参数和来源

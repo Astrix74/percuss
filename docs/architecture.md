@@ -1,10 +1,69 @@
-# 代码从哪里读
+# 从一次早搏读懂 Percuss
 
-先读 `src/percuss/cli.py` 找到命令入口，再沿下面的流程追踪输入和输出。不了解心电图时先看[概览](overview.md)。以下包内路径都相对 `src/percuss/`。
+可以先读正向模拟和反向推断，再看评测入口，再按问题查[文件与类速查](code-map.md)。前者讲数据为什么这样流动，后者列出每一个 Python 文件和顶层类，点名字可看定义。
 
-## 依赖方向
+## 第一遍，从已知起点生成训练数据
 
-表格从底层排到入口。模块只能导入本层或表中更靠上的层，可以跨层。`tests/test_layers.py` 中的 `test_layer_dependencies` 检查包内的静态导入。
+```mermaid
+flowchart LR
+    A[心脏网格和躯干] --> B[虚拟病人]
+    B --> C[指定起点]
+    C --> D[计算心肌各处激动时间]
+    B --> E[计算电极对各处的权重]
+    D --> F[合成十二导联]
+    E --> F
+    F --> G[对齐并缩成八路四十点]
+    G --> H[案例库]
+    C --> I[按起点标记分块]
+    I --> H
+    H --> J[训练分块分类器]
+```
+
+| 跟踪什么 | 对象与代码 | 为什么要这一步 |
+|---|---|---|
+| 一个人 | [Case](../src/percuss/simulate/batch.py) 记录编号和解剖组合。[Pose 和 Patient](../src/percuss/simulate/patient.py) 保存姿势、心脏及电极权重 | 换起点时复用同一套身体，控制个体因素 |
+| 一拍 | [Activation.pace](../src/percuss/physics/activation.py) 从一个起点计算信号到达时间。[ecg](../src/percuss/physics/ecg.py) 合成十二导联 | 前者回答什么时候到，后者回答电极能记录到什么 |
+| 一对输入 | [Beat 和 paired_inputs](../src/percuss/signal/prepare.py) 把早搏和同一人的正常拍组成 16 × 40 矩阵 | 每拍保留八条独立导联。其余四条可由 I、II 算出 |
+| 一批人 | [Library](../src/percuss/simulate/library.py) 每人 40 次早搏和一次正常拍。[Fold](../src/percuss/infer/folds.py) 先按解剖划人 | 若先打散心跳，训练集和测试集可能见到同一个人 |
+| 一次训练 | [training](../src/percuss/infer/training.py) 组织选档、训练和核对。[network](../src/percuss/infer/network.py) 定义一维卷积、扰动和优化 | 只有模拟的起点能直接监督 48 类。训练损失用已知分块计算，反向传播只更新网络权重 |
+
+## 第二遍，从真人心电图倒推部位
+
+从 [locate 命令](../src/percuss/cli.py) 开始，在 [report](../src/percuss/viewer/prediction.py) 看输入变成结果。单人模式不运行建库或训练。
+
+1. [Recording](../src/percuss/viewer/record.py) 保存采样率和十二导联。[Cluster](../src/percuss/signal/beats.py) 把同一记录中相似的拍归组，取代表波形。找不到可信早搏就停止。
+2. [locate](../src/percuss/infer/locate.py) 取五个网络输出的平均值。[Calibration](../src/percuss/infer/calibrate.py) 调整左右概率与同侧分布。早搏和正常拍都来自心电图，不传患者影像。
+3. [Answer 与 Match](../src/percuss/infer/locate.py) 保存 48 块概率、左右概率、保留意见以及相似的模拟波形。分块使用公共解剖规则，显示在参考心脏上，不能据此量个体坐标误差。
+4. [分类指标](../src/percuss/metrics/classification.py) 把 48 块累加成 15 个部位。真人有足够标签评分的只有 11 类。单人报告只在这 11 类内重新归一，选累计至少八成的最短名单，并单列其余 4 类的概率。左右判断使用全部 48 块。
+5. [output](../src/percuss/viewer/output.py) 从同一个结果对象生成终端文字与网页。先看是否拒绝判断，再看名单。手工选拍或缺少正常拍时，不能引用自动双拍人群的命中统计。
+
+## 第三遍，分清不同的评测入口
+
+| 入口 | 参与对象 | 要回答的问题 |
+|---|---|---|
+| [audit](../src/percuss/audit/runner.py) | 固定起点和病人，修改电极、姿势或传导 | 模拟条件改变，错误会怎样变化？ |
+| [文件评测](guides/benchmark.md) | 独立进程、固定公式或现有模型 | 只看波形，能判断左右、部位或模拟分块吗？ |
+| [五折训练](../src/percuss/bench/runner.py) | 六个内置模型和实现 [Locator](../src/percuss/bench/__init__.py) 的外部模型 | 输入与评分相同时，谁的 48 类预测更可靠？ |
+| [results](../checks/results.py) 与 [literature](../checks/literature.py) | 上一次真人检验和后来加入的文献对照 | 历史结果能否重算？同一批人的左右成绩有何差异？ |
+| [quiz](../src/percuss/quiz/cli.py) | 按题返回左右和命名部位的文本模型 | 模型能否按要求交回答案，表现如何？ |
+
+### 从一张试卷读懂 Bench
+
+1. [任务定义](../src/percuss/bench/tasks.py)规定类别顺序和训练声明。[出卷](../src/percuss/bench/datasets.py)决定哪些人入题，建立真值、病人分组与本折坐标。
+2. [文件接口](../src/percuss/bench/exchange.py)拆开波形和答案。随机题号用来对齐，试卷摘要用来防串卷。只把输入文件交给模型。
+3. [内置对照](../src/percuss/bench/baselines.py)和[独立示例](../examples/bench_predict.py)都只交答卷。左右公式不必虚构分块概率。需要先从分块汇总成左右或部位概率时，由模型端负责。
+4. 评分方按题号还原顺序，核验字段和训练声明。[计分](../src/percuss/bench/grading.py)只处理对齐后的数组，用病人分组做配对比较，不执行参测模型代码。先看[评分规则](specs/benchmark.md)，再看[手算测试](../tests/test_benchmark.py)。
+5. [命令行](../src/percuss/bench/cli.py)只做分发。没有子命令时保留旧版训练、选模与续跑。旧版按原始研究规则重放，和文件评测各自保留分数。
+
+专题检查留在 `checks`，已安装的命令不依赖这个开发目录。
+
+## 包的分工
+
+先读 `src/percuss/cli.py` 找到命令入口，再沿下面的流程追踪输入和输出。不了解心电图时先看[技术报告](report.md)。以下包内路径都相对 `src/percuss/`。
+
+### 依赖方向
+
+下表按依赖顺序列出。底层不能反过来调用上层。bench、quiz 和 viewer 是并列的使用入口，不能互相导入。`tests/test_layers.py` 中的 `test_layer_dependencies` 检查包内的静态导入。
 
 | 文件或包 | 负责的数据和操作 |
 |---|---|
@@ -20,7 +79,7 @@
 | `study/` | 从公开原始记录读取真人心跳和标签，按事先定好的细则评分。 |
 | `bench/` | 通过统一接口比较不同模型。 |
 | `viewer/` | 校验用户记录和随包模型，生成单人报告。 |
-| `quiz/` | 把两种心跳写成文字，按题号读取大语言模型的回复，复用终考指标比较对照。 |
+| `quiz/` | 把两种心跳写成文字，按题号读取大语言模型的回复，复用真人检验的指标比较对照。 |
 | `cli.py` | 解析命令行参数，调用对应流程。 |
 
 依赖顺序和数据处理顺序有区别。例如 `infer/` 在选择训练参数时就要用 `metrics/` 计算损失。指标模块只需要概率和标签，不依赖具体模型。
@@ -40,7 +99,21 @@
 
 ## 对一张心电图给出答案
 
-`percuss locate` 调用 `viewer/record.py` 校验 CSV，再由 `percuss.viewer.report` 选拍、核对随包模型，调用 `percuss.infer.locate.locate` 并生成 [JSON](specs/viewer.md)。`percuss.viewer.html` 转义同一份 JSON 后写入模板，生成不依赖其他文件的网页。
+`percuss locate` 调用 `viewer/record.py` 校验 CSV，再由 `percuss.viewer.prediction.report` 选拍、核对随包模型，调用 `percuss.infer.locate.locate` 并生成 [JSON](specs/viewer.md)。`percuss.viewer.output.html` 转义同一份 JSON 后写入模板，生成不依赖其他文件的网页。
+
+## 网页源码
+
+后端只组装数据。[单人页](../viewer/index.html) 和 [互动页](../viewer/explore.html) 分别应用 [基础样式](../viewer/style.css) 和 [互动样式](../viewer/explore.css)。[部位比较布局](../viewer/pairs.html) 和 [样式](../viewer/pairs.css) 在构建时嵌入两页。
+
+| 源文件 | 修改哪类行为时看 |
+|---|---|
+| [main.ts](../viewer/main.ts) | 分拍结果、拒绝判断、条件概率与候选名单 |
+| [explore.ts](../viewer/explore.ts) | 在五种条件下切换起点和对照 |
+| [heart.ts](../viewer/heart.ts) | 心室视角、起点选择、激动等时线 |
+| [ecg.ts](../viewer/ecg.ts) | 重建肢体导联、十二条曲线及时间刻度 |
+| [pairs.ts](../viewer/pairs.ts) | 部位两两比较，区分真人和模拟 |
+| [shared.ts](../viewer/shared.ts) | 播放、百分数、中文名称和参考心脏 |
+| [build.mjs](../viewer/build.mjs) | 生成离线模板并核对字节。运行包内的网页不直接手改 |
 
 仓库根目录的 `viewer/` 保存前端源码。`main.ts` 负责报告，`explore.ts` 负责[互动页面](specs/explore.md)。两页共用 `heart.ts` 的心脏、`ecg.ts` 的波形、`shared.ts` 的播放器和部位名称，以及 `style.css` 的样式。
 
@@ -65,9 +138,9 @@ flowchart TD
 
 - `signal/beats.py` 读记录，找形状相似的心跳组，从中选出早搏和正常心跳。没有可信早搏时由调用方停止。`signal/prepare.py` 把每组的中位波形转成一个 `Beat`，每拍八路，每路 40 点。正常心跳缺失时可传 `None`。
 - `infer/locate.py` 依次加载五组权重，用 `infer/network.py` 做预测。对五组概率取平均后，调用 `infer/calibrate.py` 调整概率。`metrics/classification.py` 提供分块到部位的对应矩阵。
-- `Answer` 保留各分块概率、左侧概率、候选部位、相似的模拟波形和不下结论的原因。调用方应先看 `abstain`。详细格式见[单人推断](specs/infer.md)。报告的候选名单与终考一样只在 11 类内计算，不能直接使用 `Answer.region` 的 15 类名单。
+- `Answer` 保留各分块概率、左侧概率、候选部位、相似的模拟波形和不下结论的原因。调用方应先看 `abstain`。详细格式见[单人推断](specs/infer.md)。报告的候选名单与真人检验一样只在 11 类内计算，不能直接使用 `Answer.region` 的 15 类名单。
 
-## 考试与终考
+## 考试与真人检验
 
 先读 `infer/folds.py` 的 `Fold`。它保存每折的病人下标、分块中心和模型目录。每一行预测必须和原病人及起点对应。
 
@@ -75,10 +148,23 @@ flowchart TD
 |---|---|
 | 检查物理和推断 | 仓库根目录的 `checks/__main__.py` 调用 `checks/physics.py` 或 `checks/inference.py`，由 `checks/report.py` 记录每项标准、实测值和结论。 |
 | 检查模拟误差 | `audit/runner.py` 组织流程。`audit/worlds.py` 改变同一批人的模拟条件，`audit/controls.py` 准备对照权重，`audit/exam.py` 预测，`audit/scoring.py` 评分。`audit/signals.py`、`audit/temperature.py` 和 `audit/alarm.py` 检查报警和调温。 |
-| 比较模型 | `bench/runner.py` 注册模型，`bench/exam.py` 经 `bench/__init__.py` 中的接口交付训练数据并收回概率，`bench/scoring.py` 用相同试题比较成绩。[外接模型](guides/add-a-model.md)不需要改考场。 |
+| 原版五折比较 | `bench/runner.py` 注册模型，`bench/exam.py` 经 `bench/__init__.py` 中的接口交付训练数据并收回概率，`bench/scoring.py` 用相同试题比较成绩。[外接模型](guides/add-a-model.md)不需要改考场。 |
 | 重算真人成绩 | `study/records.py` 核对两份公开文件，取出心跳和标签，`study/scoring.py` 打分。`bench/replay.py` 用已训练的六种内置模型预测。`checks/results.py` 把结果与 `study/` 里公布的汇总逐项比较。 |
+| 解释结果 | `checks/gap.py` 比较真人与虚拟病人的部位差别，`checks/figures.py` 画技术报告的插图。两者用到的汇总在 `docs/numbers.json`。 |
 
 左右与部位的共用评分在 `metrics/classification.py`。`metrics/bootstrap.py` 以病人为单位抽样，比较两种模型时使用同一批病人。评分细则见[真人成绩规格](specs/study.md)。
+
+## 为什么这样设计
+
+| 决定 | 理由 | 代价 |
+|---|---|---|
+| 位置用 48 块的概率表示，不直接预测坐标 | 一份波形可能对应相隔很远的两个起点，预测坐标会落在两者之间。分块可以同时保留两个候选，相加又能对照医生的部位名。 | 猜对分块时，块中心仍可能离起点较远。 |
+| 激动时间和导联权重分开计算，合成波形时才相乘 | 换起点只改变激动次序，心脏和电极不动，每人的权重只算一次。含 40 个起点平均约 0.6 秒，M1 Pro 五个进程〔实测〕。 | 换姿势或移动电极要重算权重。 |
+| 网络参数只用模拟波形更新，真人只用于选设置、校准和检验 | 能分清哪些成绩来自模拟，哪些来自真人。真人没有坐标标签，人数也不足。 | 模拟器的偏差会被网络学到。 |
+| 训练时加两倍模拟器误差 | 试验组留一校准后的左右损失在 0、1、2 倍下依次为 0.413、0.350、0.325，取最低的一档〔实测〕。 | 候选名单变长，遇到某些传导变化时覆盖率下降更多。 |
+| 保留信号进入快速层的高度上限 | 取消以后右束支阻滞和左侧早搏波形两项检查不通过，按事先写定的条件停止。 | 与公开的起搏测量矛盾，见[技术报告的局限](report.md#五局限)。 |
+| 原五折训练的外接模型只实现 `fit` 和 `predict` | 分组、模拟条件和评分由考场统一管理，预测只收到乱序波形，评分再还原对应关系。 | 接口拦不住利用调用顺序的模型，需要审查实现。 |
+| 真人检验的规则先写定，答案只打开一次 | 每看一次成绩再改模型，下一次成绩就受答案影响。 | 这批病人已经用过，新模型要找新病人验证。 |
 
 ## 文件放在哪里
 

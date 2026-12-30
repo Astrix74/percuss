@@ -1,8 +1,8 @@
 // 把单人推断结果与离线参考数据连接到页面。用户输入只通过文本节点显示。
-import { byId, names, percent, player, text } from "./shared";
+import { byId, names, percent, reference, text } from "./shared";
 import { pairs } from "./pairs";
 import { chart } from "./ecg";
-import { heart, type Reference } from "./heart";
+import { heart } from "./heart";
 
 // 报告只读取展示需要的字段，保留独立 JSON 中用于复算的其他信息。
 interface Report {
@@ -22,30 +22,29 @@ interface Report {
   abstain: string | null;
   sites: Site[];
   outside: number;
-  leads: { names: string[]; ms: number[]; pvc: number[][]; sinus: number[][] | null };
+  leads: { ms: number[]; pvc: number[][]; sinus: number[][] | null };
   matches: { site: string; correlation: number; wave: number[][] }[];
 }
 
-// 整体概率用于心脏配色，条件概率只用于终考的十一类。
+// 心脏和点图只展示十一类的条件概率。
 interface Site {
   name: string;
   side: string;
-  probability: number;
   conditional: number | null;
   candidate: boolean;
 }
 
 const report: Report = JSON.parse(byId("report").textContent!);
-const reference: Reference = JSON.parse(byId("reference").textContent!);
 const { record, leads } = report;
 
-// 不下结论时只展示原因和概率。按终考采用的五成门槛比较方向。
+// 不下结论时只展示原因和概率。按真人检验采用的五成门槛比较方向。
 function summary() {
   const seconds = Math.round(record.duration * 10) / 10;
   byId("metadata").textContent = `${record.fs} Hz　·　${seconds} 秒　·　十二导联`;
   byId("simulated").hidden = !record.simulated;
   for (const warning of record.warnings) {
     if (
+      !warning.startsWith("候选名单假定") &&
       warning !== byId("calibration").textContent &&
       warning !== "这是模拟数据。" &&
       warning !== "仅供研究和教学，不能用于诊断。"
@@ -64,15 +63,15 @@ function summary() {
     message.append(text("strong", `模型判断起点更可能在${left ? "左" : "右"}侧。`));
   }
   byId("view-only").hidden = !report.abstain;
-  // 只有左右把握不足和正常判断可引用同一组终考统计。
-  if (report.abstain && report.abstain !== "左右两侧的概率都低于八成") {
-    byId("accuracy").hidden = true;
+  // 只有左右把握不足和正常判断可引用同一组真人检验统计。
+  if (record.manual || record.sinus === null || (report.abstain && report.abstain !== "左右两侧的概率都低于八成")) {
+    document.querySelectorAll<HTMLElement>(".accuracy").forEach((cell) => (cell.hidden = true));
   } else {
     if (disagree) message.append(text("span", "模型与 V2 规则的方向不一致。"));
     const group =
       Math.max(report.left, 1 - report.left) >= 0.8
-        ? "不低于八成，终考里这样的有 177 人，判对 173 人。"
-        : "不到八成，终考里这样的有 57 人，判对 42 人。";
+        ? "不低于八成，真人检验中这组有 177 人，判对 173 人。"
+        : "不到八成，真人检验里这样的有 57 人，判对 42 人。";
     byId("confidence").textContent =
       `这次模型对左右判断的把握${group}概率接近 0 或 100% 也不代表确定。`;
   }
@@ -81,7 +80,6 @@ function summary() {
     ["rule", report.v2.left],
   ] as const) {
     byId(id + "-left").textContent = percent(p);
-    byId<HTMLMeterElement>(id + "-meter").value = p;
   }
   byId("ratio").textContent = `V2 导联的向上峰占波形高低差的 ${percent(report.v2.ratio)}。`;
   byId("version").textContent = "模型 " + report.model.name + " 和文件校验值";
@@ -89,19 +87,28 @@ function summary() {
     byId("hashes").append(text("dt", file), text("dd", hash));
 }
 
-// 并排展示两组心跳和全部分拍结果，改选示例不含用户文件名。
+// 叠加展示两组心跳和全部分拍结果，改选示例不含用户文件名。
 function beats() {
+  // 组号从一开始，宽度沿用分拍结果。
+  const width = (n: number) => record.groups[n - 1].width;
   byId("pvc-number").textContent =
-    `第 ${record.pvc} 组 · ${record.manual ? "人工选择" : "自动选择"}`;
-  chart(byId("pvc-chart"), leads.names, leads.ms, [leads.pvc], "室性早搏八导联");
-  if (leads.sinus) {
-    byId("sinus-number").textContent = `第 ${record.sinus} 组`;
-    chart(byId("sinus-chart"), leads.names, leads.ms, [leads.sinus], "正常心跳八导联", {
-      secondary: true,
-    });
+    `早搏　第 ${record.pvc} 组（${record.manual ? "人工选择" : "自动选择"}）`;
+  const title = byId("beat-title");
+  if (record.sinus && leads.sinus) {
+    title.textContent = `图 1　选中的早搏宽 ${width(record.pvc)} ms，正常心跳宽 ${width(record.sinus)} ms`;
+    byId("sinus-number").textContent = `正常心跳　第 ${record.sinus} 组`;
   } else {
-    byId("sinus-chart").textContent = "未找到正常心跳，模型只使用了早搏波形。";
+    title.textContent = "图 1　未找到正常心跳，模型只使用了早搏波形";
+    byId("sinus-number").hidden = true;
+    byId("traces").nextElementSibling!.textContent =
+      "图 1　橙色粗线是本次记录中选中的早搏。横轴是时间（ms），0 是波形变化的能量中心。幅度已归一化，不能从图中读出毫伏值。";
   }
+  chart(
+    byId("traces"),
+    leads.ms,
+    leads.sinus ? [leads.pvc, leads.sinus] : [leads.pvc],
+    "记录中的心跳",
+  );
   for (const group of record.groups) {
     const row = document.createElement("tr");
     const purpose =
@@ -125,6 +132,8 @@ function comparisons() {
   const container = byId("matches");
   container.append(text("h3", "模拟起点与相关系数"));
   const ranked = [...report.matches].sort((a, b) => b.correlation - a.correlation);
+  byId("match-title").textContent =
+    "图 3　概率前五个分块中与选中早搏最相似的模拟波形，相关系数为 " + ranked[0].correlation.toFixed(3);
   const options = ranked.map((match, i) => {
     const option = document.createElement("button");
     option.append(
@@ -133,13 +142,7 @@ function comparisons() {
     );
     option.onclick = () => {
       options.forEach((other) => other.setAttribute("aria-pressed", String(other === option)));
-      chart(
-        byId("overlay"),
-        leads.names,
-        leads.ms,
-        [leads.pvc, match.wave],
-        "选中的早搏和模拟早搏叠加",
-      );
+      chart(byId("overlay"), leads.ms, [leads.pvc, match.wave], "选中的早搏和模拟早搏叠加");
     };
     container.append(option);
     return option;
@@ -147,73 +150,65 @@ function comparisons() {
   options[0]?.click();
 }
 
-// 当前部位同时决定名单、概率图、激动动画及其对应的模拟心电图。
+// 只显示十一类条件概率，颜色和点位都取自同一份数组。
 function locations() {
-  byId("outside").textContent =
-    `起点在这 11 个部位以外的概率为 ${percent(report.outside)}。这个概率未经检验。`;
-  const map = heart(byId("map"), reference, "按部位整体概率着色的参考心脏");
-  const spread = heart(byId("spread"), reference, "心肌激动范围");
-  const selector = byId<HTMLSelectElement>("origin");
-  const buttons = new Map<string, HTMLButtonElement>();
-  const probabilities = reference.cases.map(
-    (sim) => report.sites.find((s) => s.name === sim.name)!.probability,
-  );
-  let current = reference.cases[0];
-  let cursor: (time: number) => void;
-  const reset = player((ms) => {
-    cursor(ms);
-    spread?.frame(current, ms);
-  });
-
-  // 选中部位后从起搏时刻重新开始，保持暂停。
-  function select(name: string) {
-    current = reference.cases.find((c) => c.name === name)!;
-    selector.value = name;
-    buttons.forEach((button, key) => button.setAttribute("aria-pressed", String(key === name)));
-    const site = report.sites.find((s) => s.name === name)!;
-    const within =
-      site.conditional === null ? "未纳入 11 类评分" : `11 类内概率 ${percent(site.conditional)}`;
-    byId("selection").replaceChildren(
-      text("strong", names[name] + " " + name),
-      text("span", `${site.side}侧 · ${within} · 整体概率 ${percent(site.probability)}`),
-    );
-    map?.select(current, probabilities, reference.cases.indexOf(current));
-    const times = current.wave[0].map((_, i) => i);
-    cursor = chart(
-      byId("timeline"),
-      reference.leads,
-      times,
-      [current.wave],
-      names[name] + "的模拟八导联",
-    );
-    reset(times.length - 1);
-  }
-  selector.onchange = () => select(selector.value);
-  const included = report.sites
+  const sites = report.sites
     .filter((s) => s.conditional !== null)
     .sort((a, b) => b.conditional! - a.conditional!);
-  const groups: [string, Site[]][] = [
-    ["候选名单", included.filter((s) => s.candidate)],
-    ["未列入名单", included.filter((s) => !s.candidate)],
-    ["其余四类", report.sites.filter((s) => s.conditional === null)],
-  ];
-  for (const [label, sites] of groups) {
-    const heading = text("h3", label);
-    heading.append(text("span", label === "其余四类" ? "整体概率" : "11 类内概率"));
-    byId("sites").append(heading);
-    for (const site of sites) {
-      const button = document.createElement("button");
-      const title = text("span", names[site.name]);
-      title.append(text("small", " " + site.name));
-      button.append(title, text("strong", percent(site.conditional ?? site.probability)));
-      button.onclick = () => select(site.name);
-      buttons.set(site.name, button);
-      byId("sites").append(button);
-      selector.add(new Option(names[site.name] + " " + site.name, site.name));
+  const count = sites.filter((s) => s.candidate).length;
+  byId("site-title").textContent = `图 2　候选名单包含 ${count} 个部位`;
+  byId("outside").textContent =
+    `起点在这 11 个部位以外的概率为 ${percent(report.outside)}。这个概率未经检验。`;
+  const map = heart(byId("map"), reference, "按 11 类内概率着色的参考心脏");
+  const codes = Object.keys(names);
+  const max = Math.ceil(sites[0].conditional! * 5) / 5;
+  const values = codes.map((code) => {
+    const p = sites.find((site) => site.name === code)?.conditional;
+    return p == null ? -1 : p / max;
+  });
+  for (const id of ["prob-scale", "dot-axis"]) {
+    const axis = id === "dot-axis" ? text("div", "") : byId(id);
+    axis.classList.add("ticks");
+    for (let j = 0; j <= 4; j++) axis.append(text("span", String(Math.round(max * 25 * j))));
+    if (id === "dot-axis") {
+      axis.id = id;
+      byId("sites").append(axis);
     }
   }
-  // 固定初始演示部位，避免把概率排名当作定位结论。
-  select("AC");
+  const buttons = sites.map((site) => {
+    const button = text("button", "");
+    const title = text("span", names[site.name]);
+    title.append(text("small", " " + site.name));
+    const track = text("span", "");
+    track.className = "track";
+    const dot = text("i", "");
+    dot.style.left = (100 * site.conditional!) / max + "%";
+    track.append(dot);
+    button.append(title, track, text("span", percent(site.conditional!)));
+    button.dataset.candidate = String(site.candidate);
+    button.setAttribute(
+      "aria-label",
+      names[site.name] +
+        " " +
+        percent(site.conditional!) +
+        (site.candidate ? "，候选" : "，未列入名单"),
+    );
+    button.setAttribute("aria-pressed", "false");
+    button.onclick = () => {
+      buttons.forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+      byId("selection").textContent =
+        names[site.name] +
+        "（" +
+        site.side +
+        "侧），11 类内概率 " +
+        percent(site.conditional!) +
+        "。";
+      map?.select(values, codes.indexOf(site.name));
+    };
+    byId("sites").append(button);
+    return button;
+  });
+  map?.select(values, -1);
 }
 
 summary();

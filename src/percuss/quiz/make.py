@@ -9,10 +9,11 @@ import numpy as np
 from scipy.special import expit
 
 from percuss.anatomy.sites import DETAILED, NAMES
+from percuss.infer.bundle import MODEL, verify
 from percuss.infer.locate import locate
+from percuss.metrics.classification import detailed
 from percuss.signal.prepare import INDEPENDENT, LEADS, Beat, fraction
 from percuss.study import records
-from percuss.viewer import MODEL, sites, verify
 
 from . import QuizError
 
@@ -56,14 +57,10 @@ def prompt(waves: np.ndarray, simulated: bool) -> str:
 def network(waves: np.ndarray) -> dict:
     """复用单人报告的五模型平均、左右校准和十一类条件概率。"""
     answer = locate(MODEL, Beat(waves[:8], "ectopic"), Beat(waves[8:], "sinus"))
-    rows, _ = sites(answer)
+    probability = detailed(answer.patches[None])[0]
     return {
         "left": answer.left,
-        "sites": {
-            row["name"]: row["conditional"]
-            for row in rows
-            if row["conditional"] is not None
-        },
+        "sites": dict(zip(NAMES_11, probability.tolist(), strict=True)),
     }
 
 

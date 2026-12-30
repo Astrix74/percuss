@@ -12,11 +12,7 @@ DOCUMENTS = sorted(
     [
         *ROOT.glob("*.md"),
         *(ROOT / "study").rglob("*.md"),
-        *(
-            path
-            for path in (ROOT / "docs").rglob("*.md")
-            if path.relative_to(ROOT / "docs").parts[0] not in {"archive", "reference"}
-        ),
+        *(ROOT / "docs").rglob("*.md"),
     ]
 )
 MODULES = [p for p in DOCUMENTS if p.parent == SPECS and p.name != "README.md"]
@@ -117,6 +113,8 @@ def test_documented_paths() -> None:
     package = ROOT / "src/percuss"
     for doc in DOCUMENTS:
         body = doc.read_text(encoding="utf-8")
+        # 链接目标按文档相对路径由 test_document_links 检查，正文路径按包根检查。
+        body = re.sub(r"\[[^\]]*\]\([^)]+\)", "", body)
         paths = set(re.findall(r"\b[\w./-]+\.py\b", body, re.ASCII))
         paths.update(re.findall(r"`((?:src|checks|tests)/[\w./-]*)`", body))
         if doc == ROOT / "docs/architecture.md":
@@ -131,3 +129,20 @@ def test_documented_paths() -> None:
                 (root / ref).is_dir() if ref.endswith("/") else (root / ref).is_file()
                 for root in roots
             ), f"{doc} 引用了不存在的路径：{ref}"
+
+
+def test_catalog() -> None:
+    """文件与类导航不许漏包、漏类或保留已失效的行号。"""
+    from checks.catalog import (
+        CHECKS,
+        ROOT,
+        SECTIONS,
+        TARGET,
+        catalog,
+        checks_catalog,
+    )
+
+    packages = {p.parent.name for p in (ROOT / "src/percuss").glob("*/__init__.py")}
+    assert packages == set(SECTIONS) - {""}
+    assert TARGET.read_text(encoding="utf-8") == catalog()
+    assert CHECKS.read_text(encoding="utf-8") == checks_catalog()

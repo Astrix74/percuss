@@ -1,0 +1,202 @@
+"""核对源码包和 wheel，在隔离目录用已安装的命令生成离线成果。"""
+
+import argparse
+import json
+import os
+import subprocess
+import tarfile
+from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def check_archives(dist: Path) -> None:
+    """按清单逐字节验证运行资源，禁止把开发机目录或原始记录带入压缩包。"""
+    (wheel,) = dist.glob("*.whl")
+    (source,) = dist.glob("*.tar.gz")
+    with tarfile.open(source) as archive:
+        paths = set()
+        for member in archive:
+            path = PurePosixPath(member.name)
+            if member.isdir():
+                continue
+            rel = path.relative_to(path.parts[0])
+            if not member.isfile() or rel.is_absolute() or ".." in rel.parts:
+                raise ValueError("源码包应只含正常的文件")
+            if rel.parts[0] in {
+                "runs",
+                "data",
+                ".git",
+                ".claude",
+                ".openidea",
+                ".venv",
+            } or {"node_modules", "__pycache__"} & set(rel.parts):
+                raise ValueError("源码包混入开发或运行目录")
+            if (
+                rel.suffix.lower()
+                in {".zip", ".xlsx", ".csv", ".jsonl", ".pt", ".pkl", ".npy"}
+                and str(rel) != "src/percuss/viewer/simulated-outflow.csv"
+            ):
+                raise ValueError("源码包混入非发布数据")
+            paths.add(str(rel))
+    required = {
+        "CITATION.cff",
+        "README.md",
+        "README.en.md",
+        "THIRD_PARTY.md",
+        "uv.lock",
+        "pyproject.toml",
+        "study/results.json",
+        "docs/report.md",
+        "docs/research/comparisons.md",
+        "docs/research/comparisons.json",
+        "docs/research/comparison-plan.md",
+        "docs/research/svm-plan.md",
+        "docs/release.md",
+        "viewer/explore.bin",
+        "checks/literature.py",
+        "tests/test_papers.py",
+        "docs/specs/benchmark.md",
+        "docs/guides/benchmark.md",
+        "docs/research/bench-v1.json",
+        "docs/research/bench-v2.json",
+        "docs/research/bench-v2-simulation.json",
+        "docs/research/bench-v2.md",
+        "docs/research/external-sites.md",
+        "docs/research/external-sites.json",
+        "docs/research/external-sites-plan.md",
+        "checks/external_sites.py",
+        "checks/site_models.py",
+        "tests/test_external_sites.py",
+        "checks/bench_demo.py",
+        "checks/bench_history.py",
+        "checks/bench_v2.py",
+        "src/percuss/bench/demo.npz",
+        "examples/bench_predict.py",
+        "tests/test_benchmark.py",
+    }
+    if not required <= paths:
+        raise ValueError(f"源码包缺少 {sorted(required - paths)}")
+
+    with ZipFile(wheel) as package:
+        files = {n for n in package.namelist() if ".dist-info/" not in n}
+        expected = {
+            p.relative_to(ROOT / "src").as_posix(): p
+            for p in (ROOT / "src/percuss").rglob("*")
+            if p.is_file() and "__pycache__" not in p.parts and p.name != ".DS_Store"
+        }
+        expected["percuss/data/pilot_patients.json"] = (
+            ROOT / "study/pilot_patients.json"
+        )
+        if files != set(expected):
+            raise ValueError("安装包与源码清单不同")
+        for name, path in expected.items():
+            if (
+                package.read(name) != path.read_bytes()
+                or path.relative_to(ROOT).as_posix() not in paths
+            ):
+                raise ValueError(f"源码或安装资源不一致 {name}")
+        for name in ("LICENSE", "THIRD_PARTY.md"):
+            if not any(
+                n.endswith(".dist-info/licenses/" + name) for n in package.namelist()
+            ):
+                raise ValueError("安装包缺少许可声明")
+
+
+def smoke(python: Path) -> None:
+    """用指定的非开发环境执行安装包，跳过当前目录及用户路径。"""
+    with TemporaryDirectory() as tmp:
+        work = Path(tmp)
+
+        python = python.absolute()
+        subprocess.run(
+            [
+                str(python),
+                "-I",
+                "-c",
+                "from pathlib import Path; import percuss,sys; p=Path(percuss.__file__).resolve(); assert p.is_relative_to(Path(sys.prefix).resolve()); Path('sample.csv').write_bytes((p.parent/'viewer/simulated-outflow.csv').read_bytes())",
+            ],
+            cwd=work,
+            check=True,
+        )
+        executable = python.with_name("percuss.exe" if os.name == "nt" else "percuss")
+        env = {
+            k: v for k, v in os.environ.items() if k not in {"PYTHONPATH", "PYTHONHOME"}
+        }
+        for command in [
+            ["locate", "sample.csv", "--fs", "2000"],
+            ["explore"],
+            ["quiz", "make", "--out", "quiz"],
+            ["bench", "export", "--task", "side", "--out", "exam"],
+            [
+                "bench",
+                "baseline",
+                "--name",
+                "yoshida",
+                "--inputs",
+                "exam/inputs.jsonl",
+                "--out",
+                "control.jsonl",
+            ],
+        ]:
+            subprocess.run([str(executable), *command], cwd=work, env=env, check=True)
+        subprocess.run(
+            [
+                str(python),
+                "-I",
+                "-S",
+                str(ROOT / "examples/bench_predict.py"),
+                "exam/inputs.jsonl",
+                "external.jsonl",
+            ],
+            cwd=work,
+            env=env,
+            check=True,
+        )
+        subprocess.run(
+            [
+                str(executable),
+                "bench",
+                "evaluate",
+                "--key",
+                "exam/private/key.json",
+                "--predictions",
+                "external.jsonl",
+                "--against",
+                "control.jsonl",
+                "--json",
+                "score.json",
+            ],
+            cwd=work,
+            env=env,
+            check=True,
+        )
+        score = json.loads((work / "score.json").read_text())
+        if score["metrics"]["total"] != 48 or not score["difference"]["valid"]:
+            raise ValueError("独立答卷核对失败")
+        data = json.loads((work / "report.json").read_text())
+        if (
+            len(data["patches"]) != 48
+            or not data["record"]["simulated"]
+            or abs(sum(data["patches"]) - 1) > 1e-6
+        ):
+            raise ValueError("模拟报告不完整")
+        if not all(
+            (work / name).stat().st_size
+            for name in ["report.html", "explore.html", "quiz/key.json"]
+        ):
+            raise ValueError("离线成果缺失")
+        if len((work / "quiz/questions.jsonl").read_text().splitlines()) != 11:
+            raise ValueError("模拟题数量不符")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dist", type=Path)
+    parser.add_argument("python", type=Path)
+    args = parser.parse_args()
+    check_archives(args.dist)
+    smoke(args.python)
+    print("源码包、安装资源和模拟示例核对通过。")

@@ -8,11 +8,13 @@ from pathlib import Path
 import numpy as np
 from typer.testing import CliRunner
 
+from checks.explore import waveform
 from percuss.anatomy.sites import DETAILED, NAMES, PATCH_SITE
 from percuss.cli import app
-from percuss.viewer import MODEL
+from percuss.infer.bundle import MODEL
+from percuss.physics.activation import Tissue
 
-PAGE = MODEL.parent / "explore.html"
+PAGE = Path(__file__).resolve().parents[1] / "src/percuss/viewer" / "explore.html"
 
 
 def test_explore_command(tmp_path: Path, monkeypatch) -> None:
@@ -201,7 +203,7 @@ def test_explore_calibration(exploration: dict) -> None:
 
 
 def test_explore_published() -> None:
-    """用终考汇总核对分母、覆盖和长度，用事后统计核对第一名与左右判断。"""
+    """用真人检验汇总核对分母、覆盖和长度，用事后统计核对第一名与左右判断。"""
     published = json.loads(Path("study/results.json").read_text())
     totals = Path("study/results.md").read_text()
     html = PAGE.read_text().split("</main>")[0]
@@ -238,10 +240,22 @@ def test_explore_published() -> None:
         r"<td>(.*?)</td>", summary.split("<tfoot>")[1].split("</tfoot>")[0]
     )
     assert cells == [
-        "真人终考",
+        "真人检验",
         *(
             f"{k}/{d}（{k / d:.0%}）"
             for k, d in [(after[0], n), (after[4], n), (first, m), (covered, m)]
         ),
         f"{metrics['size']['estimate']:.1f}",
     ]
+
+
+def test_activation_midpoint() -> None:
+    """只给左臂一个节点的权重，I 导联升到一半时应正好轮到该前沿线经过该节点。"""
+    weights = np.zeros((9, 1))
+    weights[1, 0] = 1
+    activation = np.array([50.0])
+    lead = waveform(weights, activation, Tissue().slope)[0]
+    midpoint = np.interp(
+        lead.max() / 2, lead[: lead.argmax() + 1], np.arange(lead.argmax() + 1)
+    )
+    assert abs(midpoint - activation[0]) <= 1

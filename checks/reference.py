@@ -1,4 +1,4 @@
-"""从平均心脏和平均躯干生成可离线播放的心室网格、激动时间和八导联。"""
+"""从平均心脏和平均躯干生成两页共用的心室网格、瓣膜和部位标签。"""
 
 import json
 from pathlib import Path
@@ -7,22 +7,12 @@ import numpy as np
 from scipy.spatial import KDTree
 
 from percuss.anatomy.heart import Heart, alignment, load_heart, section
-from percuss.anatomy.sites import NAMES
+from percuss.anatomy.sites import CHINESE
 from percuss.anatomy.torso import load_torso
-from percuss.physics.activation import Activation
-from percuss.physics.ecg import ecg
-from percuss.physics.leadfield import Grid, cached_boundary
-from percuss.signal.prepare import INDEPENDENT, LEADS
-from percuss.simulate.patient import Pose, patient, position
+from percuss.simulate.patient import Pose, position
 from percuss.sources import heart_vtk, verified
 
 TARGET = Path("viewer/reference.json")
-
-
-def waveform(weights: np.ndarray, at: np.ndarray, slope: float) -> np.ndarray:
-    """把动作电位上升到一半的时刻对齐到节点变色时刻。"""
-    # ecg 在起搏前留出 30 ms，17 个采样点的上升段中点还要向后移 8 ms。
-    return ecg(weights, at, slope)[INDEPENDENT, 30 + 8 :]
 
 
 def valve(points: np.ndarray) -> dict:
@@ -86,35 +76,12 @@ def surface(data: Path, heart: Heart, rotation: np.ndarray, offset: np.ndarray) 
 
 
 def generate(data: Path = Path("data"), runs: Path = Path("runs")) -> dict:
-    """每个部位选离中心最近的同部位节点，在典型姿势下共用一份导联场。"""
+    """把参考心脏放在典型姿势，保留与互动数据一致的顶点顺序。"""
     heart = load_heart(runs / "hearts/average.npz")
     torso = load_torso(data, 0)
     align = alignment(heart, heart)
     rotation, offset, _ = position(heart, torso, align, Pose())
-    mesh = surface(data, heart, rotation, offset)
-    grid = Grid(cached_boundary(torso, runs / "fields/0.npz"))
-    person = patient(heart, torso, grid, align)
-    sources = []
-    for i in range(len(NAMES)):
-        selected = np.flatnonzero(heart.site == i)
-        xyz = heart.nodes[selected]
-        sources.append(
-            int(selected[np.linalg.norm(xyz - xyz.mean(axis=0), axis=1).argmin()])
-        )
-    times = Activation(heart, person.tissue).pace(np.array(sources))
-    cases = []
-    for name, source, at in zip(NAMES, sources, times, strict=True):
-        wave = waveform(person.weights, at, person.tissue.slope)
-        cases.append(
-            {
-                "name": name,
-                "node": source,
-                "origin": (heart.nodes[source] @ rotation.T + offset).round(3).tolist(),
-                "times": at[mesh["nodes"]].round(3).tolist(),
-                "wave": wave.round(8).tolist(),
-            }
-        )
-    return {**mesh, "leads": [LEADS[i] for i in INDEPENDENT], "cases": cases}
+    return {**surface(data, heart, rotation, offset), "names": CHINESE}
 
 
 if __name__ == "__main__":

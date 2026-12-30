@@ -25,6 +25,7 @@ from percuss.run import write_json
 from percuss.simulate.batch import PHYSICS_VERSION
 
 BUILTIN = ("cnn", "ensemble", *ROUNDS, "neighbors")
+EXTERNAL_ORDER = "shuffled-v1"
 
 
 def external(spec: str) -> type[Locator]:
@@ -48,6 +49,7 @@ def register(runs: Path, spec: str) -> str:
     if spec in BUILTIN:
         name = spec
     else:
+        identity["prediction_order"] = EXTERNAL_ORDER
         cls = external(spec)
         instance = cls()
         name = getattr(instance, "name", None)
@@ -70,6 +72,8 @@ def register(runs: Path, spec: str) -> str:
     if path.exists():
         if json.loads(path.read_text()) != identity:
             raise ValueError(f"{name} 目录已有不同模型或版本，请更换名字或运行目录")
+    elif spec not in BUILTIN and path.parent.exists() and any(path.parent.iterdir()):
+        raise ValueError(f"{name} 目录缺少模型登记，请换用空目录或新名称")
     else:
         write_json(path, identity)
     return name
@@ -95,7 +99,7 @@ def run_fold(
         model = external(spec)()
         if model.name != name:
             raise ValueError("同一模型各折的 name 必须相同")
-    examine(data, runs, part, model)
+    examine(data, runs, part, model, external=spec not in BUILTIN)
 
 
 def fingerprint(runs: Path, parts: list[Fold], name: str) -> str:
@@ -160,6 +164,30 @@ def assess(data: Path, runs: Path, parts: list[Fold], spec: str, jobs: int) -> N
     print(f"{name} 成绩单已写入 {path}。", flush=True)
 
 
+def current_cards(runs: Path) -> dict[str, dict]:
+    """未参与本次计算的模型也要符合当前模拟器和试题顺序，才能列入汇总。"""
+    cards = {}
+    for path in sorted((runs / "bench").glob("*/card.json")):
+        name = path.parent.name
+        registry = path.with_name("model.json")
+        identity = json.loads(registry.read_text()) if registry.is_file() else {}
+        valid = identity.get("physics_version") == PHYSICS_VERSION
+        if name in BUILTIN:
+            valid = valid and identity.get("spec") == name
+        else:
+            valid = (
+                valid
+                and identity.get("prediction_order") == EXTERNAL_ORDER
+                and ":" in identity.get("spec", "")
+                and bool(identity.get("sha256"))
+            )
+        if not valid:
+            print(f"{name} 缺少有效登记或版本不同，已跳过旧成绩。")
+            continue
+        cards[name] = json.loads(path.read_text())
+    return cards
+
+
 def run(
     data: Path, runs: Path, model: str | None, jobs: int, timing: dict[str, float]
 ) -> None:
@@ -179,10 +207,7 @@ def run(
         assess(data, runs, parts, spec, jobs)
         timing[spec] = perf_counter() - start
 
-    cards = {
-        p.parent.name: json.loads(p.read_text())
-        for p in sorted((runs / "bench").glob("*/card.json"))
-    }
+    cards = current_cards(runs)
     order = [k for k in BUILTIN if k in cards] + [k for k in cards if k not in BUILTIN]
     output = runs / "check/bench-tables.md"
     output.parent.mkdir(parents=True, exist_ok=True)
