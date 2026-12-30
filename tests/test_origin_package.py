@@ -1,9 +1,11 @@
-"""核对随包报告的人数和名单。"""
+"""核对随包报告的人数、名单和最终网络的保存与重训。"""
+
+from pathlib import Path
 
 import numpy as np
 
 from checks.origin_scores import report_counts
-from percuss.learn.data import Labels
+from percuss.learn.data import Labels, Waves
 
 
 def test_report_counts() -> None:
@@ -24,3 +26,46 @@ def test_report_counts() -> None:
         [counts["coverage"], counts["size"], counts["claim"]],
         [2 / 3, 5 / 3, 2.5 / 3],
     )
+
+
+def test_final_replay(tmp_path: Path) -> None:
+    """短窗和无单位长窗都能从参数精确复原，固定种子重训的每个张量相同。"""
+    import torch
+
+    from percuss.learn.final import Ensemble, fit_all, full_fold
+    from percuss.learn.network import Setting
+    from percuss.learn.validation import Neural
+
+    sites = np.arange(33) % 11
+    y = Labels((sites >= 5).astype(int), sites)
+    test = np.arange(33) >= 3
+    fold = full_fold(test)
+    assert not fold.test.size and np.array_equal(fold.train, np.arange(33))
+    np.testing.assert_array_equal(np.sort(fold.validation), np.flatnonzero(test))
+    rng = np.random.default_rng(123)
+    for length, extra in ((40, 0), (125, 1)):
+        waves = Waves(
+            rng.normal(size=(33, 16, length)).astype(np.float32),
+            rng.normal(size=(33, extra)).astype(np.float32),
+            np.arange(34),
+        )
+        setting = Setting(1, 2)
+        method = Neural(waves, (setting,), 2)
+        fitted = fit_all(method, fold, y, setting, (1.5, 0.85))
+        fitted.save(tmp_path)
+        reloaded = Ensemble.read(tmp_path)
+        np.testing.assert_array_equal(reloaded.predict(waves), fitted.predict(waves))
+        repeated = fit_all(method, fold, y, setting, (1.5, 0.85))
+        assert all(
+            torch.equal(v, repeated.models.state_dict()[k])
+            for k, v in fitted.models.state_dict().items()
+        )
+
+
+def test_gate() -> None:
+    """只在随包流程减线性模型的区间整体小于零时允许训练。"""
+    from checks.origin_final import eligible
+
+    for upper in (-0.001, 0.0, 0.001):
+        result = {"estimate": -0.05, "ci95": [-0.1, upper]}
+        assert eligible({"minus_linear": {"package": {"loss": result}}}) == (upper < 0)

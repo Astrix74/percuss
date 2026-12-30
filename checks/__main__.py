@@ -139,6 +139,7 @@ def main() -> int:
             "value-recheck",
             "origin",
             "origin-shuffle",
+            "origin-final",
         ],
     )
     parser.add_argument("--data", type=Path, default=Path("data"))
@@ -149,14 +150,18 @@ def main() -> int:
     args = parser.parse_args()
     if not args.stage.startswith("origin") and args.jobs > 5:
         parser.error("只有 origin 阶段允许使用六或七个进程。")
-    if args.stage.startswith("origin"):
+    if args.stage == "origin-final":
+        from percuss.learn.final import FINAL_SEED
+
+        seed = FINAL_SEED
+    elif args.stage.startswith("origin"):
         seed = 20261230
     else:
         seed = 20261229 if args.stage.startswith("literature") else 20261227
     with record(
         args.runs / "origin" if args.stage.startswith("origin") else args.runs,
         args.stage,
-        jobs=args.jobs,
+        jobs=1 if args.stage == "origin-final" else args.jobs,
         seed=seed,
         physics_version=batch.PHYSICS_VERSION,
     ) as timing:
@@ -179,10 +184,16 @@ def main() -> int:
             "value-recheck",
             "origin",
             "origin-shuffle",
+            "origin-final",
         ):
             source = args.data / "otva"
             archive = args.archive or source / "PVCVTRawECGData.zip"
             diagnosis = args.diagnosis or source / "Diagnosis.xlsx"
+            if args.stage == "origin-final":
+                from checks.origin_final import final
+
+                final(archive, diagnosis, args.runs / "origin")
+                return 0
             if args.stage == "origin-shuffle":
                 from checks.origin import shuffle_check
                 from percuss.learn.records import dataset

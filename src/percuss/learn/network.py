@@ -107,19 +107,17 @@ def predict(model: Origin, waves: Waves, people: np.ndarray) -> np.ndarray:
     return np.add.reduceat(prob, np.cumsum(counts) - counts, axis=0) / counts[:, None]
 
 
-def train(
+def fit_network(
     waves: Waves,
     people: np.ndarray,
     y: Labels,
-    test: np.ndarray,
     setting: Setting,
     seed: int,
     initial: dict[str, torch.Tensor] | None = None,
-) -> np.ndarray:
+) -> Origin:
     """每轮独立抽每人的一拍，打乱病人后按随包网络的单周期学习率训练。"""
     torch.set_num_threads(1)
     torch.manual_seed(seed)
-    waves = waves.standardized(people)
     batches = max(1, round(len(people) / 64))
     model = Origin(waves.x.shape[2], waves.amplitude.shape[1], initial)
     optimizer = torch.optim.AdamW(model.parameters(), lr=0.002, weight_decay=0.01)
@@ -140,4 +138,19 @@ def train(
             loss(scores, side[batch], site[batch]).backward()
             optimizer.step()
             schedule.step()
+    return model.eval()
+
+
+def train(
+    waves: Waves,
+    people: np.ndarray,
+    y: Labels,
+    test: np.ndarray,
+    setting: Setting,
+    seed: int,
+    initial: dict[str, torch.Tensor] | None = None,
+) -> np.ndarray:
+    """训练和留出预测使用同一组幅度参数。"""
+    waves = waves.standardized(people)
+    model = fit_network(waves, people, y, setting, seed, initial)
     return predict(model, waves, test)
