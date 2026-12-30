@@ -85,6 +85,7 @@ def checks_catalog() -> str:
         ("checks", "命令入口、公用工具与迁移实验"),
         ("checks/simulation", "模拟心跳可信吗？"),
         ("checks/clinical", "只学过虚拟病人的模型在真人上怎样？"),
+        ("checks/cause", "模拟为什么夸大了右侧部位的差别？"),
         ("checks/patients", "一批虚拟病人顶得上多少位真人？"),
         ("checks/origin", "用真人训练能不能更准？"),
         ("checks/bench", "外部模型怎样参加评测？"),

@@ -138,6 +138,34 @@ def gap(args: argparse.Namespace) -> int:
         return 0 if gap(args.runs, *source(args), args.jobs) else 1
 
 
+def cause_options(parser: argparse.ArgumentParser) -> None:
+    """躯干与心脏资料独立于真人原件，允许同时给出两个来源。"""
+    from checks.cause import PARTS
+
+    parser.add_argument(
+        "--part",
+        choices=tuple(PARTS),
+        help="默认全部。" + "，".join(f"{key} {value}" for key, value in PARTS.items()),
+    )
+    parser.add_argument(
+        "--jobs",
+        type=int,
+        choices=range(1, 4),
+        default=3,
+        help="模拟进程数，默认三个。",
+    )
+
+
+def cause(args: argparse.Namespace) -> None:
+    """用公开原件和配对模拟核对部位差别过大的原因。"""
+    from checks.cause.cases import Paths
+    from checks.cause.run import cause
+
+    cause(
+        Paths(args.data or Path("data"), args.runs), *source(args), args.jobs, args.part
+    )
+
+
 def literature(args: argparse.Namespace) -> int:
     """按命令决定是否一并核对支持向量机。"""
     from checks.clinical.literature import literature
@@ -363,6 +391,9 @@ COMMANDS = (
     Command("alarm", "检查哪些方法能提前识别定位错误。", alarm, (data, runs, jobs)),
     Command("results", "从公开原件复算已公布的真人成绩。", results, (public,)),
     Command("gap", "比较真人和虚拟病人的部位差别。", gap, (public, jobs)),
+    Command(
+        "cause", "检查模拟为何夸大右侧部位的差别。", cause, (public, cause_options)
+    ),
     Command("literature", "在同一批人上比较网络和文献公式。", literature, (public,)),
     Command("literature-svm", "在文献对照中加入支持向量机。", literature, (public,)),
     Command("pairs", "生成互动页或单人报告的部位比较表。", pairs, (files, package)),
@@ -444,7 +475,8 @@ def main(argv: list[str] | None = None) -> int:
     """分派一条命令，未通过时保留命令给出的非零退出码。"""
     args = parser().parse_args(argv)
     if (
-        getattr(args, "data", None)
+        args.name != "cause"
+        and getattr(args, "data", None)
         and getattr(args, "archive", None)
         and args.diagnosis
     ):

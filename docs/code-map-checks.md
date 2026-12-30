@@ -50,6 +50,29 @@
 | [`results.py`](../checks/clinical/results.py) | 从公开原始记录重算真人成绩，与仓库里公布的汇总逐项比较。 | — |
 | [`v2.py`](../checks/clinical/v2.py) | 将主模型和只看 V2 的一元逻辑回归在同一批试验病人上配对比较。 | — |
 
+## 模拟为什么夸大了右侧部位的差别？
+
+`checks/cause/`
+
+| 文件 | 职责 | 主要类型及用途 |
+|---|---|---|
+| [`__init__.py`](../checks/cause/__init__.py) | 模拟为什么夸大了右侧部位的差别？用 uv run python -m checks cause 重算 docs/research/site-gap.md 和 fast-layer.md 的表格，汇总见同目录 cause.json。 | — |
+| [`anova.py`](../checks/cause/anova.py) | 同一部位内，起点、解剖和传导各解释多少波形或宽度方差？checks cause --part anova 在留出人群上逐项删除，汇总写入 docs/research/cause.json。 | — |
+| [`cases.py`](../checks/cause/cases.py) | 让摆放、传导和躯干对照使用相同的虚拟病人和起点。checks cause 的逐拍结果只写到 runs/cause/recomputed/。 | [`Paths`](../checks/cause/cases.py#L22)　分开只读的解剖、案例库和本次运行的中间文件。<br>[`Case`](../checks/cause/cases.py#L56)　一位虚拟病人的固定解剖、传导参数、姿势、电极和三组起点。 |
+| [`chest.py`](../checks/cause/chest.py) | 肺和心腔血液怎样放进同一个躯干？checks cause --part torso 用公开 CT 重建肺形，在 runs/cause/recomputed/ 下保存点云。 | — |
+| [`factors.py`](../checks/cause/factors.py) | 固定姿势、电极或传导，比较同一人同一起点的右侧早搏。checks cause --part factors 把配对波形存入 runs/cause/recomputed/factors/。 | — |
+| [`fast_layer.py`](../checks/cause/fast_layer.py) | 哪种快速层规则能同时符合导管测量、阻滞与人群波形？checks cause --part regions 依次比较七组，汇总写到 docs/research/cause.json。 | — |
+| [`learning.py`](../checks/cause/learning.py) | 分清两道题：相同人数下哪组更好学，增加训练人数是否仍有收益。checks cause --part learning 把两种分类器的成绩分别写进 docs/research/cause.json。 | — |
+| [`paired.py`](../checks/cause/paired.py) | 同一个人换了规则会怎样？checks cause 的配对分析按人重抽，保留每次抽到的全部心跳，汇总写到 docs/research/cause.json。 | — |
+| [`population.py`](../checks/cause/population.py) | 人群比例和起点离中心的距离能解释多出的分散吗？checks cause --part population 重加权正式案例库，汇总写到 docs/research/cause.json。 | [`LibrarySample`](../checks/cause/population.py#L14)　保留右侧每拍在案例库中的人和列，按人赋权、按拍取波形和位置。 |
+| [`regions.py`](../checks/cause/regions.py) | 改变快速层后，起搏时长、束支阻滞和人群波形能否同时符合测量？checks cause --part regions 的结果存入 runs/cause/recomputed/regions/。 | — |
+| [`rules.py`](../checks/cause/rules.py) | 哪一片内膜允许早搏进入快速层，速度该怎样分布？checks cause --part regions 用七种图计算激动时间，统计见 docs/research/cause.json。 | [`Entry`](../checks/cause/rules.py#L13)　按心室原始网格和瓣膜距离区分四种进入区域。<br>[`Speed`](../checks/cause/rules.py#L22)　速度分别取定稿范围、稀疏区范围或同一分位的两种速度。<br>[`Rule`](../checks/cause/rules.py#L31)　每组只指定改变的进入范围、速度分布和是否替换浅层心肌。<br>[`Propagation`](../checks/cause/rules.py#L104)　只重建传播图，起搏、正常激动和阻滞沿用正式模拟器。 |
+| [`run.py`](../checks/cause/run.py) | 哪些因素使右侧部位的差别偏大？uv run python -m checks cause 可分项续算配对试验，只把汇总写入 docs/research/cause.json。 | — |
+| [`spread.py`](../checks/cause/spread.py) | 部位名标错能否解释分散，模拟与真人差别的方向是否相同？checks cause --part spread 重建结果页各自的抽样，写入 docs/research/cause.json。 | — |
+| [`stats.py`](../checks/cause/stats.py) | 分开部位之间和同一部位内的分散。checks cause 用同一套真人权重比较各组，在 docs/research/cause.json 只报告汇总。 | [`Spread`](../checks/cause/stats.py#L58)　各部位中心与全体均值之差形成部位间方差，逐拍相对各自中心的偏差形成部位内方差。<br>[`Sample`](../checks/cause/stats.py#L102)　一侧有明确部位的双拍人群，部位顺序与模拟起点一致。<br>[`Cohort`](../checks/cause/stats.py#L121)　保留全部双拍波形与试验组掩码，不保存病人编号。 |
+| [`torso.py`](../checks/cause/torso.py) | 只换躯干电导率，比较均匀组织和同时加入肺与血液。checks cause --part torso 保存两种网格的波形到 runs/cause/recomputed/torso/。 | — |
+| [`volume.py`](../checks/cause/volume.py) | 加入肺和心室血液后，右侧分散是否减小？checks cause --part torso 先核对边界元与两种网格，再把配对差写入 docs/research/cause.json。 | — |
+
 ## 一批虚拟病人顶得上多少位真人？
 
 `checks/patients/`
@@ -115,6 +138,7 @@
 | [`test_bench.py`](../tests/test_bench.py) | 用合成波形检查模型接口、分折、配对比较和断点。 | — |
 | [`test_bench_replay.py`](../tests/test_bench_replay.py) | 用合成权重检查六种内置模型的重放，以及同样大小的常见部位对照。 | — |
 | [`test_benchmark.py`](../tests/test_benchmark.py) | 独立评测的协议契约、手算反例和命令行闭环。 | — |
+| [`test_cause.py`](../tests/test_cause.py) | 用手算例核对部位配平、方差归因和快速层规则。uv run pytest tests/test_cause.py 在终端报告结果，无需真人或网格文件。 | — |
 | [`test_checks_cli.py`](../tests/test_checks_cli.py) | 用 uv run pytest tests/test_checks_cli.py 核对研究命令的帮助和参数边界，结果显示在终端。 | — |
 | [`test_checks_inference.py`](../tests/test_checks_inference.py) | 检查 V2 留一预测和物理不合格时的停止条件。 | — |
 | [`test_checks_physics.py`](../tests/test_checks_physics.py) | 检查物理验收如何决定是否继续和是否输入正常心跳。 | — |
