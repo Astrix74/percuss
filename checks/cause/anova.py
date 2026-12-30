@@ -101,7 +101,5 @@ def analyze(sample: LibrarySample, real: Sample) -> dict:
         result["width"][key]
         for key in ("purkinje", "entry", "delay", "muscle", "plateau")
     )
-    real_sd = widths(real.x[:, :8]).std()
-    result["real_width_variance"] = float(real_sd**2)
-    result["square_of_rounded_sd"] = round(float(real_sd)) ** 2
+    result["real_width_variance"] = float(widths(real.x[:, :8]).var())
     return result

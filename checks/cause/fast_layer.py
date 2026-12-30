@@ -32,14 +32,10 @@ def timing(folder: Path) -> dict:
     septum = np.median(pace[:, :, 2:4] - pace[:, :, 4:5], axis=0)
     result = {}
     for column, rule in enumerate(RULES):
-        # 首轮五组的分侧复核引用了已取整的两项间隔时长，后两组直接读取未取整的起搏结果。
-        middle = septum[column]
-        tail = np.rint(middle) if rule.name in ("A", "B", "C", "C′", "D") else middle
-        delta = np.r_[outflow[column, [0, 2]], tail]
+        delta = np.r_[outflow[column, [0, 2]], septum[column]]
         onset, span, crossing = np.median(pace[:, column, 6:], axis=0)
         result[rule.name] = {
             "width_differences": delta.tolist(),
-            "septal_unrounded": middle.tolist(),
             "rmse": float(np.sqrt(np.mean((delta - [-5, -24, -16, -4]) ** 2))),
             "left_onset": float(onset),
             "left_span": float(span),
