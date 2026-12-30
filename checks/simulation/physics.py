@@ -149,10 +149,11 @@ def pacing_directions(area: np.ndarray) -> dict[str, int | bool]:
     }
 
 
-def morphology(person: Patient) -> dict[str, int | float | bool]:
-    """在同一姿势下做起搏和左右束支阻滞，按导联净面积判定方向。"""
+def pacing_records(
+    person: Patient, graph: Activation
+) -> tuple[list[np.ndarray], list[np.ndarray], int]:
+    """在指定传播图上模拟同一组起搏与束支阻滞，另给出右束支阻滞的末段位置。"""
     heart = person.heart
-    graph = Activation(heart, person.tissue)
     rng = np.random.default_rng(0)
     samples = [
         rng.choice(np.flatnonzero(heart.site == site), 4)
@@ -165,18 +166,30 @@ def morphology(person: Patient) -> dict[str, int | float | bool]:
         return ecg(person.weights, times, person.tissue.slope)
 
     records = [waveform(t) for t in graph.pace(origins)]
+    branches = graph.branches()
+    normal, left, right = [earliest(b) for b in (branches, branches[3:], branches[:3])]
+    ecgs = [waveform(t) for t in (normal, left, right)]
+    end = int(np.quantile(right, 0.98))
+    return records, ecgs, end
+
+
+def morphology(person: Patient) -> dict[str, int | float | bool]:
+    """用正式传播图检查起搏和阻滞。"""
+    return assess(*pacing_records(person, Activation(person.heart, person.tissue)))
+
+
+def assess(
+    records: list[np.ndarray], ecgs: list[np.ndarray], end: int
+) -> dict[str, int | float | bool]:
+    """对正式图和实验图用同一套导联净面积与宽度标准。"""
     area = np.stack([qrs_area(prepare(record).signal) for record in records])
     fraction = []
     for record in records:
         peak = max(0.0, float(record[6].max()))
         fraction.append(peak / (peak - min(0.0, float(record[6].min()))))
-    branches = graph.branches()
-    normal, left, right = [earliest(b) for b in (branches, branches[3:], branches[:3])]
-    ecgs = [waveform(t) for t in (normal, left, right)]
     prepared = [prepare(e, "sinus").signal for e in ecgs]
     base, lb, rb = [duration(wave) for wave in prepared]
     net = qrs_area(prepared[1])
-    end = int(np.quantile(right, 0.98))
     tail = ecgs[2][6, 30 + int(end * 0.6) : 30 + end].sum()
     return {
         **pacing_directions(area),
