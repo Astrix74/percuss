@@ -14,6 +14,7 @@ REPEATS = 20
 FOLDS = 5
 DRAWS = 2000
 PRIMARY = 50
+TRUST = (1.0, 10.0, 100.0, np.inf)
 PENALTIES = (30.0, 100.0, 300.0, 1000.0, 3000.0, 10000.0, 30000.0, np.inf)
 SITE_SIZES = (12, 25, 50, 100)
 SIDE_SIZES = (12, 25, 50, 100, 200)
@@ -84,9 +85,12 @@ def fit(
     s: np.ndarray | None,
     z: np.ndarray | None,
     penalty: float,
+    trust: float = 1.0,
 ) -> tuple[float, np.ndarray, np.ndarray | None]:
-    """最小化带惩罚的损失，返回网络系数、截距和波形权重。惩罚为无穷大时关闭波形修正。"""
+    """最小化带惩罚的损失，返回网络系数、截距和波形权重。惩罚为无穷大时关闭对应的一项。"""
     n, k = len(y), len(offset)
+    if s is not None and not np.isfinite(trust):
+        s = None
     if z is not None and not np.isfinite(penalty):
         z = None
     if s is None and z is None:
@@ -94,6 +98,7 @@ def fit(
     truth = np.eye(k)[y]
     rows = np.zeros((n, k)) if s is None else s
     # 按各方向的大小缩放未知数，只加快收敛，不改变最优解。
+    hold = trust if s is not None else 1.0
     step = None if z is None else 1 / np.sqrt((z**2).sum(0) / k + penalty)
 
     def objective(theta: np.ndarray) -> tuple[float, np.ndarray]:
@@ -105,9 +110,9 @@ def fit(
             w = theta[k + 1 :].reshape(-1, k) * step[:, None]
             logits = logits + z @ w
         logp = log_softmax(logits, axis=1)
-        value = -logp[np.arange(n), y].sum() + 0.5 * (h * h + b @ b)
+        value = -logp[np.arange(n), y].sum() + 0.5 * (hold * h * h + b @ b)
         error = np.exp(logp) - truth
-        grad = [np.array([(error * rows).sum() + h]), error.sum(0) + b]
+        grad = [np.array([(error * rows).sum() + hold * h]), error.sum(0) + b]
         if z is not None and step is not None and w is not None:
             value += 0.5 * penalty * (w**2).sum()
             grad.append(((z.T @ error + penalty * w) * step[:, None]).ravel())
@@ -150,34 +155,45 @@ def predict(
 
 
 def learn(group: Group, arm: Arm, train: np.ndarray, test: np.ndarray) -> np.ndarray:
-    """只看训练者的标签，先在他们内部选惩罚，再给考试者打分。"""
+    """只看训练者的标签，在他们内部先选网络答案的惩罚，再选波形的惩罚，然后给考试者打分。"""
     y, k = group.y, group.classes
     s = None if arm.score is None else group.scores[arm.score]
     x = None if arm.feature is None else group.features[arm.feature]
 
-    def run(a: np.ndarray, b: np.ndarray, penalties: tuple[float, ...]) -> list:
-        """同一批人只求一次方向，依次试各档惩罚。"""
+    def run(
+        a: np.ndarray, b: np.ndarray, options: list[tuple[float, float]], wave: bool
+    ) -> list[np.ndarray]:
+        """用 a 组学习、给 b 组打分，依次试各组惩罚。尺度和方向都只由 a 组决定。"""
         offset = frequency(y[a], k)
-        basis = None if x is None else Basis.of(x[a])
-        za = None if x is None or basis is None else basis.apply(x[a])
-        zb = None if x is None or basis is None else basis.apply(x[b])
-        sa, sb = (None, None) if s is None else (s[a], s[b])
+        sa = sb = za = zb = None
+        if s is not None:
+            size = max(float(np.sqrt((s[a] ** 2).mean())), 1e-9)
+            sa, sb = s[a] / size, s[b] / size
+        if x is not None and wave:
+            basis = Basis.of(x[a])
+            za, zb = basis.apply(x[a]), basis.apply(x[b])
         return [
-            predict(offset, fit(y[a], offset, sa, za, p), sb, zb, len(b))
-            for p in penalties
+            predict(offset, fit(y[a], offset, sa, za, penalty, trust), sb, zb, len(b))
+            for trust, penalty in options
         ]
 
-    if x is None:
-        return run(train, test, (np.inf,))[0]
-    total = np.zeros(len(PENALTIES))
-    # train 的次序已经随机，不再打乱，所有做法使用相同的内部分组。
-    for a, b in KFold(min(FOLDS, len(train))).split(train):
-        answers = run(train[a], train[b], PENALTIES)
-        truth = y[train[b]]
-        total += [-p[np.arange(len(truth)), truth].sum() for p in answers]
-    # 并列时取更强的惩罚，偏向少用真人波形。
-    best = len(total) - 1 - int(total[::-1].argmin())
-    return run(train, test, (PENALTIES[best],))[0]
+    def choose(options: list[tuple[float, float]], wave: bool) -> tuple[float, float]:
+        """按内部五折的总损失挑选，并列时取靠后的更强惩罚。"""
+        total = np.zeros(len(options))
+        # train 的次序已经随机，不再打乱，所有做法使用相同的内部分组。
+        for a, b in KFold(min(FOLDS, len(train))).split(train):
+            truth = y[train[b]]
+            answers = run(train[a], train[b], options, wave)
+            total += [-p[np.arange(len(truth)), truth].sum() for p in answers]
+        return options[len(total) - 1 - int(total[::-1].argmin())]
+
+    trust = np.inf
+    if s is not None:
+        trust, _ = choose([(t, np.inf) for t in TRUST], False)
+    penalty = np.inf
+    if x is not None:
+        _, penalty = choose([(trust, p) for p in PENALTIES], True)
+    return run(train, test, [(trust, penalty)], x is not None)[0]
 
 
 def shuffled(group: Group, rng: np.random.Generator) -> Group:

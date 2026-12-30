@@ -29,7 +29,7 @@ def test_fit_is_the_optimum() -> None:
     basis = pv.Basis.of(group.features["wave"])
     s, z = group.scores["virtual"], basis.apply(group.features["wave"])
     offset = pv.frequency(y, k)
-    h, b, w = pv.fit(y, offset, s, z, 30.0)
+    h, b, w = pv.fit(y, offset, s, z, 30.0, 10.0)
     assert w is not None
 
     def value(h: float, b: np.ndarray, w: np.ndarray) -> float:
@@ -37,7 +37,7 @@ def test_fit_is_the_optimum() -> None:
         logits = offset + b + h * s + z @ w
         logits = logits - np.log(np.exp(logits).sum(1, keepdims=True))
         data = -logits[np.arange(len(y)), y].sum()
-        return data + 0.5 * (h * h + b @ b) + 15.0 * (w**2).sum()
+        return data + 0.5 * (10 * h * h + b @ b) + 15.0 * (w**2).sum()
 
     best = value(h, b, w)
     rng = np.random.default_rng(1)
@@ -55,6 +55,20 @@ def test_closed_terms_leave_frequency() -> None:
     assert pv.fit(y, offset, None, np.ones((3, 1)), np.inf)[2] is None
     wrong = -10 * np.eye(3)[y]
     assert pv.fit(y, offset, wrong, None, np.inf)[0] == 0
+    assert pv.fit(y, offset, -wrong, None, np.inf, np.inf)[0] == 0
+
+
+def test_score_units_do_not_matter() -> None:
+    """网络分数整体放大一百倍，给考试者的概率不变。"""
+    group = people(1, 1)
+    large = replace(group, scores={"virtual": 100 * group.scores["virtual"]})
+    train, test = np.arange(40), np.arange(60, 90)
+    for name in ("virtual", "both"):
+        np.testing.assert_allclose(
+            pv.learn(group, pv.ARMS[name], train, test),
+            pv.learn(large, pv.ARMS[name], train, test),
+            atol=1e-6,
+        )
 
 
 def test_missing_site_stays_finite() -> None:
