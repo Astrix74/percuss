@@ -66,11 +66,11 @@ def packaged() -> list[torch.nn.Sequential]:
     return models
 
 
-def untrained() -> list[torch.nn.Sequential]:
-    """同样结构、只有随机初值的五个网络，用来分开网络结构和虚拟病人的作用。"""
+def untrained(group: int = 0) -> list[torch.nn.Sequential]:
+    """同样结构、只有随机初值的五个网络，用来分开网络结构和虚拟病人的作用。group 选另一组初值。"""
     models = []
     for i in range(5):
-        torch.manual_seed(20261230 + i)
+        torch.manual_seed(20261230 + 100 * group + i)
         models.append(network().eval())
     return models
 
@@ -128,6 +128,7 @@ def real_groups(archive: Path, diagnosis: Path) -> dict[str, Group]:
             test[right],
             {"virtual": right_scores(patches[right])},
             {k: v[right] for k, v in features.items()},
+            np.flatnonzero(right),
         ),
         "side": Group(
             (~rows["left"]).astype(int),

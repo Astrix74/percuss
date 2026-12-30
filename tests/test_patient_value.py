@@ -9,6 +9,7 @@ import pytest
 
 from checks import patient_value as pv
 from checks.patient_groups import formula, log_scores
+from checks.patient_recheck import relearn
 
 
 def people(
@@ -96,6 +97,20 @@ def test_exam_labels_are_hidden() -> None:
         assert np.array_equal(
             pv.learn(group, arm, train, test), pv.learn(other, arm, train, test)
         )
+
+
+@pytest.mark.parametrize("signal", [1.0, -3.0])
+@pytest.mark.parametrize("name", ["real", "virtual", "both"])
+def test_two_solvers_agree(name: str, signal: float) -> None:
+    """两套求解给同一批人相同的损失，包括信息全部关闭和网络答案有害的情形。"""
+    group = people(signal, 0.5)
+    rng = np.random.default_rng(3)
+    order = rng.permutation(len(group.y))
+    train, test = order[:12], order[-30:]
+    p = pv.learn(group, pv.ARMS[name], train, test)
+    first = -p[np.arange(len(test)), group.y[test]]
+    second = relearn(group, pv.ARMS[name], train, test)
+    np.testing.assert_allclose(first, second, atol=1e-3)
 
 
 def test_shuffle_keeps_groups_apart() -> None:

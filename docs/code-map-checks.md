@@ -26,7 +26,8 @@
 | [`literature.py`](../checks/literature.py) | 按两份事后方案，在相同病例上比较公开公式和模拟训练的左右分类器。 | — |
 | [`pairs.py`](../checks/pairs.py) | 从模拟检验和公开的真人记录生成两页共用的部位比较汇总。 | — |
 | [`patient_groups.py`](../checks/patient_groups.py) | 为“虚拟病人值多少真人”组好彩排卷和真人卷，运行后只保存汇总。 | — |
-| [`patient_value.py`](../checks/patient_value.py) | 回答一批虚拟病人顶得上多少位真人，规则见 docs/research/patient-value-plan.md。 | [`Group`](../checks/patient_value.py#L24)　一道考题的全部病人。scores 和 features 按名称存放不同来源，行号与病人一致。<br>[`Arm`](../checks/patient_value.py#L39)　一种做法打开哪一份网络答案、哪一份波形，None 表示关闭。<br>[`Basis`](../checks/patient_value.py#L56)　把波形标准化后换到训练样本张成的空间，结果相同而未知数更少。 |
+| [`patient_recheck.py`](../checks/patient_recheck.py) | 复核虚拟病人的价值，另写一套求解，并用多组随机初值重复网络对照。 | — |
+| [`patient_value.py`](../checks/patient_value.py) | 回答一批虚拟病人顶得上多少位真人，规则见 docs/research/patient-value-plan.md。 | [`Group`](../checks/patient_value.py#L24)　一道考题的全部病人。scores 和 features 按名称存放不同来源，行号与病人一致。<br>[`Arm`](../checks/patient_value.py#L43)　一种做法打开哪一份网络答案、哪一份波形，None 表示关闭。<br>[`Basis`](../checks/patient_value.py#L60)　把波形标准化后换到训练样本张成的空间，结果相同而未知数更少。 |
 | [`physics.py`](../checks/physics.py) | 复核解析解、两种独立场算法、刚体旋转和全部心脏的起搏形态。 | — |
 | [`plots.py`](../checks/plots.py) | 生成本地逐例分拍核查图和模拟、真人中位波形对照。 | — |
 | [`published.py`](../checks/published.py) | 把重算的汇总与仓库里公布的数字逐项比较，供真人成绩、文献对照和部位差别检查共用。 | — |

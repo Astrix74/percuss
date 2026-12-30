@@ -136,6 +136,7 @@ def main() -> int:
             "literature-svm",
             "value-rehearsal",
             "value",
+            "value-recheck",
         ],
     )
     parser.add_argument("--data", type=Path, default=Path("data"))
@@ -161,10 +162,22 @@ def main() -> int:
 
             rehearse(args.runs, args.runs / "check/patient-rehearsal.json", args.jobs)
             return 0
-        if args.stage in ("results", "gap", "literature", "literature-svm", "value"):
+        if args.stage in (
+            "results",
+            "gap",
+            "literature",
+            "literature-svm",
+            "value",
+            "value-recheck",
+        ):
             source = args.data / "otva"
             archive = args.archive or source / "PVCVTRawECGData.zip"
             diagnosis = args.diagnosis or source / "Diagnosis.xlsx"
+            if args.stage == "value-recheck":
+                from checks.patient_recheck import recheck
+
+                out = args.runs / "check/patient-recheck.json"
+                return 0 if recheck(archive, diagnosis, out, args.jobs) else 1
             if args.stage == "value":
                 from checks.patient_groups import value
 

@@ -126,11 +126,11 @@ def worth() -> None:
     rows = {
         "real": ("只用真人", REAL),
         "both": ("真人加虚拟病人", SIMULATED),
-        "untrained": ("真人加没训练过的网络", "#1baf7a"),
+        "formula": ("只用公式（仅左右）", "#1baf7a"),
     }
     titles = {
         "site": ("a", "右侧六个部位：加虚拟病人几乎不变", "151 人"),
-        "side": ("b", "左右：约 50 位真人后不再有好处", "234 人"),
+        "side": ("b", "左右：真人很少时有好处，公式也能做到", "234 人"),
     }
     figure, axes = plt.subplots(1, 2, figsize=(9.2, 3.5), gridspec_kw={"wspace": 0.3})
     for ax, (task, (letter, title, people)) in zip(axes, titles.items(), strict=True):
@@ -140,6 +140,8 @@ def worth() -> None:
             y = [row["arms"]["frequency"]["loss"] for row in curve]
             ax.plot(n, y, color=SOFT, lw=1.2, ls=DASH, label="只按常见程度猜")
         for name, (text, color) in rows.items():
+            if name not in curve[0]["arms"]:
+                continue
             y = [row["arms"][name]["loss"] for row in curve]
             ax.plot(
                 n, y, color=color, lw=1.6, marker="o", ms=5, mec="white", label=text
@@ -150,10 +152,14 @@ def worth() -> None:
         ax.set_xlabel("用来学习的真人数量（对数刻度）")
         ax.set_ylabel(f"平均损失，越低越好（{people}）")
         head(ax, letter, title)
-    handles, names = axes[0].get_legend_handles_labels()
+    # 两幅图的线不完全相同，合并后每条只列一次。
+    entries: dict[str, Line2D] = {}
+    for ax in axes:
+        for handle, text in zip(*ax.get_legend_handles_labels(), strict=True):
+            entries.setdefault(text, handle)
     figure.legend(
-        handles,
-        names,
+        list(entries.values()),
+        list(entries),
         loc="lower center",
         bbox_to_anchor=(0.5, -0.12),
         ncol=4,

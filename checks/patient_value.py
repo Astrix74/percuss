@@ -22,12 +22,16 @@ SIDE_SIZES = (12, 25, 50, 100, 200)
 
 @dataclass(frozen=True)
 class Group:
-    """一道考题的全部病人。scores 和 features 按名称存放不同来源，行号与病人一致。"""
+    """一道考题的全部病人。scores 和 features 按名称存放不同来源，行号与病人一致。
+
+    rows 是这些病人在全部双拍真人中的行号，补做对照时用来取同一批人。
+    """
 
     y: np.ndarray
     test: np.ndarray
     scores: dict[str, np.ndarray]
     features: dict[str, np.ndarray]
+    rows: np.ndarray | None = None
 
     @property
     def classes(self) -> int:
