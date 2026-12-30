@@ -101,6 +101,7 @@ uv run python -m checks results
 uv run python -m checks literature
 uv run python -m checks literature-svm
 uv run python -m checks gap
+uv run python -m checks split-unit
 uv run python -m checks pairs --archive data/otva/PVCVTRawECGData.zip --diagnosis data/otva/Diagnosis.xlsx
 uv run python -m checks figures
 ```
@@ -109,6 +110,7 @@ uv run python -m checks figures
 |---|---|
 | `literature` | 只需原始两份文件。历史左右人数一致后，计算两条论文公式，写 `runs/check/literature.json`。 |
 | `literature-svm` | 另需正式 4500 人库。包括上项及支持向量机对照，写 `runs/check/literature-svm.json`。见[方案与比较](../research/comparisons.md)。 |
+| `split-unit` | 只需两份公开原件，比较按人和按心搏分折。试验组始终在训练侧，只知道左右的人不参与部位分类。参数见 `--help`，逐拍结果在 `runs/origin/split-unit/`，汇总见 `docs/research/split-unit.json`。 |
 | `gap` | 另需正式模拟库。合并两组真人查找差距，核对 `docs/numbers.json` 中的探索结果。 |
 | `uv run python -m checks pairs` | 需五折模拟考试产物，显式提供两份文件才重算真人部分。省略参数时复用已公布的真人汇总。两种用法都会重写 `src/percuss/viewer/pairs.json`，改动后按[贡献指南](../../CONTRIBUTING.md)重建网页。 |
 | `figures` | 从现有汇总重画图 2–4，图 1 还需要平均心脏缓存、原始网格与躯干、正式训练的 atlas 和 `viewer/explore.bin`。需要中文字体和可用的离屏渲染环境。覆盖 `docs/figures/` 中四张图。 |

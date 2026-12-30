@@ -138,6 +138,20 @@ def gap(args: argparse.Namespace) -> int:
         return 0 if gap(args.runs, *source(args), args.jobs) else 1
 
 
+def three_jobs(parser: argparse.ArgumentParser) -> None:
+    """控制分组和配对模拟的并行度。"""
+    parser.add_argument(
+        "--jobs", type=int, choices=range(1, 4), default=3, help="最多三个并行进程。"
+    )
+
+
+def split_unit(args: argparse.Namespace) -> None:
+    """单独比较按人与按心搏分折。"""
+    from checks.origin.split_unit import split_unit
+
+    split_unit(*source(args), args.runs / "origin/split-unit", args.jobs)
+
+
 def cause_options(parser: argparse.ArgumentParser) -> None:
     """躯干与心脏资料独立于真人原件，允许同时给出两个来源。"""
     from checks.cause import PARTS
@@ -147,13 +161,7 @@ def cause_options(parser: argparse.ArgumentParser) -> None:
         choices=tuple(PARTS),
         help="默认全部。" + "，".join(f"{key} {value}" for key, value in PARTS.items()),
     )
-    parser.add_argument(
-        "--jobs",
-        type=int,
-        choices=range(1, 4),
-        default=3,
-        help="模拟进程数，默认三个。",
-    )
+    three_jobs(parser)
 
 
 def cause(args: argparse.Namespace) -> None:
@@ -416,6 +424,12 @@ COMMANDS = (
         "打乱训练标签，复核起点网络的对照成绩。",
         shuffle,
         (public, origin_jobs),
+    ),
+    Command(
+        "split-unit",
+        "比较按人与按心搏分折的部位准确率。",
+        split_unit,
+        (public, three_jobs),
     ),
     Command("origin-final", "用全部双拍记录挑选并训练随包模型。", final, (public,)),
     Command("bench-demo", "从模拟考试提取小考场的示例。", demo, (runs,)),

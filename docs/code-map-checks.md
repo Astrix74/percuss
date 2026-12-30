@@ -97,6 +97,7 @@
 | [`run.py`](../checks/origin/run.py) | 从公开原件重建双拍人群，核对随包模型，再按折运行可续算的训练。 | — |
 | [`scores.py`](../checks/origin/scores.py) | 汇总留出概率，在每人五次损失取平均后按人配对重抽。 | — |
 | [`selection.py`](../checks/origin/selection.py) | 只按训练折内的留出概率挑选方法，再把所选规则应用到外折。 | — |
+| [`split_unit.py`](../checks/origin/split_unit.py) | 只把分折单位从人换成心搏，首选准确率差多少？ | [`Beats`](../checks/origin/split_unit.py#L33)　每一行是一拍，标签和试验组标记仍按人保存。 |
 | [`transfer.py`](../checks/origin/transfer.py) | 从选中的早搏构造两种十秒输入，为固定网络和五个随机网络缓存无标签特征。 | [`FeatureChoice`](../checks/origin/transfer.py#L116)　两个输入形式在相同内折上竞争，随机网络先平均概率再选形式。 |
 
 ## 外部模型怎样参加评测？
@@ -170,6 +171,7 @@
 | [`test_signal.py`](../tests/test_signal.py) | 合成提前的宽心跳，检查噪声、单次出现和长间歇对分拍的影响。 | — |
 | [`test_simulate.py`](../tests/test_simulate.py) | 检查虚拟病人的抽样顺序和案例库的版本隔离。 | — |
 | [`test_sources.py`](../tests/test_sources.py) | 检查断点续传与压缩包成员的路径限制。 | — |
+| [`test_split_unit.py`](../tests/test_split_unit.py) | 用 uv run pytest tests/test_split_unit.py 核对分折、标签置换和两种准确率，不读取真人记录。 | — |
 | [`test_study.py`](../tests/test_study.py) | 真人记录的核对、配对抽样和评分边界。只用临时目录与合成数据。 | — |
 | [`test_transfer.py`](../tests/test_transfer.py) | 用手算分布、小型交叉模拟和伪造输入核对迁移诊断与运行锁。 | — |
 | [`test_transfer_grid.py`](../tests/test_transfer_grid.py) | 用无临床答案的合成输入核对训练、冻结校准、逆置换与跨折汇总。 | — |
