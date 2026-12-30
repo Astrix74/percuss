@@ -28,6 +28,7 @@ RIGHT = DETAILED[DETAILED >= 6]
 LEARNERS = [6, 18, 6, 7, 7, 7]
 EXAMINEES = [20, 52, 18, 20, 24, 17]
 YOSHIDA = 1.5
+WAVE_NOISE, SCORE_NOISE = 2.8, 8.7
 
 
 def log_scores(p: np.ndarray) -> np.ndarray:
@@ -162,13 +163,12 @@ def rehearsal_groups(runs: Path, seed: int) -> dict[str, Group]:
     test = np.repeat([False, True], [sum(LEARNERS), sum(EXAMINEES)])
     feature = {"wave": x[rows].reshape(len(rows), -1).astype(float)}
     full = s[rows]
-    # 四分之三的人互换网络答案，模拟网络只对少数人有用的情形。
-    quarter = full.copy()
-    lost = rng.permutation(len(rows))[len(rows) // 4 :]
-    quarter[lost] = full[np.roll(lost, 1)]
+    # 加噪声后，两种信息单独使用时的好处与已知的真人情况相近。
+    hazy = {"wave": feature["wave"] + rng.normal(0, WAVE_NOISE, feature["wave"].shape)}
+    faint = {"virtual": full + rng.normal(0, SCORE_NOISE, full.shape)}
     return {
         "full": Group(wanted, test, {"virtual": full}, feature),
-        "quarter": Group(wanted, test, {"virtual": quarter}, feature),
+        "realistic": Group(wanted, test, faint, hazy),
     }
 
 
