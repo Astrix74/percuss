@@ -188,11 +188,12 @@ class Neural:
 
 @dataclass(frozen=True)
 class Prediction:
-    """保留外折联合概率、训练折学到的分界与设置。"""
+    """保留内外折联合概率、训练折学到的分界与设置。"""
 
     prob: np.ndarray
     threshold: float
     settings: tuple[float, ...]
+    validation: np.ndarray
 
 
 def threshold(p: np.ndarray, left: np.ndarray) -> float:
@@ -214,4 +215,4 @@ def evaluate(
     y = labels.take(rows)
     result = method.fit(fold, y)
     cut = threshold(result.validation[:, :5].sum(1), y.side[fold.validation] == 0)
-    return Prediction(result.prob, cut, result.settings)
+    return Prediction(result.prob, cut, result.settings, result.validation)

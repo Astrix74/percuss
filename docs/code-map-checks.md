@@ -28,6 +28,7 @@
 | [`origin_founder.py`](../checks/origin_founder.py) | 按 ECGFounder 的十二导联实现提取分类前特征，原作者为 Shenda Hong 等。 | [`Conv`](../checks/origin_founder.py#L40)　两端补零，使卷积后时间长度等于原长除以步长向上取整。<br>[`Block`](../checks/origin_founder.py#L62)　每个残差块有三层卷积和通道门控。按作者设置，保留归一化参数但前向不用。<br>[`Stage`](../checks/origin_founder.py#L90)　一段包含若干同宽残差块。<br>[`Founder`](../checks/origin_founder.py#L108)　固定十二导联的七段网络，直接输出分类层之前的 1024 个数。 |
 | [`origin_models.py`](../checks/origin_models.py) | 给同一批训练者拟合频率、公式、线性对照和两种小网络。 | [`Regression`](../checks/origin_models.py#L19)　按三个输出分别拟合，未提供特征时只看人数。公式只拟合左右。<br>[`Average`](../checks/origin_models.py#L89)　对独立拟合的五组随机特征取联合概率平均。 |
 | [`origin_scores.py`](../checks/origin_scores.py) | 汇总留出概率，在每人五次损失取平均后按人配对重抽。 | — |
+| [`origin_selection.py`](../checks/origin_selection.py) | 只按训练折内的留出概率挑选方法，再把所选规则应用到外折。 | — |
 | [`origin_transfer.py`](../checks/origin_transfer.py) | 从选中的早搏构造两种十秒输入，为固定网络和五个随机网络缓存无标签特征。 | [`FeatureChoice`](../checks/origin_transfer.py#L113)　两个输入形式在相同内折上竞争，随机网络先平均概率再选形式。 |
 | [`pairs.py`](../checks/pairs.py) | 从模拟检验和公开的真人记录生成两页共用的部位比较汇总。 | — |
 | [`patient_groups.py`](../checks/patient_groups.py) | 为“虚拟病人值多少真人”组好彩排卷和真人卷，运行后只保存汇总。 | — |
@@ -82,6 +83,7 @@
 | [`test_metrics.py`](../tests/test_metrics.py) | 检查按病人重抽的配对区间、并列处理和带权中位数。 | — |
 | [`test_origin.py`](../tests/test_origin.py) | 用合成波形检查分层损失、逐人学习以及留出标签隔离。 | — |
 | [`test_origin_founder.py`](../tests/test_origin_founder.py) | 离线核对十二导联预处理、权重边界、输入选取和留出标签隔离。 | — |
+| [`test_origin_selection.py`](../tests/test_origin_selection.py) | 用已知答案检查内折挑选、并列次序、联合概率平均和外折隔离。 | — |
 | [`test_pairs.py`](../tests/test_pairs.py) | 用模拟记录和公开汇总独立核对部位比较，不读取真人留档。 | — |
 | [`test_pairs_browser.py`](../tests/test_pairs_browser.py) | 在断网浏览器中核对两个页面的部位表、区间、候选标记和可读性。 | — |
 | [`test_papers.py`](../tests/test_papers.py) | 用合成波形独立核对两条文献公式、配对比较与缺测处理。 | — |

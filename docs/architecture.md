@@ -153,7 +153,9 @@ flowchart TD
 
 把[指定版本的十二导联权重](https://huggingface.co/PKUDigitalHealth/ECGFounder/tree/d9b1793951b2342f5f7e84f1ac03cd37f8a08724)放入 `runs/models/ecgfounder/12_lead_ECGFounder.pth`。`checks/origin_founder.py` 首次核对字节数和 SHA-256，限制反序列化类型，逐层核对后只另存参数。后续只读取校验过的 safetensors。
 
-运行 `uv run python -m checks origin --archive <压缩包> --diagnosis <诊断表> --jobs 5`。中间数组和逐人预测只保存在 `runs/origin/`。每种分法分别计算指标，命中数取五次平均，损失先按人平均再配对重抽。部位列依次对应 `anatomy/sites.py` 的 `DETAILED`。结果只用于本院人群的交叉验证。
+`checks/origin_selection.py` 只用训练折里检验组的内折留出概率和标签挑选方法。每个外折的缓存用 `validation_rows` 和 `validation` 保存内折行号和十一部位联合概率。选定方法后再读取外折概率，分别保存候选 6（`candidate6`）和整套流程（`procedure`）的预测。
+
+运行 `uv run python -m checks origin --archive <压缩包> --diagnosis <诊断表> --jobs 7`。以一种方法的一个外折为单位分派任务，最多七个进程，每个进程一个线程。中间数组和逐人预测只保存在 `runs/origin/`。每种分法分别计算指标，命中数取五次平均，损失先按人平均再配对重抽。部位列依次对应 `anatomy/sites.py` 的 `DETAILED`。结果只用于本院人群的交叉验证。
 
 ## 考试与真人检验
 

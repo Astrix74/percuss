@@ -131,7 +131,7 @@
 | [`data.py`](../src/percuss/learn/data.py) | 将两种长度的心跳按人排列，标签与波形分开传递。 | [`Labels`](../src/percuss/learn/data.py#L12)　左右分别记作零和一。部位按十一类的列号编码，未知为负一。<br>[`Waves`](../src/percuss/learn/data.py#L24)　每人连续存放若干对心跳，起止下标由累计拍数确定。<br>[`Dataset`](../src/percuss/learn/data.py#L73)　按相同行号保存两种输入、学习标签、检验组标记与使用中位早搏的人数。 |
 | [`network.py`](../src/percuss/learn/network.py) | 用两类心跳学习左右和同侧部位，每轮每人只贡献一次损失。 | [`Setting`](../src/percuss/learn/network.py#L15)　一次小网络训练的扰动倍数、轮数和单周期峰值学习率。<br>[`Origin`](../src/percuss/learn/network.py#L23)　沿用随包网络的卷积层，将可选的幅度信息和卷积输出一起交给全连接层。 |
 | [`records.py`](../src/percuss/learn/records.py) | 从两份公开原件生成同一批人的短窗、逐拍长窗和分层标签。 | — |
-| [`validation.py`](../src/percuss/learn/validation.py) | 按人分内外折，训练折内选择网络设置、温度与判左右的分界线。 | [`Fold`](../src/percuss/learn/validation.py#L19)　外折用总表行号，内折只用训练表的局部行号。<br>[`Fit`](../src/percuss/learn/validation.py#L48)　保存按内折顺序的留出概率、外折概率和选定的训练设置。<br>[`Method`](../src/percuss/learn/validation.py#L56)　模型只能接收外折训练标签，输出十一列联合概率。<br>[`Neural`](../src/percuss/learn/validation.py#L118)　内折用同一个随机起点比较各设置，外折用多个独立种子平均。<br>[`Prediction`](../src/percuss/learn/validation.py#L190)　保留外折联合概率、训练折学到的分界与设置。 |
+| [`validation.py`](../src/percuss/learn/validation.py) | 按人分内外折，训练折内选择网络设置、温度与判左右的分界线。 | [`Fold`](../src/percuss/learn/validation.py#L19)　外折用总表行号，内折只用训练表的局部行号。<br>[`Fit`](../src/percuss/learn/validation.py#L48)　保存按内折顺序的留出概率、外折概率和选定的训练设置。<br>[`Method`](../src/percuss/learn/validation.py#L56)　模型只能接收外折训练标签，输出十一列联合概率。<br>[`Neural`](../src/percuss/learn/validation.py#L118)　内折用同一个随机起点比较各设置，外折用多个独立种子平均。<br>[`Prediction`](../src/percuss/learn/validation.py#L190)　保留内外折联合概率、训练折学到的分界与设置。 |
 
 ## 十一、接入和比较模型
 

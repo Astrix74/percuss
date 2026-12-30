@@ -160,13 +160,33 @@ def selections(root: Path, name: str) -> dict:
     }
 
 
+def verify_previous(root: Path, out: Path, data: Dataset, names: list[str]) -> None:
+    """上一轮有预测时逐位核对整套数组，任何差异都在写入新成绩前报错。"""
+    if not any((out / f"{name}.npz").exists() for name in names):
+        return
+    for name in names:
+        current = collect(root, "folds", data, name, REPEATS)
+        with np.load(out / f"{name}.npz", allow_pickle=False) as previous:
+            for key, value in current.items():
+                old = previous[key]
+                if (
+                    old.shape != value.shape
+                    or old.dtype != value.dtype
+                    or old.tobytes() != value.tobytes()
+                ):
+                    raise ValueError(f"{name} 的 {key} 与上一轮不一致。")
+    print(f"{len(names)} 种方法的预测与上一轮逐位一致。", flush=True)
+
+
 def summarize(root: Path, out: Path, data: Dataset, names: list[str]) -> dict:
     """写出复算所需的数值数组，只返回汇总数字。"""
     y = data.labels.take(np.flatnonzero(data.test))
     results = {}
     for name in names:
         values = collect(root, "folds", data, name, REPEATS)
-        save(out / f"{name}.npz", **values)
+        path = out / f"{name}.npz"
+        if name in ("candidate6", "procedure") or not path.exists():
+            save(path, **values)
         results[name] = metrics(values, y)
 
     def paired(name: str, reference: str) -> dict:

@@ -1,23 +1,26 @@
 """从公开原件重建双拍人群，核对随包模型，再按折运行可续算的训练。"""
 
 import hashlib
+import json
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from time import perf_counter
 
 import numpy as np
 import torch
 
-from checks.origin_models import OPTIONS, SEEDS, Regression, methods
-from checks.origin_scores import REPEATS, collect, shuffled, summarize
+from checks.origin_models import methods
+from checks.origin_scores import REPEATS, summarize, verify_previous
+from checks.origin_selection import selection
 from checks.origin_transfer import additional, prepare_features
 from percuss.anatomy.sites import PATCH_LEFT
 from percuss.infer.bundle import MODEL, calibration, verify
 from percuss.infer.folds import predict
 from percuss.learn.data import Dataset, Labels, Waves
 from percuss.learn.records import dataset
-from percuss.learn.validation import Neural, evaluate, folds
+from percuss.learn.validation import evaluate, folds
 from percuss.metrics.classification import binary_loss, detailed, nll
 from percuss.run import save, write_json
 
@@ -108,68 +111,84 @@ def cache(root: Path, data: Dataset, features: Path) -> Path:
     return directory
 
 
-def worker(
-    root: Path, phase: str, repeat: int, index: int, jobs: int, features: Path
-) -> None:
-    """进程间只传工作目录和分工，每种方法每个外折完成即落盘。"""
+def tasks(names: list[str], start: int, stop: int) -> list[tuple[str, int, int]]:
+    """把每一种方法的每个外折作为单独任务，长任务排在前面。"""
+    early = ("candidate2", "candidate1", "candidate3")
+    order = [k for k in early if k in names] + [k for k in names if k not in early]
+    return [
+        (name, r, i) for name in order for r in range(start, stop) for i in range(5)
+    ]
+
+
+def worker(root: Path, features: Path, queue: Path, start: int, stop: int) -> None:
+    """每个进程只准备一次模型，领取一个任务便完成一份内外折预测。"""
     torch.set_num_threads(1)
     data = load(root / "data.npz")
-    models = (
-        {"frequency": Regression(), "shuffled": Neural(data.short, OPTIONS, SEEDS)}
-        if phase == "shuffle"
-        else {**methods(data), **additional(data, features)}
-    )
-    for i, fold in enumerate(folds(data.test, repeat)):
-        if i % jobs != index:
+    models = {**methods(data), **additional(data, features)}
+    splits = {r: list(folds(data.test, r)) for r in range(start, stop)}
+    for name, r, i in tasks(list(models), start, stop):
+        # 删除待办标记是原子操作。进程中断后，下一次只为缺少结果的任务重新建标记。
+        try:
+            (queue / f"{name}-{r}-{i}").unlink()
+        except FileNotFoundError:
             continue
-        for name, model in models.items():
-            path = root / phase / f"{repeat}-{i}" / f"{name}.npz"
-            if path.exists():
-                continue
-            start = perf_counter()
-            result = evaluate(model, data.labels, fold, shuffle=name == "shuffled")
-            save(
-                path,
-                rows=fold.test,
-                prob=result.prob,
-                threshold=np.array(result.threshold),
-                settings=np.asarray(result.settings),
-                seconds=np.array(perf_counter() - start),
-            )
-
-
-def run_split(root: Path, phase: str, repeat: int, jobs: int, features: Path) -> float:
-    """主进程也承担训练，连同子进程总共最多五个。"""
-    start = perf_counter()
-    children = [
-        subprocess.Popen(
-            [
-                sys.executable,
-                "-m",
-                "checks.origin",
-                str(root),
-                phase,
-                str(repeat),
-                str(i),
-                str(jobs),
-                str(features),
-            ]
+        fold = splits[r][i]
+        begin = perf_counter()
+        result = evaluate(models[name], data.labels, fold)
+        save(
+            root / "folds" / f"{r}-{i}" / f"{name}.npz",
+            rows=fold.test,
+            prob=result.prob,
+            threshold=np.array(result.threshold),
+            validation_rows=fold.train[fold.validation],
+            validation=result.validation,
+            settings=np.asarray(result.settings),
+            seconds=np.array(perf_counter() - begin),
         )
-        for i in range(1, jobs)
-    ]
-    try:
-        worker(root, phase, repeat, 0, jobs, features)
-    finally:
-        codes = [child.wait() for child in children]
-    if any(codes):
-        raise RuntimeError("部分外折失败，可从上一个已完成的外折继续。")
-    return perf_counter() - start
+
+
+def run_batch(
+    root: Path, features: Path, names: list[str], start: int, stop: int, jobs: int
+) -> float:
+    """用临时待办目录按方法和外折动态分派，主进程也计算，总共至多七个进程。"""
+    if not 1 <= jobs <= 7:
+        raise ValueError("训练进程数必须在一到七之间。")
+    begin = perf_counter()
+    with TemporaryDirectory(dir=root) as tmp:
+        queue = Path(tmp)
+        pending = 0
+        for name, r, i in tasks(names, start, stop):
+            if not (root / "folds" / f"{r}-{i}" / f"{name}.npz").exists():
+                (queue / f"{name}-{r}-{i}").touch()
+                pending += 1
+        if not pending:
+            return 0.0
+        command = [
+            sys.executable,
+            "-m",
+            "checks.origin",
+            str(root),
+            str(features),
+            tmp,
+            str(start),
+            str(stop),
+        ]
+        children = []
+        try:
+            for _ in range(1, min(jobs, pending)):
+                children.append(subprocess.Popen(command))
+            worker(root, features, queue, start, stop)
+        finally:
+            codes = [child.wait() for child in children]
+        if any(codes) or any(queue.iterdir()):
+            raise RuntimeError("部分方法未完成，可以继续运行。")
+    return perf_counter() - begin
 
 
 def origin(
     archive: Path, diagnosis: Path, root: Path, jobs: int, timing: dict[str, float]
 ) -> None:
-    """先核对历史与打乱对照，再完整跑五种分法并独立重跑第一种。"""
+    """重算各方法，核对上一轮外折预测，再按内折成绩挑选。"""
     start = perf_counter()
     torch.set_num_threads(1)
     data = dataset(archive, diagnosis)
@@ -180,38 +199,30 @@ def origin(
     timing["features"] = perf_counter() - start
     directory = cache(root, data, features)
     names = [*methods(data), *additional(data, features)]
-    timing["shuffle"] = run_split(directory, "shuffle", 0, jobs, features)
-    control = shuffled(directory, data)
-    print(
-        f"打乱训练标签后损失 {control['shuffled']:.4f}，频率对照 {control['frequency']:.4f}。",
-        flush=True,
-    )
-    for repeat in range(REPEATS):
-        first = not (directory / "folds").exists()
-        elapsed = run_split(directory, "folds", repeat, jobs, features)
-        timing[f"split_{repeat}"] = elapsed
-        print(f"已完成第 {repeat + 1} 种分法，本次用时 {elapsed:.1f} 秒。", flush=True)
-        if first:
-            print(f"估计五种分法合计 {REPEATS * elapsed / 60:.1f} 分钟。", flush=True)
-    timing["replay"] = run_split(directory, "replay", 0, jobs, features)
-    for name in names:
-        original = collect(directory, "folds", data, name, 1)
-        replay = collect(directory, "replay", data, name, 1)
-        if any(not np.array_equal(v, replay[k]) for k, v in original.items()):
-            raise ValueError(f"{name} 重跑第一种分法未能逐位重现。")
-    summary = summarize(directory, root / "predictions", data, names)
+    timing["first"] = run_batch(directory, features, names, 0, 1, jobs)
+    if timing["first"]:
+        print(
+            f"第一种分法用时 {timing['first']:.1f} 秒，五种分法预计 {REPEATS * timing['first'] / 60:.1f} 分钟。",
+            flush=True,
+        )
+    timing["remaining"] = run_batch(directory, features, names, 1, REPEATS, jobs)
+    out = root / "predictions"
+    verify_previous(directory, out, data, names)
+    counts = selection(directory, data, REPEATS)
+    summary = summarize(directory, out, data, [*names, "candidate6", "procedure"])
+    target = Path("docs/research/origin-network.json")
+    # 打乱实验已按相同训练与分折规则验收，保留其原始测量值。
+    control = json.loads(target.read_text(encoding="utf-8"))["shuffle"]
     write_json(
-        Path("docs/research/origin-network.json"),
-        {**summary, "published_v4": reference, "shuffle": control},
+        target, {**summary, **counts, "published_v4": reference, "shuffle": control}
     )
 
 
 if __name__ == "__main__":
     worker(
         Path(sys.argv[1]),
-        sys.argv[2],
-        int(sys.argv[3]),
+        Path(sys.argv[2]),
+        Path(sys.argv[3]),
         int(sys.argv[4]),
         int(sys.argv[5]),
-        Path(sys.argv[6]),
     )

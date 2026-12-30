@@ -142,12 +142,14 @@ def main() -> int:
     )
     parser.add_argument("--data", type=Path, default=Path("data"))
     parser.add_argument("--runs", type=Path, default=Path("runs"))
-    parser.add_argument("--jobs", type=int, choices=range(1, 6), default=5)
+    parser.add_argument("--jobs", type=int, choices=range(1, 8), default=5)
     parser.add_argument("--archive", type=Path, help="公开的真人心电图压缩包。")
     parser.add_argument("--diagnosis", type=Path, help="公开的诊断表。")
     args = parser.parse_args()
+    if args.stage != "origin" and args.jobs > 5:
+        parser.error("只有 origin 阶段允许使用六或七个进程。")
     with record(
-        args.runs,
+        args.runs / "origin" if args.stage == "origin" else args.runs,
         args.stage,
         jobs=args.jobs,
         seed=20261230
