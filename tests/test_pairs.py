@@ -184,15 +184,35 @@ def test_pairs_groups() -> None:
             assert group[key] == round(float(np.median([r[key] for r in rows])), 4)
 
 
+def test_package_frequency() -> None:
+    """留出人数越多时训练频率越低，但同一个外折内的预测始终并列。"""
+    labels = np.repeat(np.arange(3), 15)
+    fold = np.array(
+        [np.random.default_rng(i).permutation(len(labels)) % 5 for i in range(5)]
+    )
+    prob = np.empty((5, len(labels), 3))
+    for r, split in enumerate(fold):
+        for i in range(5):
+            counts = np.bincount(labels[split != i], minlength=3)
+            prob[r, split == i] = counts / counts.sum()
+    assert np.mean([wins(p, labels, 0, 1) for p in prob]) < 0.5
+    rows = pairs.comparisons(prob, labels, fold)["pairs"]
+    assert len(rows) == 3
+    for row in rows:
+        assert row["real"] == row["low"] == row["high"] == 0.5
+
+
 def test_package_auc() -> None:
-    """逐次排名再平均，重抽时每种分法用同一批人。"""
-    rng = np.random.default_rng(312)
-    prob = rng.dirichlet(np.ones(2), size=(5, 24))
-    labels = np.arange(24) % 2
-    wins_by_pair = np.mean([wins(p, labels, 0, 1) for p in prob], axis=0)
-    draw = np.random.default_rng(0)
-    a, b = draw.integers(12, size=(2, 2000, 12))
-    expected = wins_by_pair[a[:, :, None], b[:, None, :]].mean((1, 2))
-    actual = pairs.auc(prob, labels, 0, 1, np.random.default_rng(0))
-    np.testing.assert_allclose(actual, np.r_[wins_by_pair.mean(), expected])
-    assert not np.isclose(actual[0], wins(prob.mean(0), labels, 0, 1).mean())
+    """第一种分法四对中排对三对，第二种两对中并列一对、排错一对。"""
+    labels = np.array([0, 0, 1, 1])
+    fold = np.array([[0, 0, 0, 0], [0, 1, 0, 1]])
+    p = np.array([[0.8, 0.4, 0.3, 0.5], [0.6, 0.2, 0.6, 0.3]])
+    prob = np.stack([p, 1 - p], axis=-1)
+    actual = pairs.within_auc(prob, labels, 0, 1, fold, np.random.default_rng(0))
+    assert actual[0] == pytest.approx(3.5 / 6)
+    # 两次分法共用重抽样本。对角人对各比较两次，另外两对各比较一次。
+    a, b = np.random.default_rng(0).integers(2, size=(2, 2000, 2))
+    index = (a[:, :, None], b[:, None, :])
+    correct = np.array([[1.5, 1], [1, 0]])[index].sum((1, 2))
+    total = np.array([[2, 1], [1, 2]])[index].sum((1, 2))
+    np.testing.assert_allclose(actual[1:], correct / total)

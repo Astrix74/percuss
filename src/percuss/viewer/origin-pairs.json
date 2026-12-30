@@ -16,50 +16,50 @@
     {
       "a": "LCC",
       "b": "AMC",
-      "real": 0.7956,
-      "low": 0.6467,
-      "high": 0.9115
+      "real": 0.8338,
+      "low": 0.7003,
+      "high": 0.9326
     },
     {
       "a": "LCC",
       "b": "AC",
-      "real": 0.9558,
-      "low": 0.9008,
-      "high": 0.9919
+      "real": 0.9729,
+      "low": 0.9296,
+      "high": 1.0
     },
     {
       "a": "LCC",
       "b": "LC",
-      "real": 0.9768,
-      "low": 0.9453,
-      "high": 0.9991
+      "real": 0.9771,
+      "low": 0.9455,
+      "high": 0.9978
     },
     {
       "a": "LCC",
       "b": "RC",
-      "real": 0.9855,
-      "low": 0.9551,
+      "real": 0.9931,
+      "low": 0.9732,
       "high": 1.0
     },
     {
       "a": "LCC",
       "b": "AnteriorSeptal",
-      "real": 0.9819,
-      "low": 0.9508,
+      "real": 0.9876,
+      "low": 0.9604,
       "high": 1.0
     },
     {
       "a": "LCC",
       "b": "PosteriorSeptal",
-      "real": 0.9625,
-      "low": 0.9045,
-      "high": 0.9971
+      "real": 0.9587,
+      "low": 0.89,
+      "high": 0.9983
     },
     {
       "a": "LCC",
       "b": "FreeWall",
-      "real": 0.9991,
-      "low": 0.9959,
+      "real": 1.0,
+      "low": 1.0,
       "high": 1.0
     },
     {
@@ -93,8 +93,8 @@
     {
       "a": "AMC",
       "b": "PosteriorSeptal",
-      "real": 0.997,
-      "low": 0.9881,
+      "real": 1.0,
+      "low": 1.0,
       "high": 1.0
     },
     {
@@ -107,107 +107,107 @@
     {
       "a": "AC",
       "b": "LC",
-      "real": 0.5023,
-      "low": 0.3731,
-      "high": 0.6327
+      "real": 0.5384,
+      "low": 0.3942,
+      "high": 0.687
     },
     {
       "a": "AC",
       "b": "RC",
-      "real": 0.5744,
-      "low": 0.4033,
-      "high": 0.7417
+      "real": 0.6283,
+      "low": 0.4406,
+      "high": 0.7988
     },
     {
       "a": "AC",
       "b": "AnteriorSeptal",
-      "real": 0.364,
-      "low": 0.2305,
-      "high": 0.5085
+      "real": 0.4194,
+      "low": 0.2614,
+      "high": 0.577
     },
     {
       "a": "AC",
       "b": "PosteriorSeptal",
-      "real": 0.5392,
-      "low": 0.3937,
-      "high": 0.6767
+      "real": 0.5538,
+      "low": 0.3987,
+      "high": 0.703
     },
     {
       "a": "AC",
       "b": "FreeWall",
-      "real": 0.8247,
-      "low": 0.6823,
-      "high": 0.9377
+      "real": 0.8434,
+      "low": 0.6953,
+      "high": 0.9514
     },
     {
       "a": "LC",
       "b": "RC",
-      "real": 0.7859,
-      "low": 0.6429,
-      "high": 0.9068
+      "real": 0.8321,
+      "low": 0.7089,
+      "high": 0.9286
     },
     {
       "a": "LC",
       "b": "AnteriorSeptal",
-      "real": 0.43,
-      "low": 0.3177,
-      "high": 0.5473
+      "real": 0.4958,
+      "low": 0.3568,
+      "high": 0.6291
     },
     {
       "a": "LC",
       "b": "PosteriorSeptal",
-      "real": 0.388,
-      "low": 0.3099,
-      "high": 0.4627
+      "real": 0.4759,
+      "low": 0.3798,
+      "high": 0.5675
     },
     {
       "a": "LC",
       "b": "FreeWall",
-      "real": 0.8787,
-      "low": 0.7479,
-      "high": 0.9821
+      "real": 0.8808,
+      "low": 0.7383,
+      "high": 0.9885
     },
     {
       "a": "RC",
       "b": "AnteriorSeptal",
-      "real": 0.7172,
-      "low": 0.5471,
-      "high": 0.8633
+      "real": 0.7342,
+      "low": 0.5642,
+      "high": 0.8753
     },
     {
       "a": "RC",
       "b": "PosteriorSeptal",
-      "real": 0.7468,
-      "low": 0.5787,
-      "high": 0.8839
+      "real": 0.7783,
+      "low": 0.6172,
+      "high": 0.9078
     },
     {
       "a": "RC",
       "b": "FreeWall",
-      "real": 0.5072,
-      "low": 0.3261,
-      "high": 0.6843
+      "real": 0.6318,
+      "low": 0.4218,
+      "high": 0.8045
     },
     {
       "a": "AnteriorSeptal",
       "b": "PosteriorSeptal",
-      "real": 0.6062,
-      "low": 0.455,
-      "high": 0.7504
+      "real": 0.6426,
+      "low": 0.4841,
+      "high": 0.7889
     },
     {
       "a": "AnteriorSeptal",
       "b": "FreeWall",
-      "real": 0.8741,
-      "low": 0.7406,
-      "high": 0.9806
+      "real": 0.9147,
+      "low": 0.7926,
+      "high": 0.9946
     },
     {
       "a": "PosteriorSeptal",
       "b": "FreeWall",
-      "real": 0.8353,
-      "low": 0.6961,
-      "high": 0.9525
+      "real": 0.8753,
+      "low": 0.7424,
+      "high": 0.9714
     }
   ],
   "sites": [
@@ -224,17 +224,17 @@
     {
       "name": "一左一右",
       "count": 12,
-      "real": 0.998
+      "real": 1.0
     },
     {
       "name": "同在左侧",
       "count": 1,
-      "real": 0.7956
+      "real": 0.8338
     },
     {
       "name": "同在右侧",
       "count": 15,
-      "real": 0.6062
+      "real": 0.6426
     }
   ]
 }

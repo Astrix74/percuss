@@ -30,23 +30,51 @@ def auc(
     b: int,
     rng: np.random.Generator | None = None,
 ) -> np.ndarray:
-    """只用两处的对数概率比计算秩和。首项是原样本，其后按部位分别有放回重抽。"""
+    """对同一个 v4 模型的预测计算秩和。首项是原样本，其后按部位分别重抽。"""
     groups = []
     for label in (a, b):
-        rows = prob[..., site == label, :]
-        if not rows.shape[-2]:
+        rows = prob[site == label]
+        if not len(rows):
             raise ValueError("比较的两个部位都必须有样本。")
-        score = np.log(rows[..., a] / rows[..., b])
+        score = np.log(rows[:, a] / rows[:, b])
         if rng is not None:
-            # 每次重抽在各分法复用同一批人，保留同一个人的五次预测之间的相关性。
-            n = score.shape[-1]
+            n = len(score)
             index = np.vstack([np.arange(n), rng.integers(n, size=(RESAMPLES, n))])
-            score = score[..., index]
+            score = score[index]
         groups.append(score)
     n, m = (v.shape[-1] for v in groups)
     ranks = rankdata(np.concatenate(groups, axis=-1), axis=-1)
     values = (ranks[..., :n].mean(axis=-1) - (n + 1) / 2) / m
-    return np.atleast_1d(values.mean(axis=0) if prob.ndim == 3 else values)
+    return np.atleast_1d(values)
+
+
+def within_auc(
+    prob: np.ndarray,
+    site: np.ndarray,
+    a: int,
+    b: int,
+    fold: np.ndarray,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """只比较同一分法同一外折的两人。每次同折算一对，排对得一分，并列得半分。"""
+    first, second = site == a, site == b
+    score = np.log(prob[:, :, a] / prob[:, :, b])
+    x, y = score[:, first, None], score[:, None, second]
+    same = fold[:, first, None] == fold[:, None, second]
+    # 对每个人对先汇总五次分法中的得分与可比次数，使重抽在所有分法中共用。
+    points = (same * ((x > y) + 0.5 * (x == y))).sum(axis=0)
+    totals = same.sum(axis=0)
+    n, m = totals.shape
+    if not totals.any():
+        raise ValueError("这两个部位没有同折留出的人对。")
+    rows = rng.integers(n, size=(RESAMPLES, n))
+    cols = rng.integers(m, size=(RESAMPLES, m))
+    index = rows[:, :, None], cols[:, None, :]
+    counts = totals[index].sum(axis=(1, 2))
+    if not counts.all():
+        raise ValueError("重抽样本中没有同折留出的人对。")
+    samples = points[index].sum(axis=(1, 2)) / counts
+    return np.r_[points.sum() / totals.sum(), samples]
 
 
 def eligible(people: dict) -> list[str]:
@@ -69,13 +97,20 @@ def human(archive: Path, diagnosis: Path) -> dict:
     )
 
 
-def comparisons(prob: np.ndarray, site: np.ndarray) -> dict:
-    """同一人的多种分法先各自排名，再平均逐对的 AUC。"""
+def comparisons(
+    prob: np.ndarray, site: np.ndarray, fold: np.ndarray | None = None
+) -> dict:
+    """互动页用同一个模型，单人报告只在各次留出的同一外折内比较。"""
     counts = {name: int(np.sum(site == i)) for i, name in enumerate(SITES)}
     pairs = []
     rng = np.random.default_rng(RESAMPLE_SEED)
     for a, b in combinations(eligible(counts), 2):
-        scores = auc(prob, site, SITES.index(a), SITES.index(b), rng)
+        i, j = SITES.index(a), SITES.index(b)
+        scores = (
+            auc(prob, site, i, j, rng)
+            if fold is None
+            else within_auc(prob, site, i, j, fold, rng)
+        )
         low, high = np.quantile(scores[1:], [0.025, 0.975])
         pairs.append(
             {
@@ -107,9 +142,10 @@ def package_summary(path: Path, archive: Path, diagnosis: Path) -> dict:
                 if not np.array_equal(z["rows"][mask], fold.test):
                     raise ValueError("留出预测的外折不一致。")
         prob = z["site"].reshape(5, len(rows), 11)
+        held_out = z["fold"].reshape(5, len(rows))
         if not (np.all(prob > 0) and np.allclose(prob.sum(-1), 1)):
             raise ValueError("十一部位概率无效。")
-    source = comparisons(prob, data.labels.site[rows])
+    source = comparisons(prob, data.labels.site[rows], held_out)
     return {
         **source,
         "sites": eligible(source["people"]),

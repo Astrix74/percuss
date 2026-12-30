@@ -13,7 +13,7 @@ function comparisons(explore) {
     .replaceAll("@@number@@", explore ? "图 2" : "图 4")
     .replace("@@columns@@", explore ? "<th>模拟</th><th>真人检验</th>" : "<th>交叉验证</th>")
     .replace("@@modes@@", explore ? '<div role="group" aria-label="比较数据来源"><button aria-pressed="true">真人检验</button><button aria-pressed="false">模拟</button></div>' : "")
-    .replace("@@source@@", explore ? "真人和模拟数据均来自有部位记录的心跳。真人统计是在真人检验后才定的。" : "统计来自同一家医院有部位记录的病人。五次交叉验证各自只用留出预测，分别计算后取平均。");
+    .replace("@@source@@", explore ? "真人和模拟数据均来自有部位记录的心跳。真人统计是在真人检验后才定的。" : "统计来自同一家医院有部位记录的病人。五次交叉验证中，只比较同一次分法、同一外折留出的两人，合并所有这样的人对计算，排对得一分，并列得半分。");
 }
 
 // 按 UTF-8 读取源码，换行与浏览器解析 HTML 后一致。

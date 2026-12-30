@@ -80,7 +80,7 @@ def test_pairs_grid(page: Page) -> None:
         "真人检验后才定",
         "没有按比较次数收紧",
         "不是对某个人的判断",
-        "只要区间包含 50%",
+        "区间下端高于 50% 才上色",
     ]:
         assert phrase in page.locator("#pairs").inner_text()
     sites = DATA["sites"]
@@ -110,9 +110,7 @@ def test_pairs_grid(page: Page) -> None:
             "bs=>bs.map(b=>getComputedStyle(b).backgroundColor)"
         )
         for bg, row in zip(backgrounds, ordered, strict=True):
-            assert (bg == "rgb(255, 255, 255)") == (
-                key == "real" and row["low"] <= 0.5 <= row["high"]
-            )
+            assert (bg == "rgb(255, 255, 255)") == (key == "real" and row["low"] <= 0.5)
         source = "真人检验" if key == "real" else "模拟"
         assert buttons.evaluate_all(
             "bs=>bs.map(b=>b.getAttribute('aria-label').split('，')[1])"
@@ -134,13 +132,29 @@ def test_pairs_keyboard(page: Page, tmp_path: Path) -> None:
     """没有 WebGL 时仍可点击或用方向键浏览，区间下端恰好五成时不作肯定判断。"""
     page.add_init_script("HTMLCanvasElement.prototype.getContext=()=>null")
     path = tmp_path / "boundary.html"
-    path.write_text(EXPLORE.read_text().replace('"low":0.6154', '"low":0.5'))
+    body = EXPLORE.read_text()
+    raw = body.split('id="pair-data">')[1].split("</script>")[0]
+    table = json.loads(raw)
+    table["pairs"][0]["low"] = 0.5
+    table["pairs"][1].update(real=0.4, low=0.3, high=0.48)
+    path.write_text(body.replace(raw, json.dumps(table)))
     page.goto(path.as_uri())
     assert "WebGL" in page.locator("#heart").inner_text()
     cells = page.locator("#pair-grid button")
     cells.first.click()
     assert "50% 至" in page.locator("#pair-detail").inner_text()
     assert "没有看出能分开" in page.locator("#pair-detail").inner_text()
+    assert (
+        cells.first.evaluate("b=>getComputedStyle(b).backgroundColor")
+        == "rgb(255, 255, 255)"
+    )
+    cells.nth(1).click()
+    assert "30% 至 48%，没有看出能分开" in page.locator("#pair-detail").inner_text()
+    assert (
+        cells.nth(1).evaluate("b=>getComputedStyle(b).backgroundColor")
+        == "rgb(255, 255, 255)"
+    )
+    cells.first.focus()
     for key, idx in [
         ("ArrowDown", 1),
         ("ArrowRight", 2),
@@ -182,6 +196,7 @@ def test_pairs_candidates(page: Page, simulated: Path, tmp_path: Path) -> None:
     assert not page.locator("#pairs .pair-tools button").count()
     assert "模拟" not in page.locator("#pairs").inner_text()
     assert "五次交叉验证" in page.locator("#pairs").inner_text()
+    assert "同一外折" in page.locator("#pairs").inner_text()
     assert page.locator("#pair-groups tbody tr").evaluate_all(
         "rs=>rs.map(r=>[...r.cells].map(c=>c.innerText))"
     ) == [[g["name"], str(g["count"]), rate(g["real"])] for g in report["groups"]]
@@ -191,6 +206,9 @@ def test_pairs_candidates(page: Page, simulated: Path, tmp_path: Path) -> None:
     )
     buttons = page.locator("#pair-grid button")
     assert buttons.all_text_contents() == [rate(r["real"]) for r in ordered]
+    assert buttons.evaluate_all(
+        "bs=>bs.map(b=>getComputedStyle(b).backgroundColor==='rgb(255, 255, 255)')"
+    ) == [r["low"] <= 0.5 for r in ordered]
     uncertain = sum(
         r["low"] <= 0.5 for r in ordered if {r["a"], r["b"]} <= {"LCC", "AC", "LC"}
     )

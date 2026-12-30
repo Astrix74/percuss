@@ -12,13 +12,13 @@
     <h3>逐对比较</h3>
     @@modes@@
   </div>
-  <p>行和列的编号相同。蓝色越深，越容易分开。真人区间包含 50% 的格子留白。点选格子或按方向键查看两处的结果和真人区间。百分数都取整。</p>
+  <p>行和列的编号相同。蓝色越深，越容易分开。真人区间下端高于 50% 才上色，其余格子留白。点选格子或按方向键查看两处的结果和真人区间。百分数都取整。</p>
   <table id="pair-grid" aria-label="按部位编号逐对比较">
     <thead><tr><th scope="col">编号与部位</th></tr></thead>
     <tbody></tbody>
   </table>
   <div id="pair-detail" aria-live="polite"></div>
   <p id="pair-small"></p>
-  <p class="caption">@@number@@　@@source@@真人区间的下端高于 50% 时，才说“看得出能分开”。有的格子低于 50%，只要区间包含 50%，就与猜没有明显差别。各对的 95% 区间没有按比较次数收紧，个别刚高于 50% 的结果可能是巧合。这些数字来自一批病人，不是对某个人的判断。</p>
+  <p class="caption">@@number@@　@@source@@真人区间的下端高于 50% 时，格子上色，标为“看得出能分开”。其余格子留白，标为“没有看出能分开”。各对的 95% 区间没有按比较次数收紧，个别刚高于 50% 的结果可能是巧合。这些数字来自一批病人，不是对某个人的判断。</p>
   <script type="application/json" id="pair-data">@@comparisons@@</script>
 </section>

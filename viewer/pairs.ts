@@ -40,8 +40,8 @@ function rate(value: number | null) {
 }
 
 // 只有真人区间的下端严格高于一半，才有把握说能分开。
-function verdict(row: Pair) {
-  return row.low > 0.5 ? "看得出能分开" : "没有看出能分开";
+function separated(row: Pair) {
+  return row.low > 0.5;
 }
 
 // 建立下三角表。切换数据来源时仍显示同一对的详细比较。
@@ -52,7 +52,7 @@ export function pairs(candidates?: string[]) {
   const listed = data.pairs.filter((row) => chosen.has(row.a) && chosen.has(row.b));
   if (candidates) {
     const message = byId("pair-candidates");
-    const uncertain = listed.filter((row) => row.low <= 0.5).length;
+    const uncertain = listed.filter((row) => !separated(row)).length;
     message.hidden = false;
     message.textContent = `● 标出当前候选名单中的部位。名单内有 ${listed.length} 对做过真人比较，其中 ${uncertain} 对没有看出能分开。`;
   }
@@ -85,7 +85,7 @@ export function pairs(candidates?: string[]) {
       title,
       text(
         "p",
-        `${source}为 ${rate(row.real)}，95% 区间为 ${rate(row.low)} 至 ${rate(row.high)}，${verdict(row)}。` +
+        `${source}为 ${rate(row.real)}，95% 区间为 ${rate(row.low)} 至 ${rate(row.high)}，${separated(row) ? "看得出能分开" : "没有看出能分开"}。` +
           (row.simulated === undefined ? "" : `模拟为 ${rate(row.simulated)}。`),
       ),
     );
@@ -141,7 +141,7 @@ export function pairs(candidates?: string[]) {
       const value = row[key];
       if (value === undefined) throw Error("没有这一项比较数据。");
       button.textContent = rate(value);
-      const blank = key === "real" && row.low <= 0.5 && row.high >= 0.5;
+      const blank = key === "real" && !separated(row);
       const shade = Math.min(9, Math.max(0, Math.floor((value - 0.5) * 20)));
       button.style.backgroundColor = blank ? "white" : blues[shade];
       button.style.color = !blank && shade >= 6 ? "white" : "#101010";

@@ -10,7 +10,9 @@
 
 在仓库根目录运行 `uv run python -m checks.pairs`，由 `checks/pairs.py` 生成互动页的 `src/percuss/viewer/pairs.json`，内容是部位次序、真人各部位人数、模拟和真人的两张 AUC 表，以及真人的 95% 区间。模拟部分读取[五折考试](infer.md)保存的概率。真人部分从两份公开文件重算，不给文件时保留原有的真人数字，只重算模拟部分。
 
-单人报告单独运行 `uv run python -m checks.pairs --package <随包流程预测> --archive <压缩包> --diagnosis <诊断表>`，生成 `src/percuss/viewer/origin-pairs.json`。使用随包流程的外折留出概率，按人核对行号。每种分法分别算 AUC，再平均五个 AUC。各次重抽在五种分法中使用相同的人及次数，先平均再取区间。输出不含模拟列。
+单人报告单独运行 `uv run python -m checks.pairs --package <随包流程预测> --archive <压缩包> --diagnosis <诊断表>`，生成 `src/percuss/viewer/origin-pairs.json`。使用随包流程的外折留出概率，按人核对行号。只比较同一次分法中由同一个外折模型预测的两个人。五种分法内所有符合条件的人对合在一起计数，排对得一分，并列得半分，得分除以可比人对总数就是 AUC。同一人对若在两次分法中同折，就计两次。重抽时每个部位按人抽样，五种分法共用同一批人及其入样次数，每次重新统计得分和人对总数。输出不含模拟列。
+
+外折之间不能直接比较。留出某部位的人越多，这一折训练时该部位的人就越少，给出的概率可能随之降低。跨折排名会把这种差异算到模型头上，连只按训练人数给概率的对照也可能低于 50%。同折内它给每个人的概率相同，每一对都恰好是 50%。互动页的真人记录由同一个 v4 模型预测，可以直接比较。
 
 互动页的模拟输入为 `runs/library-layerspeed-v4/train-4500-paired/fold-{0..4}/exam.npz` 的分块概率和分块标签。重算真人部分时用 `--archive` 和 `--diagnosis` 指定[公开的压缩包和诊断表](../data.md)，只用两类心跳齐备的人。随包的五个网络先求平均再校准。
 
@@ -25,10 +27,10 @@
 | MAP-01 | 比较部位 A 和 B 时，用两者概率之比的对数排序，只计算真实部位是 A 或 B 的心跳。把任一部位的概率整体乘以常数，结果不变。 | `test_pairs_ranking` |
 | MAP-02 | 模拟只用没参加该折训练的心脏和躯干，先逐折计算再平均。 | `test_pairs_folds` |
 | MAP-03 | 真人只统计检验组中至少有 10 人的部位，其余部位写明人数太少，没有统计。 | `test_pairs_people`、`test_pairs_grid` |
-| MAP-04 | 真人每对都给出 95% 区间。区间下端高于 50% 写“看得出能分开”，否则写“没有看出能分开”，不写成“不能分开”。 | `test_pairs_people`、`test_pairs_grid`、`test_pairs_keyboard` |
+| MAP-04 | 真人每对都给出 95% 区间。区间下端高于 50% 才上色并写“看得出能分开”，否则留白并写“没有看出能分开”，不写成“不能分开”。 | `test_pairs_people`、`test_pairs_grid`、`test_pairs_keyboard` |
 | MAP-05 | 文件和页面只含汇总数字，不含任何一个人的概率、标签或编号。 | `test_pairs_publication` |
 | MAP-06 | 单人报告标出当前名单里的部位，并写明这些数字来自一批病人，不是对这个人的判断。 | `test_pairs_candidates` |
-| MAP-07 | 先给一左一右、同在左侧、同在右侧三组的中位数，单人报告只用随包流程的五次留出预测，互动页模拟和真人并排，再给逐对的表。 | `test_package_auc`、`test_pairs_groups`、`test_pairs_grid` |
+| MAP-07 | 先给一左一右、同在左侧、同在右侧三组的中位数，单人报告合并五次分法中的同折人对，按人对数计算排序正确率，互动页模拟和真人并排，再给逐对的表。 | `test_package_frequency`、`test_package_auc`、`test_pairs_groups`、`test_pairs_grid` |
 | MAP-08 | 数字直接写在格子里，不只靠颜色区分。白底和手机宽度下都能阅读，也能用键盘查看区间。 | `test_pairs_layout`、`test_pairs_keyboard`、`test_pairs_grid` |
 
 ## 关键参数和来源
@@ -41,7 +43,7 @@
 
 [随包汇总](../../src/percuss/viewer/pairs.json)中，一左一右的 12 对在模拟和真人中的中位数分别为 100% 和 99%。同在左侧的 1 对分别为 89% 和 79%。同在右侧的 15 对分别为 97% 和 68%，其中 7 对在真人中没有看出能分开。右冠窦 5 人，左右冠窦交界和左室顶部各 3 人，不参与比较。
 
-`viewer/pairs.ts`、`viewer/pairs.html` 和 `viewer/pairs.css` 供两个页面共用。逐对表只画下三角，默认显示真人数据。颜色用蓝色由浅到深表示从 50% 到 100%，真人区间包含 50% 的格子留白，只写数字。点选或用方向键查看一对的 AUC 和真人区间。单人报告在候选部位之后标记名单，互动页在五种条件的汇总之后显示 v4 的表。
+`viewer/pairs.ts`、`viewer/pairs.html` 和 `viewer/pairs.css` 供两个页面共用。逐对表只画下三角，默认显示真人数据。颜色用蓝色由浅到深表示从 50% 到 100%，真人区间下端不高于 50% 的格子留白，只写数字。点选或用方向键查看一对的 AUC 和真人区间。单人报告在候选部位之后标记名单，互动页在五种条件的汇总之后显示 v4 的表。
 
 ## 已知局限
 
