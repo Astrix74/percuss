@@ -4,7 +4,7 @@
 
 本表由 `uv run python -m checks catalog` 从 Python 文件和类说明生成。
 
-## 命令入口、公用工具与迁移实验
+## 命令入口和公用工具
 
 `checks/`
 
@@ -16,14 +16,6 @@
 | [`distribution.py`](../checks/distribution.py) | 核对源码包和 wheel，在隔离目录用已安装的命令生成离线成果。 | — |
 | [`published.py`](../checks/published.py) | 把重算的汇总与仓库里公布的数字逐项比较，供真人成绩、文献对照和部位差别检查共用。 | — |
 | [`report.py`](../checks/report.py) | 逐项比较原始数值，表格只在展示时舍入。 | [`Check`](../checks/report.py#L15)　保存一个检查项和它的原始阈值，供终端和 JSON 使用。 |
-| [`transfer.py`](../checks/transfer.py) | 用同一份十一类概率拆开左右与同侧损失，按固定构成比较两域。 | — |
-| [`transfer_grid.py`](../checks/transfer_grid.py) | 在双重解剖留出上逐模型评分，汇总训练波动及置信度和先验的独立对照。 | — |
-| [`transfer_lock.py`](../checks/transfer_lock.py) | 冻结每批研究的计划、代码、输入指纹和环境，在运行前再次核对。 | — |
-| [`transfer_models.py`](../checks/transfer_models.py) | 冻结输入与训练日程，在相同折上拟合外部对照及分层概率校准。 | — |
-| [`transfer_paper.py`](../checks/transfer_paper.py) | 复算 Doste 等论文补充材料 S1 的八张已发表混淆矩阵，不重训模型。 | — |
-| [`transfer_rebuild.py`](../checks/transfer_rebuild.py) | 隔离运行第二份从原始资料开始的实现，待其结束后才比较汇总。 | [`Compare`](../checks/transfer_rebuild.py#L15)　保留不一致字段名及最大绝对差，不输出临床个体。 |
-| [`transfer_run.py`](../checks/transfer_run.py) | 在固定公开队列和双重留出解剖上重建同一权重的首轮概率与损失。 | — |
-| [`transfer_truth.py`](../checks/transfer_truth.py) | 用可枚举的独立标量真值验证构成、分层区间和重复抽样的适用边界。 | — |
 
 ## 模拟心跳可信吗？
 
@@ -42,7 +34,7 @@
 
 | 文件 | 职责 | 主要类型及用途 |
 |---|---|---|
-| [`__init__.py`](../checks/clinical/__init__.py) | 只学过虚拟病人的模型在真人上怎样？见 docs/report.md，用 uv run python -m checks results 复算。 | — |
+| [`__init__.py`](../checks/clinical/__init__.py) | 只学过虚拟病人的模型在真人上怎样？见 docs/research/first-stage.md，用 uv run python -m checks results 复算。 | — |
 | [`gap.py`](../checks/clinical/gap.py) | 比较真人和虚拟病人的部位差别，查明细分部位为什么认不出来。只输出汇总，不写逐人数值。 | — |
 | [`inference.py`](../checks/clinical/inference.py) | 只读五折模拟考试与五个正式网络，复核分组、误差、覆盖和真人留一成绩。 | — |
 | [`literature.py`](../checks/clinical/literature.py) | 按两份事后方案，在相同病例上比较公开公式和模拟训练的左右分类器。 | — |
@@ -120,14 +112,14 @@
 
 | 文件 | 职责 | 主要类型及用途 |
 |---|---|---|
-| [`__init__.py`](../checks/pages/__init__.py) | 网页和插图的数据从哪里来？见 docs/report.md，用 uv run python -m checks figures 复算。 | — |
+| [`__init__.py`](../checks/pages/__init__.py) | 网页和插图的数据从哪里来？见 docs/research/first-stage.md，用 uv run python -m checks figures 复算。 | — |
 | [`explore.py`](../checks/pages/explore.py) | 生成互动页面的模拟起点、五种条件下的波形和预先计算的模型答案。 | — |
-| [`figures.py`](../checks/pages/figures.py) | 生成技术报告的插图。成绩只取自仓库里公布的汇总，心脏图由平均心脏重新计算。 | — |
+| [`figures.py`](../checks/pages/figures.py) | 生成第一阶段报告的插图。成绩只取自仓库里公布的汇总，心脏图由平均心脏重新计算。 | — |
 | [`paper.py`](../checks/pages/paper.py) | 论文里每个数字来自哪项汇总？uv run python -m checks paper 生成 paper/numbers.tex 和双语矢量图。 | [`Request`](../checks/pages/paper.py#L23)　同一路径用不同命令或精度排印时，分别生成定义。 |
 | [`paper_figures.py`](../checks/pages/paper_figures.py) | 从已公布的汇总重画两阶段设计及四项结果。uv run python -m checks paper 写入 paper/figures/。 | — |
 | [`paper_labels.py`](../checks/pages/paper_labels.py) | 把论文插图的同一组标签译成两种语言。uv run python -m checks paper 输出到 paper/figures/。 | — |
 | [`reference.py`](../checks/pages/reference.py) | 从平均心脏和平均躯干生成两页共用的心室网格、瓣膜和部位标签。 | — |
-| [`style.py`](../checks/pages/style.py) | 技术报告和论文共用的颜色、字体和坐标轴。checks figures 和 checks paper 分别输出到 docs/figures/ 和 paper/figures/。 | — |
+| [`style.py`](../checks/pages/style.py) | 第一阶段报告和论文共用的颜色、字体和坐标轴。checks figures 和 checks paper 分别输出到 docs/figures/ 和 paper/figures/。 | — |
 
 ## 测试
 
@@ -178,10 +170,6 @@
 | [`test_sources.py`](../tests/test_sources.py) | 检查断点续传与压缩包成员的路径限制。 | — |
 | [`test_split_unit.py`](../tests/test_split_unit.py) | 用 uv run pytest tests/test_split_unit.py 核对分折、标签置换和两种准确率，不读取真人记录。 | — |
 | [`test_study.py`](../tests/test_study.py) | 真人记录的核对、配对抽样和评分边界。只用临时目录与合成数据。 | — |
-| [`test_transfer.py`](../tests/test_transfer.py) | 用手算分布、小型交叉模拟和伪造输入核对迁移诊断与运行锁。 | — |
-| [`test_transfer_grid.py`](../tests/test_transfer_grid.py) | 用无临床答案的合成输入核对训练、冻结校准、逆置换与跨折汇总。 | — |
-| [`test_transfer_paper.py`](../tests/test_transfer_paper.py) | 用合成混淆计数验证发表成绩的独立复算。 | — |
-| [`test_transfer_rebuild.py`](../tests/test_transfer_rebuild.py) | 独立复算交接测试，验证计数、摘要和数值不能互相抵消。 | — |
 | [`test_viewer.py`](../tests/test_viewer.py) | 用合成记录核对单人命令、模型完整性和 JSON 的含义。 | — |
 | [`test_viewer_browser.py`](../tests/test_viewer_browser.py) | 用隔离的 Chromium 断网打开报告。所有变体都从随包模拟记录生成。 | — |
 | [`test_viewer_realdata.py`](../tests/test_viewer_realdata.py) | 用试验组原始记录逐人比较命令与研究流程，只保留汇总。 | [`Comparison`](../tests/test_viewer_realdata.py#L48)　汇总原采样率和降采样的选拍及概率差异。 |

@@ -82,7 +82,7 @@ def checks_catalog() -> str:
         "本表由 `uv run python -m checks catalog` 从 Python 文件和类说明生成。",
     ]
     for folder, title in [
-        ("checks", "命令入口、公用工具与迁移实验"),
+        ("checks", "命令入口和公用工具"),
         ("checks/simulation", "模拟心跳可信吗？"),
         ("checks/clinical", "只学过虚拟病人的模型在真人上怎样？"),
         ("checks/cause", "模拟为什么夸大了右侧部位的差别？"),
