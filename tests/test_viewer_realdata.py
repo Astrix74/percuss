@@ -23,7 +23,7 @@ from percuss.study.scoring import logistic
 
 pytestmark = pytest.mark.realdata
 FINAL = Path("runs/origin/final")
-SOURCE = Path("runs/open-check/source/otva")
+SOURCE = Path("data/otva")
 
 
 def test_origin_replay() -> None:
