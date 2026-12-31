@@ -4,7 +4,7 @@
 \input{preamble.tex}
 \graphicspath{{figures/en/}}
 \title{Locating outflow tract premature ventricular contractions from the 12-lead ECG: neural networks trained on patients compared with a linear model}
-\author{}\date{}
+\author{Chen Haibin}\date{}
 \begin{document}
 \maketitle
 \begin{abstract}
@@ -12,7 +12,7 @@
 
 \textbf{Methods.} We used a public set of \val{origin-network.site_counts.recordings}{0} patients from one hospital whose outflow tract PVCs were ablated successfully. In stage 1, a network trained only on simulated ECGs and calibrated on 80 patients was tested once on 250 patients kept aside, \val{results.primary.n}{0} of whom had both a PVC and a sinus beat. In stage 2, networks were trained on the patients' ECGs. Inside each training fold, a procedure selected among five reference methods, four candidates and the average of the best two. It was scored by nested cross-validation with five repeats on the same \val{origin-network.patients}{0} patients, \val{origin-network.named}{0} of whom had one of 11 named sites. The primary measure was the log loss over the 11 sites, compared with a penalized linear model trained on the same patients.
 
-\textbf{Results.} In stage 1 the network identified the side in \val{origin-network.report_counts.published_v4.left_correct}{0} of 52 left-sided and \val{origin-network.report_counts.published_v4.right_correct}{0} of 182 right-sided patients (AUC \val{results.primary.methods.main.auc.estimate}{3}), as many as a rule on a single lead. In stage 2 the selection procedure, which almost always averaged two methods, lowered the site loss from \val{origin-network.methods.linear.loss}{3} to \val{origin-network.methods.procedure.loss}{3}, a difference of \val{origin-network.minus_linear.procedure.loss.estimate}{3} (95\% CI \ci{origin-network.minus_linear.procedure.loss}{3}). Once the linear model was also calibrated (post hoc), the difference was \val{origin-network.procedure_minus_posthoc.linear_calibrated.loss.estimate}{3} (\ci{origin-network.procedure_minus_posthoc.linear_calibrated.loss}{3}), and \val{origin-network.package_posthoc.linear_calibrated.loss.estimate}{3} (\ci{origin-network.package_posthoc.linear_calibrated.loss}{3}) for the version prepared for use. The most probable site was correct in \val{origin-network.methods.procedure.first}{1} of 202 patients, against \val{origin-network.methods.linear.first}{1}, an uncertain difference. Adding 4500 simulated patients to 50 real ones gave no worthwhile help by the planned rule. When beats of the same patient were allowed on both sides of the split, site accuracy of a standard classifier rose from \pct{split-unit.methods.extra_trees.per_person.person}{0} to \pct{split-unit.methods.extra_trees.per_person.beat}{0}, and it stayed at \pct{split-unit.shuffled.per_person.beat.mean}{0} with shuffled labels.
+\textbf{Results.} In stage 1 the network identified the side in \val{origin-network.report_counts.published_v4.left_correct}{0} of 52 left-sided and \val{origin-network.report_counts.published_v4.right_correct}{0} of 182 right-sided patients (AUC \val{results.primary.methods.main.auc.estimate}{3}), as many as a rule on a single lead. In stage 2 the selection procedure, which almost always averaged two methods, lowered the site loss from \val{origin-network.methods.linear.loss}{3} to \val{origin-network.methods.procedure.loss}{3}, a difference of \val{origin-network.minus_linear.procedure.loss.estimate}{3} (95\% CI \ci{origin-network.minus_linear.procedure.loss}{3}). Once the linear model was also calibrated (post hoc), the difference was \val{origin-network.procedure_minus_posthoc.linear_calibrated.loss.estimate}{3} (\ci{origin-network.procedure_minus_posthoc.linear_calibrated.loss}{3}), and \val{origin-network.package_posthoc.linear_calibrated.loss.estimate}{3} (\ci{origin-network.package_posthoc.linear_calibrated.loss}{3}) for the version prepared for use. The most probable site was correct in \val{origin-network.methods.procedure.first}{1} of 202 patients, against \val{origin-network.methods.linear.first}{1}, an uncertain difference. With 50 right-sided patients for training, adding predictions from simulated ECGs failed to meet the planned criterion for benefit. When beats of the same patient were allowed on both sides of the split, site accuracy of a standard classifier rose from \pct{split-unit.methods.extra_trees.per_person.person}{0} to \pct{split-unit.methods.extra_trees.per_person.beat}{0}, and it stayed at \pct{split-unit.shuffled.per_person.beat.mean}{0} with shuffled labels.
 
 \textbf{Conclusions.} Averaging networks trained on patients gave slightly better probabilities than a linear model trained on the same patients, partly because of calibration. Side can be predicted well, but at a fixed cut-off a published index does about as well. Detailed sites cannot be named reliably from these ECGs, and a list of about four candidate sites is the more honest output. External validation is needed.
 \end{abstract}
@@ -28,9 +28,9 @@ Three questions remain open. How well can detailed sites be told apart when pati
 \subsection{Patients and labels}
 The data set contains one 12-lead recording for each of 334 patients treated at Ningbo First Hospital \citep{Zheng2020,ZhengData}. The data authors report a mean age of 46.1 years and 230 female patients. Recordings were taken during the ablation procedure at 2000~Hz, last about 12 seconds and contain sinus beats and PVCs. The label is the site where ablation was successful, as judged by the operators. Patients with several origins, or with recurrence within six months, had been excluded by the data authors.
 
-We detected and grouped the beats of each recording automatically. Both a PVC and a sinus beat were found in 314 patients, who form the analysis set. In the other 20 at least one of the two was not found, and they were left out except where stated. Eleven sites were scored, five on the left (left coronary cusp, right coronary cusp, their commissure, aortomitral continuity, summit) and six on the right (anterior, left and right pulmonary cusp, anterior septum, posterior septum, free wall). Patients with only a side recorded contribute to the side task. Table~\ref{tab:sites} gives the numbers. No sample size calculation was made because the data set was fixed. Reporting follows the TRIPOD+AI checklist \citep{Collins2024}, which is filled in and kept with the source of this paper.
+We detected and grouped the beats of each recording automatically. Both a PVC and a sinus beat were found in 314 patients, who form the analysis set. In the other 20 at least one of the two was not found, and they were left out except where stated. Eleven sites were scored, five on the left (left coronary cusp, right coronary cusp, their commissure, aortomitral continuity, summit) and six on the right (anterior, left and right pulmonary cusp, anterior septum, posterior septum, free wall). Patients with only a side recorded or labelled RVOTOther contributed only to the side task. Table~\ref{tab:sites} gives the numbers. No sample size calculation was made because the data set was fixed. Reporting follows the TRIPOD+AI checklist \citep{Collins2024}, which is filled in and kept with the source of this paper.
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering\small
 \caption{Patients with both a premature beat and a sinus beat, by ablation site.}\label{tab:sites}
 \setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.09}
@@ -51,7 +51,7 @@ Right & Anterior pulmonary cusp & \val{origin-network.site_counts.pilot.sites.AC
  & Posterior septum of the right ventricular outflow tract & \val{origin-network.site_counts.pilot.sites.PosteriorSeptal}{0} & \val{origin-network.site_counts.test.sites.PosteriorSeptal}{0} \\
  & Free wall of the right ventricular outflow tract & \val{origin-network.site_counts.pilot.sites.FreeWall}{0} & \val{origin-network.site_counts.test.sites.FreeWall}{0} \\
 \midrule
-\multicolumn{2}{l}{Side only} & \val{origin-network.site_counts.pilot.side_only}{0} & \val{origin-network.site_counts.test.side_only}{0} \\
+\multicolumn{2}{l}{Side task only} & \val{origin-network.site_counts.pilot.side_only}{0} & \val{origin-network.site_counts.test.side_only}{0} \\
 \multicolumn{2}{l}{Total} & \val{origin-network.site_counts.pilot.total}{0} & \val{origin-network.site_counts.test.total}{0} \\
 \bottomrule
 \end{tabular*}
@@ -70,7 +70,7 @@ The study had two stages (Figure~\ref{fig:design}). Patients were split once, at
 \end{figure}
 
 \subsection{Inputs}
-Eight independent leads (I, II, V1--V6) were used. The short input covers 200~ms around the centre of the QRS complex in 40 points, with one median PVC and one median sinus beat, scaled together to unit root mean square within each beat. The long input covers 100~ms before to 400~ms after the centre in 125 points and keeps every detected PVC of the chosen group, together with the logarithm of the amplitude ratio between PVC and sinus beat. One candidate in the selection procedure also used the absolute PVC amplitude.
+The short and long inputs used eight independent leads (I, II, V1--V6). The short input covers 200~ms around the centre of the QRS complex in 40 points, with one median PVC and one median sinus beat, each scaled to unit root mean square. The long input covers 100~ms before to 400~ms after the centre in 125 points and keeps every detected PVC of the chosen group, together with the logarithm of the amplitude ratio between PVC and sinus beat. One candidate in the selection procedure also used the absolute PVC amplitude.
 
 \subsection{Networks trained on simulations}
 A biophysical simulator combined 27 heart shapes \citep{Rodero2021a,Rodero2021b} with 26 torsos \citep{Bender2026} into 4500 virtual patients with varied heart position, electrode placement and conduction, and produced 180\,000 PVCs with known origin. Five convolutional networks (three convolution layers, one hidden layer of 192 units, about 270\,000 parameters) learned to assign a beat to one of 48 areas. Their probabilities were calibrated on the 80 development patients. We call the calibrated average of the five the simulation-trained model.
@@ -83,34 +83,34 @@ The patient-trained networks have the same convolution layers. Their output is f
 \item the network first trained on simulations, then on patients, short input;
 \item a linear model on features from ECGFounder, a network pretrained on ten million ECGs \citep{Li2024}.
 \end{enumerate}
-Further training of ECGFounder was planned only if its features beat those of the same architecture with random weights. They did not, so it was not done.
+ECGFounder and its random-weight control used 10-second, 12-lead inputs at 500~Hz. Inner folds chose between averaging features from up to five PVC-centred segments and repeating the median PVC once a second. Further training of ECGFounder was planned only if its features beat those of the same architecture with random weights. They did not, so it was not done.
 
 Networks were trained with AdamW for 10 to 90 epochs. The number of epochs, the strength of added waveform distortion and the learning rate were selected in the inner folds from six combinations. Five random seeds were averaged, and two temperatures, one for side and one for site, were fitted on inner-fold predictions.
 
 \subsection{Reference methods}
-All references were refitted in the same folds: site frequencies; the published V2S/V3R index of Yoshida et al., with a slope and an intercept fitted for side, and site frequencies within each side; an L2-penalized multinomial logistic model on the short input, with the penalty chosen in the inner folds, which was the prespecified comparator; the same model on the hidden features of the simulation-trained networks; and the same model on the features of networks with random weights.
+All references were refitted in the same folds: site frequencies with one added to each count; the published V2S/V3R index of Yoshida et al., using $\log(1.5/\mathrm{index})$, clipped to $[-3,3]$, with a slope and an intercept fitted for side, and site frequencies within each side; an L2-penalized multinomial logistic model on the short input, with the penalty chosen in the inner folds, which was the prespecified comparator; the same model on the hidden features of the simulation-trained networks; and the same model on the features of networks with random weights.
 
 \subsection{Selection procedure and released model}
 In each outer training set, the procedure ranked the five references and four candidates by their inner-fold loss, formed the average of the best two, and chose the best of these ten options. The reported performance belongs to this whole procedure.
 
-The recordings do not state the amplitude unit, so a model that uses absolute amplitude could fail silently on other files. We therefore repeated the nested cross-validation without that input. The rule, written after the main result but before this run, was to release this version if it still beat the linear model, which it did. We call it the released model.
+The recordings do not state the amplitude unit, so a model that uses absolute amplitude could fail silently on other files. We therefore repeated the nested cross-validation without that input. The rule, written after the main result but before this run, was to release this version if it still beat the linear model, which it did. Scores for the released model refer to this cross-validation. The distributed weights were refitted on all 314 patients and have no independent evaluation.
 
 \subsection{Performance measures}
 The primary measure was the log loss over the 11 sites in the 202 patients with a named site, that is, the mean negative logarithm of the probability given to the true site. Lower is better. It equals the side loss plus the loss for the site given the true side, so an improvement can be traced to either part. Secondary measures were the side loss, AUC and correct side calls in 234 patients, the number of patients whose most probable site was correct, and the coverage and length of the shortest list of sites whose probabilities add up to at least 80\%. Side calls use a cut-off chosen in the training folds in Table~\ref{tab:all}, and 0.5 in Table~\ref{tab:report}, as in the released program.
 
-Each patient's result was averaged over the five repeats. Confidence intervals for differences came from resampling patients with replacement, 2000 times for prespecified and 10\,000 times for post hoc comparisons. They reflect which patients were scored, not variation from retraining on other patients. They are not adjusted for the number of comparisons, so secondary and post hoc results are exploratory. AUCs compare only patients held out in the same outer fold, since pooling folds biases AUC downward \citep{Parker2007,Airola2011}.
+Each patient's result was averaged over the five repeats. Confidence intervals for differences came from resampling patients with replacement. We used 2000 draws for differences from the original linear model and 10\,000 for direct comparisons of the selection and release procedures with post hoc controls and for pairwise site discrimination. They reflect which patients were scored, not variation from retraining on other patients. They are not adjusted for the number of comparisons, so secondary and post hoc results are exploratory. AUCs compare only patients held out in the same outer fold, since pooling folds biases AUC downward \citep{Parker2007,Airola2011}.
 
 \subsection{Two additional experiments}
-\textbf{Value of simulated patients.} Under a separate plan written before scoring, we fitted a penalized logistic model to 12 to 172 real right-sided patients, with or without the predictions of the simulation-trained networks as an extra input, and scored the six right-sided sites in \val{patient-value.site.people}{0} test patients. The primary comparison was made with 50 real patients. Drawing was repeated 20 times.
+\textbf{Value of simulated patients.} Under a separate plan written before scoring, we fitted a penalized logistic model to 12 to 172 real right-sided patients, with or without the log probabilities from the simulation-trained networks before calibration on patients, and scored the six right-sided sites in \val{patient-value.site.people}{0} test patients. The primary comparison was made with 50 real patients. Drawing was repeated 20 times.
 
-\textbf{Unit of splitting.} To measure how much accuracy depends on the unit that is split, we trained 500 extremely randomized trees with default settings on single PVCs (eight leads, long window). The 80 development patients were always in training, and the \val{split-unit.beats}{0} PVCs of the \val{split-unit.patients}{0} patients with a named site were scored in five folds stratified by site, repeated five times. In one arm all PVCs of a patient stayed in one fold. In the other each PVC was assigned to a fold on its own. Both arms were repeated 20 times with site labels shuffled between patients. A penalized logistic model served as a second classifier. Its iteration limit was raised after it had not converged in the first run. The plan was written after the main results and before the experiment was run.
+\textbf{Unit of splitting.} To measure how much accuracy depends on the unit that is split, we trained 500 extremely randomized trees with default settings on single PVCs (eight leads, long window). Only the \val{split-unit.pilot_named}{0} of 80 development patients with named sites were included in every training fold. The \val{split-unit.beats}{0} PVCs of the \val{split-unit.patients}{0} patients with a named site were scored in five folds stratified by site, repeated five times. In one arm all PVCs of a patient stayed in one fold. In the other each PVC was assigned to a fold on its own. Both arms were repeated 20 times with site labels shuffled between patients. A penalized logistic model served as a second classifier. Its iteration limit was raised after it had not converged in the first run. The plan was written after the main results and before the experiment was run.
 
 \subsection{Changes after the first scoring}\label{sec:changes}
 Candidates 1 and 2 were scored once before the final analysis, with losses of 1.765 and 1.811, worse than the linear model. A review then found four program faults: settings were compared before calibration; temperatures were fitted to a single network but applied to the average of five; batch sizes differed between inner and outer folds; and the amplitude input was not standardized. We corrected them on the basis of program logic and of diagnostics in the 80 development patients, who are never scored. The list of candidates, the setting ranges of candidates 1 and 2, the references and the decision rule stayed the same.
 
 The plan written before any scoring fixed the primary measure, the linear model as comparator, the candidates, the average of the best two, and the rule that the whole procedure is compared with the linear model. Two parts were added later. The training settings of candidate 3 and the input preparation of candidate 4 were completed after the first scoring of candidates 1 and 2, but before candidates 3 and 4 were scored. The exact steps of the selection, such as which methods enter and how the best two are averaged, were written when the scores of the single methods were known, but before the procedure was run. The results of stage 2 can therefore not be regarded as fully prespecified.
 
-Comparisons with calibrated references, with the simulation-trained model and between pairs of sites were added after the main results and are marked post hoc.
+Comparisons with calibrated references, with the simulation-trained model and between pairs of sites were added after the main results and are marked post hoc. After seeing the results, we recalculated AUC within folds instead of pooling folds for all methods. This did not affect the primary loss.
 
 \section{Results}
 \subsection{Stage 1: a network that saw only simulations}
@@ -125,7 +125,7 @@ The released model had a loss of \val{origin-network.methods.package.loss}{3} an
 
 The most probable site was correct in \val{origin-network.methods.procedure.first}{1} patients with the procedure and \val{origin-network.methods.linear.first}{1} with the linear model, a difference of \val{origin-network.minus_linear.procedure.first.estimate}{1} (\ci{origin-network.minus_linear.procedure.first}{1}). The number with the true site among the first three did not increase (\val{origin-network.minus_linear.procedure.top3.estimate}{1}, \ci{origin-network.minus_linear.procedure.top3}{1}).
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering\small
 \caption{Main results of stage 2. Differences are relative to the linear model. Negative values are better.}\label{tab:main}
 \setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.09}
@@ -155,13 +155,13 @@ Calibrated linear model & \val{origin-network.methods.linear_calibrated.loss}{3}
 Mean of the best two references & \val{origin-network.methods.control_mean.loss}{3} & \val{origin-network.minus_linear.control_mean.loss.estimate}{3} (\ci{origin-network.minus_linear.control_mean.loss}{3}) & \val{origin-network.methods.control_mean.auc}{3} & \val{origin-network.methods.control_mean.first}{1} & \val{origin-network.methods.control_mean.top3}{1} \\
 \bottomrule
 \end{tabular*}
-\par\smallskip\raggedright\footnotesize First and top 3 count the 202 patients whose true site ranked first or among the first three, averaged over five splits. Table~\ref{tab:all} gives all measures and the input variants.
+\par\smallskip\raggedright\footnotesize First and top 3 are the mean counts out of 202 patients with the true site ranked first or among the top three, respectively. Table~\ref{tab:all} includes the input variants and side metrics.
 \end{table}
 
 \subsection{Side and candidate lists of the released model}
 With 0.5 as the cut-off, the released model was right in \val{origin-network.report_counts.package.left_correct}{1} of 52 left-sided and \val{origin-network.report_counts.package.right_correct}{1} of 182 right-sided patients. It gave at least 80\% to one side in \val{origin-network.report_counts.package.confident}{1} patients and was right in \val{origin-network.report_counts.package.confident_correct}{1} of them. The 80\% list contained the true site in \pct{origin-network.report_counts.package.coverage}{1} of patients and had \val{origin-network.report_counts.package.size}{1} sites on average (Figure~\ref{fig:coverage}).
 
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering\small
 \caption{Side predictions at a threshold of 0.5 and shortest lists reaching 80\% cumulative probability.}\label{tab:report}
 \setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.09}
@@ -205,6 +205,7 @@ Several comparisons narrow this down (Figure~\ref{fig:differences}).
 
 \textbf{Pretraining on ten million ECGs did not help here.} The linear model on ECGFounder features had a loss of \val{origin-network.methods.candidate4.loss}{3}, higher than the same architecture with random weights (\val{origin-network.methods.founder_random.loss}{3}).
 
+\newpage
 \textbf{We did not see better separation of right-sided sites.} For each pair of sites we computed how often the model ranks two patients correctly (post hoc). Averaged over the 15 pairs within the right side, this was \pct{origin-network.separation.right.package.estimate}{1} for the released model, \pct{origin-network.separation.right.linear.estimate}{1} for the linear model and \pct{origin-network.separation.right.published_v4.estimate}{1} for the simulation-trained model, where 50\% is chance (Figure~\ref{fig:pairs}). The released model minus the linear model was \points{origin-network.separation.right.package_minus_linear.estimate}{1} percentage points (\cipoints{origin-network.separation.right.package_minus_linear}{1}).
 
 \begin{figure}[htbp]
@@ -213,15 +214,15 @@ Several comparisons narrow this down (Figure~\ref{fig:differences}).
 \end{figure}
 
 \subsection{Do simulated patients help?}
-By the planned rule, they gave no worthwhile help. With 50 real right-sided patients in training, adding the simulated patients lowered the loss over six right-sided sites by \val{patient-value.site.primary.gain}{3} (95\% CI \ci{patient-value.site.primary}{3}). Adding 50 more real patients lowered it by \val{patient-value.site.primary.gain_of_50_more_real}{3}, more than the upper limit of that interval.
+By the planned rule, they gave no worthwhile help. With 50 real right-sided patients in training, adding log probabilities from the simulation-trained networks lowered the loss over six right-sided sites by \val{patient-value.site.primary.gain}{3} (95\% CI \ci{patient-value.site.primary}{3}). Adding 50 more real patients lowered it by \val{patient-value.site.primary.gain_of_50_more_real}{3}, more than the upper limit of that interval.
 
 What the networks learn from simulation seems to concern sites, not side. In stage 2, a linear model on the features of simulation-trained networks had a higher loss (\val{origin-network.methods.v4.loss}{3}) than one on the features of networks with random weights (\val{origin-network.methods.untrained.loss}{3}). Almost all of this gap came from the side part (\val{origin-network.methods.v4.side_named}{3} against \val{origin-network.methods.untrained.side_named}{3}), while the site-given-side parts were nearly equal (\val{origin-network.methods.v4.conditional}{3} and \val{origin-network.methods.untrained.conditional}{3}). On the six right-sided sites with 50 real patients, simulation-trained features were better than random ones, by \val{patient-value-recheck.networks.site.0.trained_minus_untrained}{3} (\ci{patient-value-recheck.networks.site.0}{3}, post hoc). Starting the patient training from simulation-trained weights changed the full site loss by \val{origin-network.candidate3_minus_candidate1.loss.estimate}{3} (\ci{origin-network.candidate3_minus_candidate1.loss}{3}). Its site-given-side part changed by \val{origin-network.candidate3_minus_candidate1.conditional.estimate}{3} (\ci{origin-network.candidate3_minus_candidate1.conditional}{3}), and its side part by \val{origin-network.candidate3_minus_candidate1.side_named.estimate}{3} (\ci{origin-network.candidate3_minus_candidate1.side_named}{3}). These are a few of many secondary comparisons.
 
-One reason for the small benefit may be that the simulator exaggerates how much right-sided sites differ. In simulated patients, the simulation-trained networks separated pairs of right-sided sites almost perfectly, with a median of 97\%, against 68\% in patients. The simulated figure comes from single networks in cross-validation and the patient figure from the average of five, so the two are not strictly comparable. The variance of right-sided simulated PVCs was \val{cause.population.uniform.total}{0}, against \val{cause.population.real.total}{0} in patients (Figure~\ref{fig:gap}). Reweighting body shapes and heart orientation to population frequencies explained about \pct{cause.population.explained_fraction}{0} of the excess. Restricting origins to the centre of each site, seven variants of the fast conduction layer, and adding lungs and ventricular blood did not explain the rest. These findings apply to our simulator.
+One reason for the small benefit may be that the simulator exaggerates how much right-sided sites differ. In simulated patients, the simulation-trained networks separated pairs of right-sided sites almost perfectly, with a median of 97\%, against 68\% in patients. The simulated figure comes from single networks in cross-validation and the patient figure from the average of five, so the two are not strictly comparable. The variance of right-sided simulated PVCs was \val{numbers.gap.spread.整个波形.simulated}{0}, against \val{numbers.gap.spread.整个波形.real}{0} in patients (Figure~\ref{fig:gap}). In a separate analysis of the full simulation library, reweighting body shapes and heart orientation to population frequencies explained about \pct{cause.population.explained_fraction}{0} of the excess. Restricting origins to the centre of each site, seven variants of the fast conduction layer, and adding lungs and ventricular blood did not explain the rest. These findings apply to our simulator.
 
 \begin{figure}[htbp]
 \centering\includegraphics[width=\linewidth]{gap.pdf}
-\caption{Right-sided beats. The left panel compares reductions in site loss at equal sample sizes. The right panel compares waveform variance, with 95\% confidence intervals.}\label{fig:gap}
+\caption{Right-sided beats from 51 development and 151 test patients with named sites. The left panel compares reductions in site loss at equal sample sizes. The right panel compares waveform variance, with 95\% confidence intervals.}\label{fig:gap}
 \end{figure}
 
 \subsection{What happens when beats, not patients, are kept apart}
@@ -230,7 +231,7 @@ With each patient confined to one fold, the site was correct in \pct{split-unit.
 \section{Discussion}
 A procedure that averaged networks trained on patients gave more accurate probabilities for the origin of outflow tract PVCs than a penalized linear model trained on the same patients. The gain was small and shrank when the linear model was calibrated. We could not show that more sites were named correctly.
 
-\textbf{Side can be predicted, and at a fixed cut-off a published index does about as well.} The Yoshida index with its original cut-off had a balanced accuracy of \pct{comparisons.comparisons.Yoshida.rule.balanced}{1} on the 234 patients (post hoc). The released model had \pct{origin-network.report_sides.package.balanced_accuracy.estimate}{1} at a cut-off of 0.5, where it missed about 10 of 52 left-sided patients, and \pct{origin-network.methods.package.balanced_accuracy}{1} with cut-offs chosen in training. Across cut-offs the networks were numerically better. The AUC was \val{origin-network.methods.package.auc}{3} for the released model and \val{origin-network.methods.yoshida.auc}{3} for the refitted index, and the side loss \val{origin-network.methods.package.side_loss}{3} and \val{origin-network.methods.yoshida.side_loss}{3}. We did not compute an interval for this comparison. Studies that used the same public patients report results in the same range. Doste et al.\ trained on simulations and reached a balanced accuracy of 86\% on all 334 patients \citep{Doste2022}. Kujime et al.\ reported an accuracy of 91.6\%, with 28.4\% of patients classed as neutral \citep{Kujime2024}. The patients scored and the handling of uncertain cases differ, so these numbers do not form a ranking.
+\textbf{Side can be predicted, and at a fixed cut-off a published index does about as well.} The Yoshida index with its original cut-off had a balanced accuracy of \pct{comparisons.comparisons.Yoshida.rule.balanced}{1} on the 234 patients (post hoc). The released model had \pct{origin-network.report_sides.package.balanced_accuracy.estimate}{1} at a cut-off of 0.5, where it missed about 10 of 52 left-sided patients, and \pct{origin-network.methods.package.balanced_accuracy}{1} with cut-offs chosen in training. Across cut-offs the networks were numerically better. The AUC was \val{origin-network.methods.package.auc}{3} for the released model and \val{origin-network.methods.yoshida.auc}{3} for the refitted index, and the side loss \val{origin-network.methods.package.side_loss}{3} and \val{origin-network.methods.yoshida.side_loss}{3}. We did not compute an interval for this comparison. Studies that used the same public patients report results in the same range. Doste et al.\ trained on simulations and reached a balanced accuracy of 86\% on all 334 patients \citep{Doste2022}. Kujime et al.\ classed 28.4\% of patients as neutral and reported 91.6\% accuracy in the remaining patients \citep{Kujime2024}. The patients scored and the handling of uncertain cases differ, so these numbers do not form a ranking.
 
 \textbf{Detailed sites are not solved.} About two in five patients had the correct site ranked first. Always naming the most common site would reach one in four, and the Yoshida index for side combined with site frequencies reached \val{origin-network.methods.yoshida.first}{1} of 202. The accuracy of our networks is far from the 98.24\% reported for 21 sites by Zheng et al.\ \citep{Zheng2022}, and the two cannot be compared directly. That study counts recordings, not patients. The data link it gives leads to the 334-patient set used here, not to its 545 patients, so we could not repeat the analysis. It states that patients were kept apart between cohorts, but its Table~2 lists a site with two patients and recordings in all three cohorts. The numbers of patients in that table add up to 443. The best of 98 models was chosen by accuracy in the testing cohort. We cannot tell how these points affect its result. Our own experiment only shows that, on the same recordings, accuracy can be \pct{split-unit.methods.extra_trees.per_person.person}{0} or \pct{split-unit.methods.extra_trees.per_person.beat}{0} depending on whether patients are strictly kept apart.
 
@@ -244,10 +245,10 @@ A procedure that averaged networks trained on patients gave more accurate probab
 From a 12-lead ECG, the side of an outflow tract PVC can be predicted well, and a calibrated list of about four sites can be given. Averaging networks trained on patients gives slightly better probabilities than a linear model trained on the same patients. The exact site cannot be named reliably on this data set.
 
 \section*{Data and code}
-The ECGs and labels are public \citep{ZhengData}. The code, the released networks, the analysis plans and all aggregate results are in the project repository. Predictions for individual patients are not redistributed. Results are inserted into the text from these files by a program, except a few values quoted from the written records of stage 1 and of the first scoring, and rounded values derived from the inserted ones.
+The ECGs and labels are public \citep{ZhengData}. The code, the released networks, the analysis plans and aggregate results are at \url{https://github.com/Astrix74/percuss} (v0.1.0). We do not redistribute patient recordings or individual predictions. Results are inserted into the text from these files by a program, except a few values quoted from the written records of stage 1 and of the first scoring, and rounded values derived from the inserted ones.
 
 \section*{Registration, funding and competing interests}
-The study was not registered. The plans and their later additions are dated in the version history of the repository. No patients or members of the public were involved in the design. Funding and competing interests are to be stated by the author before submission.
+The study was not registered. The plans and their later additions are dated in the version history of the repository. No patients or members of the public were involved in the design. This technical report has not been peer reviewed. No funding or competing interest statement was supplied.
 
 \section*{Ethics}
 This is a secondary analysis of public, de-identified data. The institutional review board of Ningbo First Hospital approved the original study and the public release and waived consent \citep{Zheng2020}.
@@ -255,14 +256,13 @@ This is a secondary analysis of public, de-identified data. The institutional re
 \section*{Use of AI tools}
 Large language models (Anthropic Claude and OpenAI Codex) were used to write and review code, run analyses and draft the text. The author decided the research question and is responsible for the content.
 
-{\small\bibliography{references}}
+{\small\setlength{\bibsep}{2pt}\bibliography{references}}
 
-\clearpage
 \section*{Appendix}
-\begin{table}[htbp]
+\begin{table}[!htbp]
 \centering\small
-\caption{All measures for all methods in stage 2.}\label{tab:all}
-\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.09}
+\caption{Losses, AUC and counts of correct predictions by method in stage 2.}\label{tab:all}
+\setlength{\tabcolsep}{4pt}\renewcommand{\arraystretch}{1.02}
 \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrrr@{}}
 \toprule
 Method & Site loss & Side loss & AUC & Left & Right & First & Top 3 \\

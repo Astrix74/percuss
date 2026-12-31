@@ -4,5 +4,7 @@ title: "Percuss: Estimating the origin of premature ventricular contractions fro
 type: software
 version: "0.1.0"
 authors:
-  - name: "Percuss contributors"
+  - family-names: "Chen"
+    given-names: "Haibin"
+repository-code: "https://github.com/Astrix74/percuss"
 license: MIT

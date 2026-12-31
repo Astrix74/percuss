@@ -19,7 +19,7 @@ This list shows where the paper answers each item of [TRIPOD+AI](https://doi.org
 | 8a | Outcome | Yes | 2.1, site of successful ablation |
 | 8b | Outcome assessors | Partly | 2.1, judged by the operators. Their experience is not known to us |
 | 8c | Blinding of the outcome | No | Not known to us |
-| 9a | Choice of predictors | Yes | 2.3, whole waveforms of eight leads |
+| 9a | Choice of predictors | Yes | 2.3 and 2.5, eight independent leads for beat windows and twelve leads for ECGFounder |
 | 9b | Definition of predictors | Yes | 2.3 |
 | 9c | Predictor assessors | Not applicable | Beats are measured by a program |
 | 10 | Sample size | Yes | 2.1, the data set was fixed |
@@ -36,12 +36,12 @@ This list shows where the paper answers each item of [TRIPOD+AI](https://doi.org
 | 15 | Model output and thresholds | Yes | 2.5, 2.8 |
 | 16 | Development and evaluation data | Yes | 2.2, one random split of the same patients |
 | 17 | Ethics | Yes | Ethics |
-| 18a | Funding | No | To be stated by the author before submission |
-| 18b | Conflicts of interest | No | To be stated by the author before submission |
+| 18a | Funding | No | No funding statement provided |
+| 18b | Conflicts of interest | No | No declaration provided |
 | 18c | Protocol | Yes | Data and code. [Stage 1](../study/protocol.md), [stage 2](../docs/research/origin-network-plan.md), [simulated patients](../docs/research/patient-value-plan.md), [unit of splitting](../docs/research/split-unit-plan.md) |
 | 18d | Registration | Yes | Not registered |
 | 18e | Data sharing | Yes | Data and code |
-| 18f | Code sharing | Partly | Data and code. The repository address is added when it is made public |
+| 18f | Code sharing | Yes | Data and code. [Percuss v0.1.0](https://github.com/Astrix74/percuss/tree/v0.1.0) |
 | 19 | Patient and public involvement | Yes | None |
 | 20a | Flow of participants | Yes | 2.1, 2.2, 3.1 |
 | 20b | Characteristics | Partly | 2.1, Table 1. Age and sex are given for the whole data set only |

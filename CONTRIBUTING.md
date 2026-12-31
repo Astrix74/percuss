@@ -87,4 +87,4 @@ uv pip install --python runs/release/clean/bin/python runs/release/dist/*.whl
 uv run python -m checks distribution runs/release/dist runs/release/clean/bin/python
 ```
 
-最后一步检查源码包和 wheel 的文件边界、许可文件和随包资源，再从独立工作目录运行模拟定位、互动页和离线出题。包里有什么、公开前要确认什么见[发布说明](docs/release.md)。
+最后一步检查源码包和 wheel 的文件边界、许可文件和随包资源，再从独立工作目录运行模拟定位、互动页和离线出题。发行包内容和验证范围见[发布说明](docs/release.md)。

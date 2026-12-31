@@ -1,5 +1,9 @@
 # 排印两版论文
 
+[中文 PDF](https://github.com/Astrix74/percuss/releases/download/v0.1.0/percuss-zh.pdf) · [English PDF](https://github.com/Astrix74/percuss/releases/download/v0.1.0/percuss-en.pdf) · [TRIPOD+AI 报告清单](tripod-ai.md)
+
+两版是同一研究的技术报告，未经同行评审。文中的随包结果来自重做的嵌套交叉验证。用全部 314 人训练的最终权重尚无独立验证。
+
 在仓库根目录运行以下命令。第一步只需要项目的开发依赖和可供 Matplotlib 使用的中文字体。
 排版使用 Tectonic 0.17.0、Fandol、natbib 和 BibTeX，正文 PDF 留在 `runs/paper/`。
 首次排版需要联网，由 Tectonic 从官方源缓存所需资源。以后可在两条排版命令中加 `-C` 离线运行。

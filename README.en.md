@@ -4,9 +4,11 @@
 
 Percuss asks how well a neural network can tell, from a 12-lead ECG, where a premature ventricular contraction (PVC) starts. Given a recording that contains both PVCs and normal beats, it returns the probability that the origin is on the left side and a probability for each of 11 outflow tract sites. It does not need cardiac imaging. **For research and education only. Do not use for diagnosis or treatment.**
 
+[English paper](https://github.com/Astrix74/percuss/releases/download/v0.1.0/percuss-en.pdf) · [中文论文](https://github.com/Astrix74/percuss/releases/download/v0.1.0/percuss-zh.pdf) · [Download v0.1.0](https://github.com/Astrix74/percuss/releases/tag/v0.1.0)
+
 ## Results
 
-The networks are trained on real ECGs from 314 patients. One of the two groups of networks is first trained on simulated patients. Scores below are averages over five repeats of nested cross-validation on 234 patients, so every patient is scored by networks that never saw them. The linear model is trained in the same folds and is the strongest baseline. The shipped weights were refitted on all 314 patients, and no further patients are available to test them.
+The networks are trained on real ECGs from 314 patients. One of the two groups of networks is first trained on simulated patients. Scores below are averages over five repeats of nested cross-validation on 234 patients, so every patient is scored by networks that never saw them. The prespecified comparator was a linear model trained in the same folds. The shipped weights were refitted on all 314 patients, and no further patients are available to test them.
 
 | | Shipped procedure | Linear model | First-stage network |
 |---|---:|---:|---:|
@@ -17,11 +19,11 @@ The networks are trained on real ECGs from 314 patients. One of the two groups o
 | Left side correct (52 patients) | 42.4 | 42.2 | 35 |
 | Right side correct (182 patients) | 178.2 | 177.6 | 180 |
 
-The first two columns are averages over five repeats. The first-stage network learned only from simulated patients and was calibrated on 80 real patients. It never trained on these 234 patients, so it is scored once.
+Side calls use a threshold of 0.5. Counts in the first two columns are averages over five repeats. The first-stage network learned only from simulated patients and was calibrated on 80 real patients. It never trained on these 234 patients, so it is scored once.
 
 - **Site probabilities are more accurate, by a small margin.** The difference in log loss is −0.063 (95% interval −0.116 to −0.011). When the linear model is also calibrated, the difference shrinks to −0.049 (−0.104 to 0.002) and is no longer conclusive.
 - **We found no evidence that the network is better at telling left from right.** Both models are correct in about 220 patients. The network is at least 80% confident in about 204 patients and correct in about 197 of them.
-- **Right-sided sites remain hard to separate.** The top site is wrong in about 60% of patients, so read the whole list. We found no evidence that the network separates these sites better than the linear model.
+- **Right-sided sites remain hard to separate.** Across all 202 patients, the top site is wrong about 60% of the time, so read the whole list. We found no evidence that the network separates these sites better than the linear model.
 
 All patients come from one hospital and their labels had been used in earlier analyses, so this is not an independent validation. The [result page](docs/research/origin-network.md) lists every comparison and limitation. The interface and study records are in Chinese.
 

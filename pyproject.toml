@@ -5,6 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "percuss"
 version = "0.1.0"
+authors = [{name = "Chen Haibin"}]
 description = "用神经网络根据十二导联心电图估计室性早搏的起点。"
 requires-python = ">=3.12"
 readme = "README.md"
@@ -14,6 +15,10 @@ dependencies = [
   "numpy>=2.1", "scipy>=1.15", "torch>=2.6", "scikit-learn==1.10.0",
   "safetensors>=0.5", "typer>=0.16",
 ]
+
+[project.urls]
+Repository = "https://github.com/Astrix74/percuss"
+Documentation = "https://github.com/Astrix74/percuss/tree/main/docs"
 
 [project.scripts]
 percuss = "percuss.cli:app"
