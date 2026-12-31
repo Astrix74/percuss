@@ -53,7 +53,7 @@ def check_archives(dist: Path) -> None:
         "uv.lock",
         "pyproject.toml",
         "study/results.json",
-        "docs/report.md",
+        "docs/research/first-stage.md",
         "docs/research/comparisons.md",
         "docs/research/comparisons.json",
         "docs/research/comparison-plan.md",
@@ -99,6 +99,7 @@ def check_archives(dist: Path) -> None:
         "tests/test_papers.py",
         "checks/origin/split_unit.py",
         "docs/research/split-unit.json",
+        "docs/research/split-unit.md",
         "tests/test_split_unit.py",
         "checks/pages/paper.py",
         "checks/pages/paper_figures.py",
@@ -111,6 +112,7 @@ def check_archives(dist: Path) -> None:
         "paper/numbers.tex",
         "paper/references.bib",
         "paper/README.md",
+        "paper/tripod-ai.md",
         *{
             f"paper/figures/{lang}/{name}.pdf"
             for lang in ("zh", "en")

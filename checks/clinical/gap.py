@@ -252,7 +252,7 @@ def measure(runs: Path, archive: Path, diagnosis: Path, jobs: int) -> dict:
 
 
 def gap(runs: Path, archive: Path, diagnosis: Path, jobs: int) -> bool:
-    """重算后存一份到 runs/check/，再与技术报告用的汇总比较。"""
+    """重算后存一份到 runs/check/，再与第一阶段报告用的汇总比较。"""
     computed = rounded(measure(runs, archive, diagnosis, jobs))
     target = runs / "check/gap.json"
     target.parent.mkdir(parents=True, exist_ok=True)

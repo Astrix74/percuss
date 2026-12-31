@@ -30,7 +30,7 @@ All patients come from one hospital and their labels had been used in earlier an
 | origin-v5 | 314 real patients, with one group of networks first trained on simulated patients | `percuss locate` |
 | layerspeed-v4 | 180,000 PVCs from 4,500 simulated patients, calibrated on 80 real patients | `percuss explore`, the text quiz and the 48-patch benchmark |
 
-The layerspeed-v4 study fixed its model and rules first and then tested them on 250 patients who took no part in development. See the [technical report](docs/report.md) and the [study record](study/README.md).
+The layerspeed-v4 study fixed its model and rules first and then tested them on 250 patients who took no part in development. See the [first-stage report](docs/research/first-stage.md) and the [study record](study/README.md).
 
 ## Run an offline example
 
@@ -46,6 +46,8 @@ uv run percuss quiz make --out runs/quiz
 Open `report.html` and `explore.html` locally. The first file and `report.json` contain ECG samples, so keep them private. An input CSV needs columns I, II, III, aVR, aVL, aVF and V1 through V6. Supply its sampling rate in Hz. The program stops with an explanation if it cannot find both a PVC and a normal beat.
 
 ## Reproduce and extend
+
+The [paper](paper/README.md) has a Chinese and an English version typeset from the same published numbers.
 
 See the [experiment plan](docs/research/origin-network-plan.md), [comparison protocols](docs/research/comparison-plan.md) and [run guide](docs/guides/run.md). The [architecture](docs/architecture.md) and [source index](docs/code-map.md) link to the implementation.
 

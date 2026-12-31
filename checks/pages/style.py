@@ -1,4 +1,4 @@
-"""技术报告和论文共用的颜色、字体和坐标轴。checks figures 和 checks paper 分别输出到 docs/figures/ 和 paper/figures/。"""
+"""第一阶段报告和论文共用的颜色、字体和坐标轴。checks figures 和 checks paper 分别输出到 docs/figures/ 和 paper/figures/。"""
 
 INK, SOFT, FAINT = "#1a1a19", "#6b6a65", "#c9c8c2"
 REAL, SIMULATED = "#eb6834", "#2a78d6"

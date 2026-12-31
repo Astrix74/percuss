@@ -36,7 +36,7 @@ Percuss 研究一个问题：神经网络能不能根据十二导联心电图判
 | origin-v5 | 314 位真人，其中一组网络先用虚拟病人训练 | `percuss locate` 的单人报告 |
 | layerspeed-v4 | 4500 位虚拟病人的 18 万次早搏，再用 80 位真人校准概率 | 互动页面、小考场、48 块考场 |
 
-layerspeed-v4 是项目的第一阶段，当时先固定模型和规则，再用 250 位没有参与开发的病人检验，见[技术报告](docs/report.md)。
+layerspeed-v4 是项目的第一阶段，当时先固定模型和规则，再用 250 位没有参与开发的病人检验，见[第一阶段报告](docs/research/first-stage.md)。
 
 ## 开始使用
 
@@ -76,8 +76,9 @@ uv run percuss bench evaluate --key runs/first/exam/private/key.json --predictio
 
 | 想了解 | 读 |
 |---|---|
+| 论文的中文版和英文版，怎样排印 | [paper/](paper/README.md) |
 | 用真人训练的网络，方法、结果和局限 | [结果](docs/research/origin-network.md)、[方案](docs/research/origin-network-plan.md) |
-| 只用虚拟病人训练的第一阶段 | [技术报告](docs/report.md) |
+| 只用虚拟病人训练的第一阶段 | [报告](docs/research/first-stage.md) |
 | 全部试验的索引 | [研究记录](docs/research/README.md) |
 | 代码怎样组织，为什么这样设计 | [架构](docs/architecture.md) |
 | 每个模块承诺什么行为 | [规格](docs/specs/README.md) |
@@ -85,7 +86,7 @@ uv run percuss bench evaluate --key runs/first/exam/private/key.json --predictio
 | 公开论文的方法在同一批人上表现如何 | [文献对照](docs/research/comparisons.md) |
 | 怎样从头重做 | [运行指南](docs/guides/run.md) |
 | 真人检验当时的约定和原始结果 | [study/](study/README.md) |
-| 本地开源准备做了哪些核查 | [验收记录](docs/release.md) |
+| 发行包里有什么，公开前要确认什么 | [发布说明](docs/release.md) |
 | 怎样参与 | [贡献指南](CONTRIBUTING.md) |
 
 代码采用 [MIT 许可证](LICENSE)。原始资料和衍生成果见[来源与许可](THIRD_PARTY.md)。引用信息见 [CITATION.cff](CITATION.cff)。

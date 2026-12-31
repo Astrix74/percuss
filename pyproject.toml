@@ -21,7 +21,7 @@ percuss = "percuss.cli:app"
 [tool.hatch.build.targets.sdist]
 include = [
   "/src/percuss", "/checks", "/tests", "/study", "/docs", "/examples/bench_predict.py",
-  "/paper/*.tex", "/paper/*.bib", "/paper/README.md", "/paper/figures/*/*.pdf",
+  "/paper/*.tex", "/paper/*.bib", "/paper/*.md", "/paper/figures/*/*.pdf",
   "/viewer/*.ts", "/viewer/*.html", "/viewer/*.css", "/viewer/*.json",
   "/viewer/build.mjs", "/viewer/explore.bin", "/viewer/pnpm-lock.yaml",
   "/README*.md", "/CONTRIBUTING.md", "/LICENSE", "/THIRD_PARTY.md",

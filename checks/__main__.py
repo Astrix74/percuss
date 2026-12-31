@@ -359,7 +359,7 @@ def explore(args: argparse.Namespace) -> None:
 
 
 def figures(args: argparse.Namespace) -> None:
-    """重画技术报告的插图。"""
+    """重画第一阶段报告的插图。"""
     from checks.pages.figures import figures
 
     with record(args):
@@ -464,7 +464,7 @@ COMMANDS = (
     Command("quiz", "重建模拟试题或核对真人试题成绩。", quiz, (files, simulate)),
     Command("reference", "生成两张网页共用的参考心脏。", reference),
     Command("explore", "生成互动页的波形和定位答案。", explore),
-    Command("figures", "重画技术报告的插图。", figures, (data, runs)),
+    Command("figures", "重画第一阶段报告的插图。", figures, (data, runs)),
     Command("paper", "从已有汇总生成双语论文的数字和插图。", paper),
     Command("catalog", "从源码说明更新两份文件与类速查。", catalog),
     Command(

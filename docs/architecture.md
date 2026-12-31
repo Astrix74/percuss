@@ -59,7 +59,7 @@ flowchart LR
 
 ## 包的分工
 
-先读 `src/percuss/cli.py` 找到命令入口，再沿下面的流程追踪输入和输出。不了解心电图时先看[技术报告](report.md)。以下包内路径都相对 `src/percuss/`。
+先读 `src/percuss/cli.py` 找到命令入口，再沿下面的流程追踪输入和输出。不了解心电图时先看[第一阶段报告](research/first-stage.md)。以下包内路径都相对 `src/percuss/`。
 
 ### 依赖方向
 
@@ -174,7 +174,7 @@ flowchart TD
 | 检查模拟误差 | `audit/runner.py` 组织流程。`audit/worlds.py` 改变同一批人的模拟条件，`audit/controls.py` 准备对照权重，`audit/exam.py` 预测，`audit/scoring.py` 评分。`audit/signals.py`、`audit/temperature.py` 和 `audit/alarm.py` 检查报警和调温。 |
 | 原版五折比较 | `bench/runner.py` 注册模型，`bench/exam.py` 经 `bench/__init__.py` 中的接口交付训练数据并收回概率，`bench/scoring.py` 用相同试题比较成绩。[外接模型](guides/add-a-model.md)不需要改考场。 |
 | 重算真人成绩 | `study/records.py` 核对两份公开文件，取出心跳和标签，`study/scoring.py` 打分。`bench/replay.py` 用已训练的六种内置模型预测。`checks/clinical/results.py` 把结果与 `study/` 里公布的汇总逐项比较。 |
-| 解释结果 | `checks/clinical/gap.py` 比较真人与虚拟病人的部位差别，`checks/pages/figures.py` 画技术报告的插图。两者用到的汇总在 `docs/numbers.json`。 |
+| 解释结果 | `checks/clinical/gap.py` 比较真人与虚拟病人的部位差别，`checks/pages/figures.py` 画第一阶段报告的插图。两者用到的汇总在 `docs/numbers.json`。 |
 
 左右与部位的共用评分在 `metrics/classification.py`。`metrics/bootstrap.py` 以病人为单位抽样，比较两种模型时使用同一批病人。评分细则见[真人成绩规格](specs/study.md)。
 
@@ -186,7 +186,7 @@ flowchart TD
 | 激动时间和导联权重分开计算，合成波形时才相乘 | 换起点只改变激动次序，心脏和电极不动，每人的权重只算一次。含 40 个起点平均约 0.6 秒，M1 Pro 五个进程〔实测〕。 | 换姿势或移动电极要重算权重。 |
 | 网络参数只用模拟波形更新，真人只用于选设置、校准和检验 | 能分清哪些成绩来自模拟，哪些来自真人。真人没有坐标标签，人数也不足。 | 模拟器的偏差会被网络学到。 |
 | 训练时加两倍模拟器误差 | 试验组留一校准后的左右损失在 0、1、2 倍下依次为 0.413、0.350、0.325，取最低的一档〔实测〕。 | 候选名单变长，遇到某些传导变化时覆盖率下降更多。 |
-| 保留信号进入快速层的高度上限 | 取消以后右束支阻滞和左侧早搏波形两项检查不通过，按事先写定的条件停止。 | 与公开的起搏测量矛盾，见[技术报告的局限](report.md#五局限)。 |
+| 保留信号进入快速层的高度上限 | 取消以后右束支阻滞和左侧早搏波形两项检查不通过，按事先写定的条件停止。 | 与公开的起搏测量矛盾，见[第一阶段报告的局限](research/first-stage.md#五局限)。 |
 | 原五折训练的外接模型只实现 `fit` 和 `predict` | 分组、模拟条件和评分由考场统一管理，预测只收到乱序波形，评分再还原对应关系。 | 接口拦不住利用调用顺序的模型，需要审查实现。 |
 | 真人检验的规则先写定，答案只打开一次 | 每看一次成绩再改模型，下一次成绩就受答案影响。 | 这批病人已经用过，新模型要找新病人验证。 |
 

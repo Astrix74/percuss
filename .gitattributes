@@ -4,6 +4,6 @@ viewer/explore.bin binary linguist-generated=true
 src/percuss/viewer/report.html binary linguist-generated=true
 viewer/reference.json binary linguist-generated=true
 
-# 事后分析记录了这两份方案的原始字节校验值。
+# 复算程序核对方案和评测协议的原始字节，换行不能随平台改变。
 docs/research/*-plan.md text eol=lf
 docs/specs/benchmark.md text eol=lf

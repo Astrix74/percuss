@@ -7,7 +7,7 @@ from numbers import Integral, Real
 from pathlib import Path
 from typing import Any
 
-# 技术报告用到、但没有写进 study/ 的汇总。study/ 是检验当时的记录，不再改动。
+# 第一阶段报告用到、但没有写进 study/ 的汇总。study/ 是检验当时的记录，不再改动。
 NUMBERS = Path("docs/numbers.json")
 # 公布的数字来自双精度计算，拟合逻辑回归时不同环境可能在末几位有差别。
 TOLERANCE = 1e-4

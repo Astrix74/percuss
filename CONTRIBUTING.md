@@ -8,7 +8,7 @@
 - 排查问题时从第一性原理出发。根据预期行为和实际结果，列出可能的底层原因。设计能区分这些原因的检查，先用结果确定原因，再从源头修正并加回归测试。不要用特判掩盖错误。
 - 用 Python 3.12 或更高版本，uv 管理环境，hatchling 构建。依赖以 `pyproject.toml` 为准，随依赖变化提交 `uv.lock`。
 - 文件、类和函数开头用一两句中文说明用途。公开函数写类型标注，物理公式注明出处。Pyright 用 standard 模式。
-- 遵守[模块依赖方向](docs/architecture.md)。同一条规则只在负责的规格里完整说明，重要决定的理由和代价写进[架构](docs/architecture.md#为什么这样设计)，研究结论写进[技术报告](docs/report.md)。
+- 遵守[模块依赖方向](docs/architecture.md)。同一条规则只在负责的规格里完整说明，重要决定的理由和代价写进[架构](docs/architecture.md#为什么这样设计)，研究结论写进[研究记录](docs/research/README.md)。
 - 随机抽样基于种子和病例编号，续跑要能复现一次跑完的结果。记录设置、环境、计算机型号和各步耗时。物理改动涉及波形时隔离新旧版本，不能混用案例库和权重。
 - 默认测试用合成数据，离线、CPU 运行，目标在 3 分钟内完成。真实网格与试验组另测。除[随包模型和示例](docs/data.md)、离线页面及其参考数据外，不提交模型和运行产物。不得提交病人记录、逐人标签或逐人预测。
 - [真人检验的记录](study/README.md)按原样保留。这批病人的答案已经公开，可以用来训练和比较模型。挑选必须在训练折内完成，成绩写作嵌套交叉验证，不能称为独立验证。
@@ -26,7 +26,7 @@ uv run pyright
 uv run pytest
 ```
 
-本地已备齐对应数据和产物后，按需运行以下检查。准备顺序见[运行指南](docs/guides/run.md)。最后两项从公开的原始记录重算真人成绩和部位差别，与 `study/` 和 `docs/numbers.json` 里的汇总逐项比较。汇总有变动时，用 `uv run python -m checks figures` 重画技术报告的插图，它需要能显示中文的字体。
+本地已备齐对应数据和产物后，按需运行以下检查。准备顺序见[运行指南](docs/guides/run.md)。最后两项从公开的原始记录重算真人成绩和部位差别，与 `study/` 和 `docs/numbers.json` 里的汇总逐项比较。汇总有变动时，用 `uv run python -m checks figures` 重画第一阶段报告的插图，它需要能显示中文的字体。
 
 ```sh
 uv run pytest -m realdata
@@ -87,4 +87,4 @@ uv pip install --python runs/release/clean/bin/python runs/release/dist/*.whl
 uv run python -m checks distribution runs/release/dist runs/release/clean/bin/python
 ```
 
-最后一步检查源码包和 wheel 的文件边界、许可文件和随包资源，再从独立工作目录运行模拟定位、互动页和离线出题。发布准备的证据和边界见[验收记录](docs/release.md)。
+最后一步检查源码包和 wheel 的文件边界、许可文件和随包资源，再从独立工作目录运行模拟定位、互动页和离线出题。包里有什么、公开前要确认什么见[发布说明](docs/release.md)。
