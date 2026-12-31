@@ -119,7 +119,7 @@ uv run python -m checks paper
 
 ## 运行目录里有什么
 
-`runs/` 和 `data/` 都不进仓库。`data/` 是下载的原件，下表是 `runs/` 里值得保留的部分，其余是缓存和日志，随时可以删除。
+`runs/` 和 `data/` 都不进仓库。`data/` 是下载的原件和提取出的试验组。`runs/` 里只有 `cache/` 和 `logs/` 可以随时删除，下表的内容删除后要用命令重新计算，表后列出的早期文件不能删除。
 
 | 目录 | 内容 | 约占空间 | 删除后怎样得到 |
 |---|---|---|---|
@@ -130,7 +130,10 @@ uv run python -m checks paper
 | `models/` | ECGFounder 的公开权重 | 471 MB | `checks origin` 核对校验值，下载地址见[架构说明](../architecture.md) |
 | `origin/` | origin-v5 的训练产物、外折预测和按人与按心搏分组的逐拍结果 | 97 MB | `checks origin`、`origin-shuffle`、`origin-final`、`split-unit` |
 | `cause/` | 成因分析用的配对波形 | 74 MB | `checks cause` |
-| `physics/`、`beats/`、`check/` | 物理检查的波形、试验组分拍和各项检查的汇总 | 50 MB | 对应的检查命令 |
+| `physics/`、`beats/`、`check/` | 物理检查的波形、试验组分拍和各项检查的汇总 | 50 MB | 对应的检查命令，`check/` 里的早期文件除外 |
 | `paper/` | 两版论文的 PDF | 1 MB | [论文说明](../../paper/README.md) |
 
-[检验协议和冻结清单](../../study/README.md)还引用了第一阶段的早期文件，例如 `check/report-ctpose.md`、`study-fit/` 和 `library/train-4500-aligned/`。它们是当时选择版本和固定规则的依据，现在的程序不会重新生成，所以按记录里的路径留在本机，约 58 MB。
+[检验协议和冻结清单](../../study/README.md)引用了第一阶段的早期文件。它们是当时选择版本和固定规则的依据，现在的程序不会重新生成，所以按记录里的路径留在本机，约 58 MB。
+
+- `check/` 里的 `report-*.md`、`protocol-*-before.md`、`inference-3000.json`、`inference-4500.json`、`inference-pre-sinus.json` 和 `physics-openentry.json`
+- `library/`、`library-endocardium-v2-base/`、`rehearsal/`、`study-fit/` 和 `placement-confirm.log`
