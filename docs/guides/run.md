@@ -116,3 +116,21 @@ uv run python -m checks paper
 | `uv run python -m checks pairs` | 需五折模拟考试产物，显式提供两份文件才重算真人部分。省略参数时复用已公布的真人汇总。两种用法都会重写 `src/percuss/viewer/pairs.json`，改动后按[贡献指南](../../CONTRIBUTING.md)重建网页。 |
 | `paper` | 从已公布的汇总生成 `paper/numbers.tex` 和中英文矢量图，生成时不需要 TeX。排版见[论文说明](../../paper/README.md)。 |
 | `figures` | 从现有汇总重画图 2–4，图 1 还需要平均心脏缓存、原始网格与躯干、正式训练的 atlas 和 `viewer/explore.bin`。需要中文字体和可用的离屏渲染环境。覆盖 `docs/figures/` 中四张图。 |
+
+## 运行目录里有什么
+
+`runs/` 和 `data/` 都不进仓库。`data/` 是下载的原件，下表是 `runs/` 里值得保留的部分，其余是缓存和日志，随时可以删除。
+
+| 目录 | 内容 | 约占空间 | 删除后怎样得到 |
+|---|---|---|---|
+| `fields/`、`hearts/` | 25 个躯干和平均躯干的导联场，处理好的心脏网格 | 8.9 GB | `checks physics` 或 `percuss build` |
+| `library-layerspeed-v4/` | 正式模拟库和第一阶段的训练结果 | 585 MB | `percuss build`、`percuss train` |
+| `audit/` | 改变模拟条件后的波形、预测和对照权重 | 1.1 GB | `checks audit`、`checks alarm` |
+| `bench/` | 六种内置模型的五折权重和预测 | 597 MB | `percuss bench` |
+| `models/` | ECGFounder 的公开权重 | 471 MB | `checks origin` 核对校验值，下载地址见[架构说明](../architecture.md) |
+| `origin/` | origin-v5 的训练产物、外折预测和按人与按心搏分组的逐拍结果 | 97 MB | `checks origin`、`origin-shuffle`、`origin-final`、`split-unit` |
+| `cause/` | 成因分析用的配对波形 | 74 MB | `checks cause` |
+| `physics/`、`beats/`、`check/` | 物理检查的波形、试验组分拍和各项检查的汇总 | 50 MB | 对应的检查命令 |
+| `paper/` | 两版论文的 PDF | 1 MB | [论文说明](../../paper/README.md) |
+
+[检验协议和冻结清单](../../study/README.md)还引用了第一阶段的早期文件，例如 `check/report-ctpose.md`、`study-fit/` 和 `library/train-4500-aligned/`。它们是当时选择版本和固定规则的依据，现在的程序不会重新生成，所以按记录里的路径留在本机，约 58 MB。
